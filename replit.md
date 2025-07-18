@@ -46,6 +46,8 @@ Preferred communication style: Simple, everyday language.
 - Document text search functionality
 - AI-powered section extraction based on user queries
 - Document categorization and summarization
+- Automated lender requirement identification and extraction
+- PDF generation for extracted requirement pages
 
 ## Data Flow
 
@@ -60,6 +62,8 @@ Preferred communication style: Simple, everyday language.
 - **Tesseract OCR**: Text extraction from PDF images
 - **pdf2image**: PDF to image conversion
 - **PIL/Pillow**: Image processing for OCR optimization
+- **ReportLab**: PDF generation for requirement extraction
+- **PyPDF2**: PDF manipulation and page extraction
 
 ### Frontend Dependencies
 - **Bootstrap 5**: UI framework with dark theme

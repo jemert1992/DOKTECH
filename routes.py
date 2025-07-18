@@ -7,6 +7,7 @@ from app import app, db
 from models import Document, DocumentSection, ChatSession, ChatMessage
 from ocr_service import extract_text_from_pdf, get_ocr_confidence
 from ai_service import analyze_document_structure, extract_section_by_query, answer_document_question, categorize_document
+from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
 
 logger = logging.getLogger(__name__)
 
@@ -351,6 +352,7 @@ def extract_requirement_pages(document_id):
         # Extract pages containing the requirements
         extracted_pages = []
         pages_text = document.extracted_text.split('--- Page ')
+        document_sections = []
         
         for req in requirements:
             for page_num in req.get('pages', []):
@@ -372,6 +374,7 @@ def extract_requirement_pages(document_id):
                             saved=True
                         )
                         db.session.add(section)
+                        document_sections.append(section)
                         extracted_pages.append(page_num)
                 except Exception as page_error:
                     logger.warning(f"Failed to extract page {page_num}: {page_error}")
@@ -379,10 +382,28 @@ def extract_requirement_pages(document_id):
         
         db.session.commit()
         
+        # Generate PDF from extracted pages
+        pdf_filename = None
+        if document_sections:
+            try:
+                # Create PDF from extracted content
+                pdf_bytes = create_requirements_pdf(document_sections, document.original_filename)
+                
+                # Save PDF file
+                pdf_filename = f"requirements_{document.original_filename}_{int(time.time())}.pdf"
+                pdf_path = save_pdf_file(pdf_bytes, pdf_filename)
+                
+                logger.info(f"Generated requirements PDF: {pdf_filename}")
+                
+            except Exception as pdf_error:
+                logger.error(f"Failed to generate PDF: {pdf_error}")
+                # Continue without PDF generation
+        
         return jsonify({
             'message': 'Pages extracted successfully',
             'pages_extracted': len(set(extracted_pages)),
-            'page_numbers': sorted(set(extracted_pages))
+            'page_numbers': sorted(set(extracted_pages)),
+            'pdf_filename': pdf_filename
         })
         
     except Exception as e:
@@ -441,3 +462,24 @@ def parse_lender_requirements(document_text, ai_response):
                 })
     
     return requirements
+
+@app.route('/download-pdf/<filename>')
+def download_pdf(filename):
+    """Download generated PDF file."""
+    try:
+        from flask import send_file
+        
+        # Security check - only allow PDF files
+        if not filename.endswith('.pdf'):
+            return jsonify({'error': 'Invalid file type'}), 400
+            
+        # Check if file exists
+        filepath = os.path.join('uploads', filename)
+        if not os.path.exists(filepath):
+            return jsonify({'error': 'File not found'}), 404
+            
+        return send_file(filepath, as_attachment=True, download_name=filename)
+        
+    except Exception as e:
+        logger.error(f"Download PDF error: {e}")
+        return jsonify({'error': f'Download error: {str(e)}'}), 500

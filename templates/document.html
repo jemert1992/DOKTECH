@@ -281,7 +281,27 @@ function extractLenderRequirementPages() {
         if (data.error) {
             alert('Error: ' + data.error);
         } else {
-            alert(`Successfully extracted ${data.pages_extracted} pages containing lender requirements!`);
+            let message = `Successfully extracted ${data.pages_extracted} pages containing lender requirements!`;
+            
+            if (data.pdf_filename) {
+                message += '\n\nA PDF file has been generated with the requirement pages.';
+                
+                // Show download option
+                const downloadBtn = document.createElement('button');
+                downloadBtn.className = 'btn btn-primary me-2';
+                downloadBtn.innerHTML = '<i class="fas fa-download me-1"></i>Download PDF';
+                downloadBtn.onclick = () => {
+                    window.open(`/download-pdf/${data.pdf_filename}`, '_blank');
+                };
+                
+                // Add download button to modal footer
+                const modalFooter = document.querySelector('#lenderRequirementsModal .modal-footer');
+                if (modalFooter) {
+                    modalFooter.insertBefore(downloadBtn, modalFooter.firstChild);
+                }
+            }
+            
+            alert(message);
             // Close modal and refresh page to show new sections
             bootstrap.Modal.getInstance(document.getElementById('lenderRequirementsModal')).hide();
             location.reload();
