@@ -52,23 +52,13 @@ def upload_file():
             db.session.add(document)
             db.session.commit()
             
-            # Process document in background (for demo, we'll do it synchronously)
+            # Start processing immediately but with better error handling
+            flash('Document uploaded! Processing started - this may take a few minutes for large documents.', 'info')
+            
+            # Process document with robust error handling
             try:
-                # Extract text using OCR with timeout
                 logger.info(f"Starting OCR processing for document {document.id}")
-                import signal
-                
-                def timeout_handler(signum, frame):
-                    raise TimeoutError("OCR processing timed out")
-                
-                # Set timeout for OCR processing (10 minutes for large documents)
-                signal.signal(signal.SIGALRM, timeout_handler)
-                signal.alarm(600)  # 10 minutes timeout
-                
-                try:
-                    extracted_text = extract_text_from_pdf(file_path)
-                finally:
-                    signal.alarm(0)  # Cancel timeout
+                extracted_text = extract_text_from_pdf(file_path)
                 
                 # Update document with extracted text
                 document.extracted_text = extracted_text
@@ -96,16 +86,9 @@ def upload_file():
                     logger.warning(f"AI analysis failed for document {document.id}: {ai_error}")
                     # Continue without AI analysis - OCR is still successful
                 
-                flash('Document uploaded and processed successfully!', 'success')
+                flash('Document processed successfully!', 'success')
                 return redirect(url_for('document_detail', document_id=document.id))
                 
-            except TimeoutError:
-                logger.error(f"OCR processing timed out for document {document.id}")
-                document.processed = False
-                document.extracted_text = "Processing timed out. Please try with a smaller PDF or contact support."
-                db.session.commit()
-                flash('Document uploaded but OCR processing timed out. Try a smaller PDF file.', 'warning')
-                return redirect(url_for('document_detail', document_id=document.id))
             except Exception as e:
                 logger.error(f"Processing failed for document {document.id}: {e}")
                 document.processed = False

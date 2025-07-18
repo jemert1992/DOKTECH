@@ -43,7 +43,7 @@ def extract_text_from_pdf(pdf_path):
                 
                 # Use pytesseract with timeout and simplified config
                 # Reduce timeout for large documents to prevent hanging
-                timeout_per_page = 20 if len(images) > 20 else 30
+                timeout_per_page = 15 if len(images) > 30 else 20 if len(images) > 20 else 30
                 text = pytesseract.image_to_string(
                     processed_image, 
                     lang='eng',
@@ -62,6 +62,10 @@ def extract_text_from_pdf(pdf_path):
             except Exception as page_error:
                 logger.warning(f"Failed to process page {i+1}: {page_error}")
                 extracted_text.append(f"--- Page {i+1} ---\n[Error processing page: {str(page_error)}]\n")
+                
+            # Log progress every 10 pages for large documents
+            if len(images) > 20 and (i + 1) % 10 == 0:
+                logger.info(f"Progress: {i+1}/{len(images)} pages processed ({((i+1)/len(images)*100):.1f}%)")
         
         full_text = "\n".join(extracted_text)
         logger.info(f"OCR completed. Extracted {len(full_text)} characters")
