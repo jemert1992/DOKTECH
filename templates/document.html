@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document.original_filename }} - AI Document Processor{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">
+                    <i class="fas fa-file-pdf me-2 text-danger"></i>
+                    {{ document.original_filename }}
+                </h3>
+                <div class="btn-group">
+                    <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-success">
+                        <i class="fas fa-comments me-1"></i>Chat with Document
+                    </a>
+                    <button class="btn btn-primary" onclick="showExtractDialog()">
+                        <i class="fas fa-search me-1"></i>Extract Section
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if document.processed %}
+                    <div class="mb-3">
+                        <label for="searchInput" class="form-label">Search Document</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="searchInput" placeholder="Search in document...">
+                            <button class="btn btn-outline-secondary" onclick="searchDocument()">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="document-text-container">
+                        <pre class="document-text" id="documentText">{{ document.extracted_text }}</pre>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-3">Document is being processed...</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-list me-2"></i>Document Sections
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if sections %}
+                    <div class="list-group">
+                        {% for section in sections %}
+                            <div class="list-group-item">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1">{{ section.title }}</h6>
+                                    {% if section.saved %}
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-bookmark"></i>
+                                        </span>
+                                    {% endif %}
+                                </div>
+                                <p class="mb-1 text-muted small">{{ section.section_type }}</p>
+                                <small class="text-muted">{{ section.created_date.strftime('%Y-%m-%d %H:%M') }}</small>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No sections identified yet.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>Document Info
+                </h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Uploaded:</strong> {{ document.upload_date.strftime('%Y-%m-%d %H:%M') }}</p>
+                <p><strong>Status:</strong> 
+                    {% if document.processed %}
+                        <span class="badge bg-success">Processed</span>
+                    {% else %}
+                        <span class="badge bg-warning">Processing</span>
+                    {% endif %}
+                </p>
+                {% if document.extracted_text %}
+                    <p><strong>Text Length:</strong> {{ document.extracted_text|length }} characters</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Extract Section Modal -->
+<div class="modal fade" id="extractModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Extract Section</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="extractQuery" class="form-label">What would you like to extract?</label>
+                    <input type="text" class="form-control" id="extractQuery" 
+                           placeholder="e.g., 'Find the executive summary' or 'Extract financial data'">
+                </div>
+                <div id="extractResults" class="mt-3"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="extractSection()">Extract</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search Results Modal -->
+<div class="modal fade" id="searchModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Search Results</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="searchResults"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const documentId = {{ document.id }};
+
+function showExtractDialog() {
+    const modal = new bootstrap.Modal(document.getElementById('extractModal'));
+    modal.show();
+}
+
+function extractSection() {
+    const query = document.getElementById('extractQuery').value.trim();
+    if (!query) {
+        alert('Please enter a query');
+        return;
+    }
+    
+    const resultsDiv = document.getElementById('extractResults');
+    resultsDiv.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"></div></div>';
+    
+    fetch(`/api/extract-section/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query: query })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            resultsDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+        } else {
+            displayExtractResults(data);
+        }
+    })
+    .catch(error => {
+        resultsDiv.innerHTML = `<div class="alert alert-danger">Error: ${error}</div>`;
+    });
+}
+
+function displayExtractResults(data) {
+    const resultsDiv = document.getElementById('extractResults');
+    
+    if (data.found_sections && data.found_sections.length > 0) {
+        let html = `<div class="alert alert-info">${data.summary}</div>`;
+        
+        data.found_sections.forEach((section, index) => {
+            html += `
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between">
+                        <h6 class="mb-0">${section.title}</h6>
+                        <button class="btn btn-sm btn-outline-primary" onclick="saveSection('${section.title}', ${JSON.stringify(section.content).replace(/'/g, '&apos;')})">
+                            <i class="fas fa-bookmark"></i> Save
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-text">${section.content}</p>
+                        <small class="text-muted">Relevance: ${(section.relevance_score * 100).toFixed(1)}%</small>
+                    </div>
+                </div>
+            `;
+        });
+        
+        resultsDiv.innerHTML = html;
+    } else {
+        resultsDiv.innerHTML = '<div class="alert alert-warning">No sections found for this query.</div>';
+    }
+}
+
+function saveSection(title, content) {
+    fetch(`/api/save-section/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+            title: title, 
+            content: content, 
+            section_type: 'extracted' 
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error saving section: ' + data.error);
+        } else {
+            alert('Section saved successfully!');
+            location.reload();
+        }
+    })
+    .catch(error => {
+        alert('Error saving section: ' + error);
+    });
+}
+
+function searchDocument() {
+    const query = document.getElementById('searchInput').value.trim();
+    if (!query) {
+        alert('Please enter a search query');
+        return;
+    }
+    
+    fetch(`/api/search/${documentId}?q=${encodeURIComponent(query)}`)
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Search error: ' + data.error);
+        } else {
+            displaySearchResults(data);
+        }
+    })
+    .catch(error => {
+        alert('Search error: ' + error);
+    });
+}
+
+function displaySearchResults(data) {
+    const resultsDiv = document.getElementById('searchResults');
+    
+    if (data.results && data.results.length > 0) {
+        let html = `<div class="alert alert-info">Found ${data.total_matches} matches for "${data.query}"</div>`;
+        
+        data.results.forEach((result, index) => {
+            html += `
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h6 class="card-title">Match ${index + 1}</h6>
+                        <p class="card-text">${result.context}</p>
+                        <small class="text-muted">Position: ${result.position}</small>
+                    </div>
+                </div>
+            `;
+        });
+        
+        resultsDiv.innerHTML = html;
+    } else {
+        resultsDiv.innerHTML = '<div class="alert alert-warning">No matches found.</div>';
+    }
+    
+    const modal = new bootstrap.Modal(document.getElementById('searchModal'));
+    modal.show();
+}
+</script>
+{% endblock %}

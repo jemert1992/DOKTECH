@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Chat with {{ document.original_filename }} - AI Document Processor{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">
+                    <i class="fas fa-comments me-2"></i>
+                    Chat with {{ document.original_filename }}
+                </h3>
+                <a href="{{ url_for('document_detail', document_id=document.id) }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Back to Document
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="chat-container">
+                    <div class="chat-messages" id="chatMessages">
+                        {% if messages %}
+                            {% for message in messages %}
+                                <div class="message {{ 'user-message' if message.is_user else 'ai-message' }}">
+                                    <div class="message-content">
+                                        <div class="message-avatar">
+                                            {% if message.is_user %}
+                                                <i class="fas fa-user"></i>
+                                            {% else %}
+                                                <i class="fas fa-robot"></i>
+                                            {% endif %}
+                                        </div>
+                                        <div class="message-text">
+                                            <p>{{ message.content }}</p>
+                                            <small class="text-muted">{{ message.timestamp.strftime('%H:%M') }}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center py-5">
+                                <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+                                <p class="text-muted">Start a conversation about your document!</p>
+                                <div class="suggested-questions">
+                                    <p class="mb-2"><strong>Try asking:</strong></p>
+                                    <div class="d-flex flex-wrap gap-2 justify-content-center">
+                                        <button class="btn btn-sm btn-outline-primary" onclick="askQuestion('What is this document about?')">
+                                            What is this document about?
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="askQuestion('Find the executive summary')">
+                                            Find the executive summary
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="askQuestion('Extract key financial data')">
+                                            Extract key financial data
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="askQuestion('What are the main conclusions?')">
+                                            What are the main conclusions?
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="chat-input">
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="messageInput" 
+                                   placeholder="Ask a question about the document..." 
+                                   onkeypress="handleKeyPress(event)">
+                            <button class="btn btn-primary" onclick="sendMessage()">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const documentId = {{ document.id }};
+
+function sendMessage() {
+    const messageInput = document.getElementById('messageInput');
+    const message = messageInput.value.trim();
+    
+    if (!message) {
+        return;
+    }
+    
+    // Add user message to chat
+    addMessage(message, true);
+    messageInput.value = '';
+    
+    // Show typing indicator
+    showTypingIndicator();
+    
+    // Send message to server
+    fetch(`/api/chat/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message: message })
+    })
+    .then(response => response.json())
+    .then(data => {
+        hideTypingIndicator();
+        if (data.error) {
+            addMessage('Sorry, I encountered an error: ' + data.error, false);
+        } else {
+            addMessage(data.ai_response, false);
+        }
+    })
+    .catch(error => {
+        hideTypingIndicator();
+        addMessage('Sorry, I encountered an error: ' + error, false);
+    });
+}
+
+function addMessage(content, isUser) {
+    const messagesContainer = document.getElementById('chatMessages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message ${isUser ? 'user-message' : 'ai-message'}`;
+    
+    const now = new Date();
+    const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    
+    messageDiv.innerHTML = `
+        <div class="message-content">
+            <div class="message-avatar">
+                <i class="fas fa-${isUser ? 'user' : 'robot'}"></i>
+            </div>
+            <div class="message-text">
+                <p>${content}</p>
+                <small class="text-muted">${timeString}</small>
+            </div>
+        </div>
+    `;
+    
+    messagesContainer.appendChild(messageDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+function showTypingIndicator() {
+    const messagesContainer = document.getElementById('chatMessages');
+    const typingDiv = document.createElement('div');
+    typingDiv.className = 'message ai-message typing-indicator';
+    typingDiv.id = 'typingIndicator';
+    
+    typingDiv.innerHTML = `
+        <div class="message-content">
+            <div class="message-avatar">
+                <i class="fas fa-robot"></i>
+            </div>
+            <div class="message-text">
+                <div class="typing-animation">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    messagesContainer.appendChild(typingDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+function hideTypingIndicator() {
+    const typingIndicator = document.getElementById('typingIndicator');
+    if (typingIndicator) {
+        typingIndicator.remove();
+    }
+}
+
+function handleKeyPress(event) {
+    if (event.key === 'Enter') {
+        sendMessage();
+    }
+}
+
+function askQuestion(question) {
+    document.getElementById('messageInput').value = question;
+    sendMessage();
+}
+
+// Auto-focus on message input
+document.getElementById('messageInput').focus();
+</script>
+{% endblock %}

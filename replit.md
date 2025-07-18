@@ -1,0 +1,100 @@
+# AI Document Processor
+
+## Overview
+
+This is a Flask-based web application that processes PDF documents using OCR (Optical Character Recognition) and AI analysis. Users can upload PDF files, extract text content, analyze document structure, and chat with documents using OpenAI's GPT-4o model.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: Traditional server-rendered HTML with Flask templates
+- **UI Framework**: Bootstrap 5 with dark theme
+- **JavaScript**: Vanilla JavaScript for interactive features
+- **Styling**: Custom CSS combined with Bootstrap and Font Awesome icons
+
+### Backend Architecture
+- **Framework**: Flask (Python web framework)
+- **Database ORM**: SQLAlchemy with declarative base
+- **File Handling**: Werkzeug for secure file uploads
+- **OCR Processing**: Tesseract OCR with PIL/Pillow for image processing
+- **AI Integration**: OpenAI GPT-4o for document analysis and chat functionality
+
+### Database Schema
+- **Document**: Stores uploaded PDF metadata and extracted text
+- **DocumentSection**: Stores analyzed document sections with AI-identified structure
+- **ChatSession**: Manages chat conversations per document
+- **ChatMessage**: Individual messages in chat sessions
+
+## Key Components
+
+### Document Processing Pipeline
+1. **File Upload**: Secure PDF file upload with size limits (16MB)
+2. **OCR Processing**: PDF to image conversion followed by text extraction
+3. **AI Analysis**: Document structure analysis using OpenAI API
+4. **Storage**: Extracted text and metadata stored in database
+
+### Chat Interface
+- Real-time chat with documents using OpenAI GPT-4o
+- Context-aware responses based on document content
+- Session management for multiple conversations per document
+
+### Search and Extraction
+- Document text search functionality
+- AI-powered section extraction based on user queries
+- Document categorization and summarization
+
+## Data Flow
+
+1. **Upload Flow**: User uploads PDF → File saved to uploads directory → OCR processing → Text extraction → Database storage
+2. **Analysis Flow**: Extracted text → OpenAI API → Document structure analysis → Section identification → Database storage
+3. **Chat Flow**: User question → Combined with document context → OpenAI API → Response → Database storage
+
+## External Dependencies
+
+### Core Dependencies
+- **OpenAI API**: GPT-4o model for document analysis and chat
+- **Tesseract OCR**: Text extraction from PDF images
+- **pdf2image**: PDF to image conversion
+- **PIL/Pillow**: Image processing for OCR optimization
+
+### Frontend Dependencies
+- **Bootstrap 5**: UI framework with dark theme
+- **Font Awesome**: Icon library
+- **Bootstrap JavaScript**: Interactive components
+
+### Environment Variables
+- `OPENAI_API_KEY`: Required for AI functionality
+- `DATABASE_URL`: Database connection string (defaults to SQLite)
+- `SESSION_SECRET`: Flask session security key
+
+## Deployment Strategy
+
+### Development Setup
+- SQLite database for local development
+- Local file storage in uploads directory
+- Debug mode enabled
+- Hot reload for development
+
+### Production Considerations
+- Database migration to PostgreSQL recommended
+- File storage should use cloud storage (S3, etc.)
+- Environment variables for all sensitive configuration
+- WSGI server (Gunicorn) for production deployment
+- Proxy configuration with ProxyFix middleware
+
+### Database Migration
+- Current: SQLAlchemy with SQLite
+- Future: Easily migrated to PostgreSQL via DATABASE_URL
+- All models use standard SQLAlchemy patterns for portability
+
+### Security Features
+- Secure filename handling for uploads
+- File type validation (PDF only)
+- Session management with secure keys
+- Input sanitization through Werkzeug utilities
+
+The application follows a traditional MVC pattern with clear separation of concerns: models for data, routes for controllers, and templates for views. The AI integration is modular and can be extended with additional language models or processing capabilities.
