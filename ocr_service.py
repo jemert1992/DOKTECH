@@ -41,14 +41,21 @@ def extract_text_from_pdf(pdf_path):
                 # Preprocess image for better OCR
                 processed_image = preprocess_image_for_ocr(image)
                 
-                # Use pytesseract with timeout and simplified config
+                # Use pytesseract with timeout and optimized config for document text
                 text = pytesseract.image_to_string(
                     processed_image, 
                     lang='eng',
                     timeout=30,  # 30 second timeout per page
-                    config='--psm 6 --oem 3'  # Page segmentation mode 6, OCR engine mode 3
+                    config='--psm 3 --oem 3 -c tessedit_char_whitelist=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,!?;:()[]{}"-\' \n\t'
                 )
-                extracted_text.append(f"--- Page {i+1} ---\n{text}\n")
+                
+                # Clean the extracted text
+                cleaned_text = clean_extracted_text(text)
+                
+                if cleaned_text.strip():
+                    extracted_text.append(f"--- Page {i+1} ---\n{cleaned_text}\n")
+                else:
+                    extracted_text.append(f"--- Page {i+1} ---\n[No readable text found on this page]\n")
                 
             except Exception as page_error:
                 logger.warning(f"Failed to process page {i+1}: {page_error}")
@@ -82,7 +89,13 @@ def extract_text_simple_fallback(pdf_path):
         # Simple OCR without preprocessing
         text = pytesseract.image_to_string(image, timeout=15)
         
-        return f"--- Page 1 (Fallback Mode) ---\n{text}\n\n[Note: Only first page processed due to processing limitations]"
+        # Clean the text
+        cleaned_text = clean_extracted_text(text)
+        
+        if cleaned_text.strip():
+            return f"--- Page 1 (Fallback Mode) ---\n{cleaned_text}\n\n[Note: Only first page processed due to processing limitations]"
+        else:
+            return f"--- Page 1 (Fallback Mode) ---\n[No readable text found on this page]\n\n[Note: Only first page processed due to processing limitations]"
         
     except Exception as e:
         logger.error(f"Simple fallback OCR failed: {e}")
@@ -96,20 +109,64 @@ def preprocess_image_for_ocr(image):
             image = image.convert('L')
         
         # Enhance contrast and sharpness if needed
-        from PIL import ImageEnhance
+        from PIL import ImageEnhance, ImageFilter
+        import numpy as np
+        
+        # Apply slight gaussian blur to reduce noise
+        image = image.filter(ImageFilter.GaussianBlur(radius=0.5))
         
         # Enhance contrast
         enhancer = ImageEnhance.Contrast(image)
-        image = enhancer.enhance(1.5)
+        image = enhancer.enhance(1.3)
         
         # Enhance sharpness
         enhancer = ImageEnhance.Sharpness(image)
-        image = enhancer.enhance(1.2)
+        image = enhancer.enhance(1.1)
         
         return image
     except Exception as e:
         logger.warning(f"Image preprocessing failed: {e}")
         return image
+
+def clean_extracted_text(text):
+    """Clean and filter extracted text to remove noise."""
+    import re
+    
+    if not text or not text.strip():
+        return text
+    
+    lines = text.split('\n')
+    cleaned_lines = []
+    
+    for line in lines:
+        line = line.strip()
+        
+        # Skip empty lines
+        if not line:
+            continue
+            
+        # Skip lines that are mostly symbols/noise (less than 30% alphabetic)
+        if len(line) > 3:
+            alpha_count = sum(1 for c in line if c.isalpha())
+            if alpha_count / len(line) < 0.3:
+                continue
+        
+        # Skip lines that are mostly single characters separated by spaces
+        if len(line.split()) > 5 and all(len(word) <= 2 for word in line.split()):
+            continue
+            
+        # Skip lines that look like barcodes or QR codes (mostly numbers and special chars)
+        if re.match(r'^[0-9\s\-\|\=\+\*\#\@\$\%\^\&\(\)\[\]\{\}]+$', line):
+            continue
+            
+        # Skip lines with excessive special characters
+        special_chars = sum(1 for c in line if not c.isalnum() and not c.isspace())
+        if len(line) > 10 and special_chars / len(line) > 0.6:
+            continue
+            
+        cleaned_lines.append(line)
+    
+    return '\n'.join(cleaned_lines)
 
 def extract_text_from_image(image_path):
     """Extract text from a single image file."""
