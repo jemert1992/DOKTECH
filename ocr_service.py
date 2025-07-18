@@ -4,8 +4,24 @@ from PIL import Image
 import pytesseract
 from pdf2image import convert_from_path
 import tempfile
+import subprocess
 
 logger = logging.getLogger(__name__)
+
+# Set tesseract path explicitly
+try:
+    # Find tesseract executable
+    tesseract_path = subprocess.check_output(['which', 'tesseract']).decode().strip()
+    pytesseract.pytesseract.tesseract_cmd = tesseract_path
+    logger.info(f"Tesseract found at: {tesseract_path}")
+except Exception as e:
+    logger.warning(f"Could not find tesseract path: {e}")
+    # Try common paths
+    for path in ['/usr/bin/tesseract', '/usr/local/bin/tesseract', '/opt/homebrew/bin/tesseract']:
+        if os.path.exists(path):
+            pytesseract.pytesseract.tesseract_cmd = path
+            logger.info(f"Using tesseract at: {path}")
+            break
 
 def extract_text_from_pdf(pdf_path):
     """Extract text from PDF using OCR."""
