@@ -1,4 +1,5 @@
 import os
+import time
 import logging
 from flask import render_template, request, jsonify, redirect, url_for, flash, session
 from werkzeug.utils import secure_filename
@@ -60,9 +61,9 @@ def upload_file():
                 def timeout_handler(signum, frame):
                     raise TimeoutError("OCR processing timed out")
                 
-                # Set timeout for OCR processing (2 minutes)
+                # Set timeout for OCR processing (10 minutes for large documents)
                 signal.signal(signal.SIGALRM, timeout_handler)
-                signal.alarm(120)  # 2 minutes timeout
+                signal.alarm(600)  # 10 minutes timeout
                 
                 try:
                     extracted_text = extract_text_from_pdf(file_path)

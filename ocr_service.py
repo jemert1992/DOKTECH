@@ -28,8 +28,8 @@ def extract_text_from_pdf(pdf_path):
     try:
         logger.info(f"Starting OCR processing for: {pdf_path}")
         
-        # Convert PDF to images with lower DPI to reduce processing time
-        images = convert_from_path(pdf_path, dpi=200, first_page=1, last_page=10)  # Limit to first 10 pages
+        # Convert PDF to images with optimized settings for large documents
+        images = convert_from_path(pdf_path, dpi=150)  # Process all pages with lower DPI for speed
         logger.info(f"Converted PDF to {len(images)} images")
         
         extracted_text = []
@@ -41,12 +41,14 @@ def extract_text_from_pdf(pdf_path):
                 # Preprocess image for better OCR
                 processed_image = preprocess_image_for_ocr(image)
                 
-                # Use pytesseract with timeout and optimized config for document text
+                # Use pytesseract with timeout and simplified config
+                # Reduce timeout for large documents to prevent hanging
+                timeout_per_page = 20 if len(images) > 20 else 30
                 text = pytesseract.image_to_string(
                     processed_image, 
                     lang='eng',
-                    timeout=30,  # 30 second timeout per page
-                    config='--psm 3 --oem 3 -c tessedit_char_whitelist=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,!?;:()[]{}"-\' \n\t'
+                    timeout=timeout_per_page,
+                    config='--psm 3 --oem 3'  # Page segmentation mode 3, OCR engine mode 3
                 )
                 
                 # Clean the extracted text
