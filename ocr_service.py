@@ -128,12 +128,118 @@ def preprocess_image_for_ocr(image):
         logger.warning(f"Image preprocessing failed: {e}")
         return image
 
+def detect_content_type(text):
+    """Detect what type of content this text represents."""
+    import re
+    
+    # Count different types of elements
+    checkbox_count = len(re.findall(r'[☐☑✓✗\[\]○●]', text))
+    table_indicators = len(re.findall(r'\$[\d,]+\.?\d*', text))  # Dollar amounts
+    form_fields = len(re.findall(r'_{3,}', text))  # Blank lines for forms
+    
+    # Check for lending-specific patterns
+    lending_checklist = re.search(r'(required|verified|signed|lender|mortgage|closing|disclosure)', text.lower())
+    fee_schedule = re.search(r'(fee|amount|paid by|borrower|seller|poc)', text.lower())
+    
+    # Check for specific patterns
+    if checkbox_count > 3 or lending_checklist:
+        return 'checklist'
+    elif table_indicators > 2 or fee_schedule:
+        return 'table'
+    elif form_fields > 2:
+        return 'form'
+    elif re.search(r'(chart|graph|figure|table)', text.lower()):
+        return 'chart'
+    else:
+        return 'text'
+
+def interpret_structured_content(text, content_type):
+    """Interpret structured content and provide meaningful descriptions."""
+    import re
+    
+    if content_type == 'checklist':
+        # Extract checklist items and detect lending context
+        items = []
+        lines = text.split('\n')
+        
+        # Look for lending-specific context
+        lending_context = None
+        if re.search(r'mortgage|loan|closing|disclosure', text.lower()):
+            if re.search(r'purchase', text.lower()):
+                lending_context = "Purchase"
+            elif re.search(r'refinance', text.lower()):
+                lending_context = "Refinance"
+            elif re.search(r'standalone', text.lower()):
+                lending_context = "Standalone"
+        
+        for line in lines:
+            line = line.strip()
+            # Look for common checkbox patterns and lending items
+            if any(char in line for char in ['☐', '☑', '✓', '✗', '[]', '○', '●']) or \
+               re.search(r'(signed|required|verified|proof|lender)', line.lower()):
+                # Clean up the line and extract the item
+                cleaned_item = re.sub(r'[☐☑✓✗\[\]○●\s]+', '', line).strip()
+                if cleaned_item and len(cleaned_item) > 3:
+                    items.append(cleaned_item)
+        
+        if items:
+            context_desc = f" for {lending_context}" if lending_context else ""
+            return f"[LENDING CHECKLIST{context_desc}] Document requirements checklist with {len(items)} items:\n" + '\n'.join(f"• {item}" for item in items[:8]) + ('...' if len(items) > 8 else '')
+    
+    elif content_type == 'table':
+        # Extract table information with lending context
+        lines = text.split('\n')
+        amounts = re.findall(r'\$[\d,]+\.?\d*', text)
+        
+        # Detect if it's a fee schedule or closing costs
+        if re.search(r'(fee|cost|amount|paid by|borrower|seller|poc)', text.lower()):
+            fee_types = []
+            for line in lines:
+                if '$' in line and any(word in line.lower() for word in ['fee', 'cost', 'amount', 'insurance', 'tax']):
+                    # Extract fee type
+                    fee_match = re.search(r'([A-Za-z\s/]+).*?\$', line)
+                    if fee_match:
+                        fee_types.append(fee_match.group(1).strip())
+            
+            total_match = re.search(r'subtotal|total.*?\$([0-9,]+\.?\d*)', text.lower())
+            total_amount = total_match.group(1) if total_match else "unknown"
+            
+            if fee_types:
+                return f"[CLOSING COSTS TABLE] Fee schedule with {len(amounts)} line items totaling ${total_amount}. Includes: {', '.join(fee_types[:3])}{'...' if len(fee_types) > 3 else ''}"
+        
+        if amounts:
+            return f"[FINANCIAL TABLE] Contains {len(amounts)} monetary values: {', '.join(amounts[:3])}{'...' if len(amounts) > 3 else ''}"
+    
+    elif content_type == 'form':
+        # Extract form fields
+        lines = text.split('\n')
+        fields = []
+        for line in lines:
+            if ':' in line and '_' in line:
+                field_name = line.split(':')[0].strip()
+                if field_name and len(field_name) > 2:
+                    fields.append(field_name)
+        
+        if fields:
+            return f"[FORM] Document form with fields: {', '.join(fields[:3])}{'...' if len(fields) > 3 else ''}"
+    
+    return text  # Return original text if no special handling needed
+
 def clean_extracted_text(text):
     """Clean and filter extracted text to remove noise."""
     import re
     
     if not text or not text.strip():
         return text
+    
+    # First detect what type of content this is
+    content_type = detect_content_type(text)
+    
+    # If it's structured content, interpret it
+    if content_type != 'text':
+        interpreted = interpret_structured_content(text, content_type)
+        if interpreted != text:
+            return interpreted
     
     lines = text.split('\n')
     cleaned_lines = []
