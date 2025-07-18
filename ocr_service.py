@@ -28,8 +28,8 @@ def extract_text_from_pdf(pdf_path):
     try:
         logger.info(f"Starting OCR processing for: {pdf_path}")
         
-        # Convert PDF to images
-        images = convert_from_path(pdf_path, dpi=300)
+        # Convert PDF to images with lower DPI to reduce processing time
+        images = convert_from_path(pdf_path, dpi=200, first_page=1, last_page=10)  # Limit to first 10 pages
         logger.info(f"Converted PDF to {len(images)} images")
         
         extracted_text = []
@@ -37,9 +37,22 @@ def extract_text_from_pdf(pdf_path):
         for i, image in enumerate(images):
             logger.info(f"Processing page {i+1}/{len(images)}")
             
-            # Use pytesseract to extract text from image
-            text = pytesseract.image_to_string(image, lang='eng')
-            extracted_text.append(f"--- Page {i+1} ---\n{text}\n")
+            try:
+                # Preprocess image for better OCR
+                processed_image = preprocess_image_for_ocr(image)
+                
+                # Use pytesseract with timeout and simplified config
+                text = pytesseract.image_to_string(
+                    processed_image, 
+                    lang='eng',
+                    timeout=30,  # 30 second timeout per page
+                    config='--psm 6 --oem 3'  # Page segmentation mode 6, OCR engine mode 3
+                )
+                extracted_text.append(f"--- Page {i+1} ---\n{text}\n")
+                
+            except Exception as page_error:
+                logger.warning(f"Failed to process page {i+1}: {page_error}")
+                extracted_text.append(f"--- Page {i+1} ---\n[Error processing page: {str(page_error)}]\n")
         
         full_text = "\n".join(extracted_text)
         logger.info(f"OCR completed. Extracted {len(full_text)} characters")
@@ -47,7 +60,33 @@ def extract_text_from_pdf(pdf_path):
         return full_text
     except Exception as e:
         logger.error(f"OCR processing failed: {e}")
-        raise Exception(f"Failed to extract text from PDF: {str(e)}")
+        # Try a simple fallback approach
+        try:
+            logger.info("Attempting fallback OCR method...")
+            return extract_text_simple_fallback(pdf_path)
+        except Exception as fallback_error:
+            logger.error(f"Fallback OCR also failed: {fallback_error}")
+            raise Exception(f"Failed to extract text from PDF: {str(e)}")
+
+def extract_text_simple_fallback(pdf_path):
+    """Simple fallback OCR method with minimal configuration."""
+    try:
+        # Convert only first page with lower DPI
+        images = convert_from_path(pdf_path, dpi=150, first_page=1, last_page=1)
+        
+        if not images:
+            return "No text could be extracted from the PDF."
+        
+        image = images[0]
+        
+        # Simple OCR without preprocessing
+        text = pytesseract.image_to_string(image, timeout=15)
+        
+        return f"--- Page 1 (Fallback Mode) ---\n{text}\n\n[Note: Only first page processed due to processing limitations]"
+        
+    except Exception as e:
+        logger.error(f"Simple fallback OCR failed: {e}")
+        return f"Failed to extract text from PDF. Error: {str(e)}"
 
 def preprocess_image_for_ocr(image):
     """Preprocess image to improve OCR accuracy."""

@@ -53,9 +53,21 @@ def upload_file():
             
             # Process document in background (for demo, we'll do it synchronously)
             try:
-                # Extract text using OCR
+                # Extract text using OCR with timeout
                 logger.info(f"Starting OCR processing for document {document.id}")
-                extracted_text = extract_text_from_pdf(file_path)
+                import signal
+                
+                def timeout_handler(signum, frame):
+                    raise TimeoutError("OCR processing timed out")
+                
+                # Set timeout for OCR processing (2 minutes)
+                signal.signal(signal.SIGALRM, timeout_handler)
+                signal.alarm(120)  # 2 minutes timeout
+                
+                try:
+                    extracted_text = extract_text_from_pdf(file_path)
+                finally:
+                    signal.alarm(0)  # Cancel timeout
                 
                 # Update document with extracted text
                 document.extracted_text = extracted_text
@@ -81,12 +93,20 @@ def upload_file():
                 flash('Document uploaded and processed successfully!', 'success')
                 return redirect(url_for('document_detail', document_id=document.id))
                 
+            except TimeoutError:
+                logger.error(f"OCR processing timed out for document {document.id}")
+                document.processed = False
+                document.extracted_text = "Processing timed out. Please try with a smaller PDF or contact support."
+                db.session.commit()
+                flash('Document uploaded but OCR processing timed out. Try a smaller PDF file.', 'warning')
+                return redirect(url_for('document_detail', document_id=document.id))
             except Exception as e:
                 logger.error(f"Processing failed for document {document.id}: {e}")
                 document.processed = False
+                document.extracted_text = f"Processing failed: {str(e)}"
                 db.session.commit()
                 flash(f'Document uploaded but processing failed: {str(e)}', 'error')
-                return redirect(url_for('index'))
+                return redirect(url_for('document_detail', document_id=document.id))
         
         else:
             flash('Invalid file type. Please upload a PDF file.', 'error')
