@@ -74,21 +74,26 @@ def upload_file():
                 document.processed = True
                 db.session.commit()
                 
-                # Analyze document structure
-                logger.info(f"Analyzing document structure for document {document.id}")
-                structure_analysis = analyze_document_structure(extracted_text)
-                
-                # Create sections based on analysis
-                for section_data in structure_analysis.get('sections', []):
-                    section = DocumentSection(
-                        document_id=document.id,
-                        title=section_data.get('title', 'Untitled Section'),
-                        content=section_data.get('content', ''),
-                        section_type=section_data.get('type', 'general')
-                    )
-                    db.session.add(section)
-                
-                db.session.commit()
+                # Try to analyze document structure (optional, non-blocking)
+                try:
+                    logger.info(f"Analyzing document structure for document {document.id}")
+                    structure_analysis = analyze_document_structure(extracted_text)
+                    
+                    # Create sections based on analysis
+                    for section_data in structure_analysis.get('sections', []):
+                        section = DocumentSection(
+                            document_id=document.id,
+                            title=section_data.get('title', 'Untitled Section'),
+                            content=section_data.get('content', ''),
+                            section_type=section_data.get('type', 'general')
+                        )
+                        db.session.add(section)
+                    
+                    db.session.commit()
+                    logger.info(f"Document analysis completed for document {document.id}")
+                except Exception as ai_error:
+                    logger.warning(f"AI analysis failed for document {document.id}: {ai_error}")
+                    # Continue without AI analysis - OCR is still successful
                 
                 flash('Document uploaded and processed successfully!', 'success')
                 return redirect(url_for('document_detail', document_id=document.id))

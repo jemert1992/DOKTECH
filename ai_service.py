@@ -44,7 +44,8 @@ def analyze_document_structure(text):
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
-            max_tokens=2000
+            max_tokens=2000,
+            timeout=30  # 30 second timeout
         )
         
         result = json.loads(response.choices[0].message.content)
@@ -90,7 +91,8 @@ def extract_section_by_query(text, query):
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
-            max_tokens=3000
+            max_tokens=3000,
+            timeout=30
         )
         
         result = json.loads(response.choices[0].message.content)
@@ -137,7 +139,8 @@ def answer_document_question(text, question, conversation_history=None):
             model="gpt-4o",
             messages=messages,
             max_tokens=1500,
-            temperature=0.3
+            temperature=0.3,
+            timeout=30
         )
         
         return response.choices[0].message.content
