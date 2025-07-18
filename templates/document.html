@@ -12,6 +12,9 @@
                     {{ document.original_filename }}
                 </h3>
                 <div class="btn-group">
+                    <button class="btn btn-warning" onclick="findLenderRequirements()">
+                        <i class="fas fa-list-check me-1"></i>Find Lender Requirements
+                    </button>
                     <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-success">
                         <i class="fas fa-comments me-1"></i>Chat with Document
                     </a>
@@ -148,6 +151,147 @@ const documentId = {{ document.id }};
 function showExtractDialog() {
     const modal = new bootstrap.Modal(document.getElementById('extractModal'));
     modal.show();
+}
+
+function findLenderRequirements() {
+    // Show loading state
+    const button = event.target;
+    const originalText = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Finding Requirements...';
+    
+    // Make API call to find lender requirements
+    fetch(`/api/find-lender-requirements/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        button.disabled = false;
+        button.innerHTML = originalText;
+        
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            displayLenderRequirements(data);
+        }
+    })
+    .catch(error => {
+        button.disabled = false;
+        button.innerHTML = originalText;
+        alert('Error: ' + error);
+    });
+}
+
+function displayLenderRequirements(data) {
+    // Create or update the lender requirements modal
+    let modal = document.getElementById('lenderRequirementsModal');
+    if (!modal) {
+        const modalHtml = `
+            <div class="modal fade" id="lenderRequirementsModal" tabindex="-1">
+                <div class="modal-dialog modal-xl">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">
+                                <i class="fas fa-list-check me-2"></i>Lender Requirements Found
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body" id="lenderRequirementsBody">
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-success" onclick="extractLenderRequirementPages()">
+                                <i class="fas fa-file-export me-1"></i>Extract Requirement Pages
+                            </button>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        modal = document.getElementById('lenderRequirementsModal');
+    }
+    
+    // Populate modal with requirements
+    const modalBody = document.getElementById('lenderRequirementsBody');
+    let html = `<div class="alert alert-info">${data.summary}</div>`;
+    
+    if (data.requirements && data.requirements.length > 0) {
+        html += '<div class="row">';
+        data.requirements.forEach((req, index) => {
+            html += `
+                <div class="col-md-6 mb-3">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">${req.title}</h6>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled">
+                                ${req.items.map(item => `<li><i class="fas fa-check-circle text-success me-2"></i>${item}</li>`).join('')}
+                            </ul>
+                            <small class="text-muted">Found on pages: ${req.pages.join(', ')}</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div>';
+    }
+    
+    modalBody.innerHTML = html;
+    
+    // Store requirements data for extraction
+    window.lenderRequirementsData = data;
+    
+    // Show modal
+    const bootstrapModal = new bootstrap.Modal(modal);
+    bootstrapModal.show();
+}
+
+function extractLenderRequirementPages() {
+    if (!window.lenderRequirementsData) {
+        alert('No requirements data available');
+        return;
+    }
+    
+    // Show loading state
+    const button = event.target;
+    const originalText = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Extracting Pages...';
+    
+    // Extract pages containing lender requirements
+    fetch(`/api/extract-requirement-pages/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+            requirements: window.lenderRequirementsData.requirements 
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        button.disabled = false;
+        button.innerHTML = originalText;
+        
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            alert(`Successfully extracted ${data.pages_extracted} pages containing lender requirements!`);
+            // Close modal and refresh page to show new sections
+            bootstrap.Modal.getInstance(document.getElementById('lenderRequirementsModal')).hide();
+            location.reload();
+        }
+    })
+    .catch(error => {
+        button.disabled = false;
+        button.innerHTML = originalText;
+        alert('Error: ' + error);
+    });
 }
 
 function extractSection() {

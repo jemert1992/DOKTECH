@@ -303,3 +303,141 @@ def search_document(document_id):
 
 # Import time module for timestamp
 import time
+
+@app.route('/api/find-lender-requirements/<int:document_id>', methods=['POST'])
+def find_lender_requirements(document_id):
+    """Find lender requirements in the document."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.processed:
+            return jsonify({'error': 'Document is still being processed'}), 400
+        
+        # Use AI to find lender requirements
+        ai_response = answer_document_question(
+            document.extracted_text,
+            "can you find me what the lender requirements are within this document",
+            []
+        )
+        
+        # Parse the AI response to extract structured data
+        requirements = parse_lender_requirements(document.extracted_text, ai_response)
+        
+        return jsonify({
+            'summary': 'Found lender requirements in the document',
+            'requirements': requirements,
+            'ai_response': ai_response
+        })
+        
+    except Exception as e:
+        logger.error(f"Find lender requirements error: {e}")
+        return jsonify({'error': f'Find lender requirements error: {str(e)}'}), 500
+
+@app.route('/api/extract-requirement-pages/<int:document_id>', methods=['POST'])
+def extract_requirement_pages(document_id):
+    """Extract pages containing lender requirements."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.processed:
+            return jsonify({'error': 'Document is still being processed'}), 400
+        
+        data = request.get_json()
+        requirements = data.get('requirements', [])
+        
+        if not requirements:
+            return jsonify({'error': 'No requirements provided'}), 400
+        
+        # Extract pages containing the requirements
+        extracted_pages = []
+        pages_text = document.extracted_text.split('--- Page ')
+        
+        for req in requirements:
+            for page_num in req.get('pages', []):
+                try:
+                    # Find the page content
+                    page_content = None
+                    for page_text in pages_text:
+                        if page_text.strip().startswith(f"{page_num} ---"):
+                            page_content = f"--- Page {page_text}"
+                            break
+                    
+                    if page_content:
+                        # Create a section for this page
+                        section = DocumentSection(
+                            document_id=document_id,
+                            title=f"Lender Requirements - Page {page_num}",
+                            content=page_content,
+                            section_type='lender_requirements',
+                            saved=True
+                        )
+                        db.session.add(section)
+                        extracted_pages.append(page_num)
+                except Exception as page_error:
+                    logger.warning(f"Failed to extract page {page_num}: {page_error}")
+                    continue
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Pages extracted successfully',
+            'pages_extracted': len(set(extracted_pages)),
+            'page_numbers': sorted(set(extracted_pages))
+        })
+        
+    except Exception as e:
+        logger.error(f"Extract requirement pages error: {e}")
+        return jsonify({'error': f'Extract requirement pages error: {str(e)}'}), 500
+
+def parse_lender_requirements(document_text, ai_response):
+    """Parse AI response to extract structured lender requirements."""
+    import re
+    
+    # Extract page numbers mentioned in the AI response
+    page_numbers = re.findall(r'Page (\d+)', ai_response)
+    
+    # Split document into pages
+    pages = document_text.split('--- Page ')
+    
+    requirements = []
+    
+    # Look for different requirement categories
+    categories = {
+        'Purchase': ['purchase', 'buy', 'buying'],
+        'Refinance': ['refinance', 'refi'],
+        'Standalone': ['standalone', 'separate']
+    }
+    
+    for category, keywords in categories.items():
+        # Check if this category is mentioned in the AI response
+        if any(keyword in ai_response.lower() for keyword in keywords):
+            # Find pages that contain this category
+            category_pages = []
+            items = []
+            
+            for page_text in pages:
+                if page_text.strip():
+                    page_num_match = re.match(r'(\d+) ---', page_text)
+                    if page_num_match:
+                        page_num = int(page_num_match.group(1))
+                        
+                        # Check if this page contains the category
+                        if any(keyword in page_text.lower() for keyword in keywords):
+                            category_pages.append(page_num)
+                            
+                            # Extract items from this page
+                            lines = page_text.split('\n')
+                            for line in lines:
+                                if any(term in line.lower() for term in ['lender', 'signed', 'required', 'disclosure', 'note', 'deed', 'insurance']):
+                                    clean_line = line.strip()
+                                    if clean_line and len(clean_line) > 10:
+                                        items.append(clean_line)
+            
+            if category_pages:
+                requirements.append({
+                    'title': f'{category} Requirements',
+                    'pages': category_pages,
+                    'items': items[:10]  # Limit to first 10 items
+                })
+    
+    return requirements
