@@ -16,6 +16,30 @@ ALLOWED_EXTENSIONS = {'pdf'}
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+def validate_pdf_file(file_path):
+    """Validate that the uploaded file is a valid PDF."""
+    try:
+        from PyPDF2 import PdfReader
+        with open(file_path, 'rb') as f:
+            reader = PdfReader(f)
+            # Check if we can read at least one page
+            if len(reader.pages) == 0:
+                return False, "PDF file appears to be empty"
+            # Try to access first page to ensure it's readable
+            _ = reader.pages[0]
+            return True, "Valid PDF file"
+    except Exception as e:
+        return False, f"Invalid PDF file: {str(e)}"
+
+def cleanup_temp_files(file_path):
+    """Safely clean up temporary files."""
+    try:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+            logger.info(f"Cleaned up temporary file: {file_path}")
+    except Exception as e:
+        logger.warning(f"Failed to clean up file {file_path}: {e}")
+
 @app.route('/')
 def index():
     """Main page with document upload and list of processed documents."""
@@ -41,7 +65,24 @@ def upload_file():
             timestamp = str(int(time.time()))
             filename = f"{timestamp}_{filename}"
             file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+            
+            # Check file size (16MB limit)
+            file.seek(0, 2)  # Seek to end
+            file_size = file.tell()
+            file.seek(0)  # Reset to beginning
+            
+            if file_size > 16 * 1024 * 1024:  # 16MB
+                flash('File too large. Maximum size is 16MB.', 'error')
+                return redirect(url_for('index'))
+            
             file.save(file_path)
+            
+            # Validate PDF file
+            is_valid, validation_message = validate_pdf_file(file_path)
+            if not is_valid:
+                cleanup_temp_files(file_path)
+                flash(f'Invalid PDF file: {validation_message}', 'error')
+                return redirect(url_for('index'))
             
             # Create document record
             document = Document(
@@ -469,15 +510,23 @@ def download_pdf(filename):
     try:
         from flask import send_file
         
-        # Security check - only allow PDF files
+        # Security checks
         if not filename.endswith('.pdf'):
+            logger.warning(f"Invalid file type requested: {filename}")
             return jsonify({'error': 'Invalid file type'}), 400
+            
+        # Prevent directory traversal attacks
+        if '..' in filename or '/' in filename or '\\' in filename:
+            logger.warning(f"Directory traversal attempt: {filename}")
+            return jsonify({'error': 'Invalid filename'}), 400
             
         # Check if file exists
         filepath = os.path.join('uploads', filename)
         if not os.path.exists(filepath):
+            logger.warning(f"File not found: {filename}")
             return jsonify({'error': 'File not found'}), 404
             
+        logger.info(f"Serving PDF download: {filename}")
         return send_file(filepath, as_attachment=True, download_name=filename)
         
     except Exception as e:

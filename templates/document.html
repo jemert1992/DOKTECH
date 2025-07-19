@@ -165,15 +165,23 @@ function findLenderRequirements() {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-        }
+        },
+        timeout: 120000 // 2 minute timeout
     })
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
+        return response.json();
+    })
     .then(data => {
         button.disabled = false;
         button.innerHTML = originalText;
         
         if (data.error) {
-            alert('Error: ' + data.error);
+            showErrorAlert('Analysis Error', data.error);
+        } else if (!data.requirements || data.requirements.length === 0) {
+            showInfoAlert('No Requirements Found', 'No lender requirements were found in this document. The document may not contain the expected mortgage lending information.');
         } else {
             displayLenderRequirements(data);
         }
@@ -181,7 +189,15 @@ function findLenderRequirements() {
     .catch(error => {
         button.disabled = false;
         button.innerHTML = originalText;
-        alert('Error: ' + error);
+        console.error('Find requirements error:', error);
+        
+        if (error.name === 'TypeError' && error.message.includes('fetch')) {
+            showErrorAlert('Connection Error', 'Unable to connect to the server. Please check your internet connection and try again.');
+        } else if (error.message.includes('timeout')) {
+            showErrorAlert('Timeout Error', 'The analysis is taking longer than expected. Please try again with a smaller document.');
+        } else {
+            showErrorAlert('Analysis Failed', `Error finding requirements: ${error.message}`);
+        }
     });
 }
 
@@ -317,31 +333,71 @@ function extractLenderRequirementPages() {
 function extractSection() {
     const query = document.getElementById('extractQuery').value.trim();
     if (!query) {
-        alert('Please enter a query');
+        showErrorAlert('Input Required', 'Please enter a search query before extracting sections.');
         return;
     }
     
     const resultsDiv = document.getElementById('extractResults');
-    resultsDiv.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"></div></div>';
+    resultsDiv.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"></div><p class="mt-2">Analyzing document...</p></div>';
     
     fetch(`/api/extract-section/${documentId}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ query: query })
+        body: JSON.stringify({ query: query }),
+        timeout: 60000 // 1 minute timeout
     })
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`Server error: ${response.status}`);
+        }
+        return response.json();
+    })
     .then(data => {
         if (data.error) {
-            resultsDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+            resultsDiv.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-triangle me-2"></i>${data.error}</div>`;
         } else {
             displayExtractResults(data);
         }
     })
     .catch(error => {
-        resultsDiv.innerHTML = `<div class="alert alert-danger">Error: ${error}</div>`;
+        console.error('Extract section error:', error);
+        resultsDiv.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-triangle me-2"></i>Error extracting sections: ${error.message}</div>`;
     });
+}
+
+function showErrorAlert(title, message) {
+    const alertHtml = `
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <h6 class="alert-heading"><i class="fas fa-exclamation-triangle me-2"></i>${title}</h6>
+            <p class="mb-0">${message}</p>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('afterbegin', alertHtml);
+}
+
+function showInfoAlert(title, message) {
+    const alertHtml = `
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            <h6 class="alert-heading"><i class="fas fa-info-circle me-2"></i>${title}</h6>
+            <p class="mb-0">${message}</p>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('afterbegin', alertHtml);
+}
+
+function showSuccessAlert(title, message) {
+    const alertHtml = `
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <h6 class="alert-heading"><i class="fas fa-check-circle me-2"></i>${title}</h6>
+            <p class="mb-0">${message}</p>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('afterbegin', alertHtml);
 }
 
 function displayExtractResults(data) {

@@ -8,6 +8,31 @@ This is a Flask-based web application that processes PDF documents using OCR (Op
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+### 2025-07-18: PDF Generation Feature Complete
+- Added automatic PDF generation for extracted lender requirements
+- Implemented ReportLab and PyPDF2 integration for clean PDF output
+- Enhanced UI with download buttons and progress feedback
+- User confirmed successful operation with mortgage documents
+
+## Current Issues & Improvement Roadmap
+
+### High Priority
+1. **Database Scalability**: Current SQLite setup may bottleneck with concurrent users
+2. **OCR Processing**: Single-worker Gunicorn may struggle with large files
+3. **Resource Cleanup**: Ensure temporary files are properly cleaned after processing
+
+### Medium Priority
+4. **Error Handling**: Enhanced client-side validation and error feedback
+5. **Background Processing**: Consider queue-based OCR for heavy workloads
+6. **Security**: Validate all uploaded files and sanitize error logs
+
+### Future Enhancements
+7. **User Authentication**: Add document separation and permissions
+8. **AI Review Flow**: Human verification option for extracted requirements
+9. **Testing Suite**: Comprehensive edge case testing for large/corrupted files
+
 ## System Architecture
 
 ### Frontend Architecture

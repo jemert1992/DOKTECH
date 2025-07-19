@@ -121,15 +121,39 @@ class PDFGenerator:
             raise
     
     def save_pdf_to_file(self, pdf_bytes, filename):
-        """Save PDF bytes to a file."""
+        """Save PDF bytes to a file with enhanced error handling."""
         try:
-            filepath = os.path.join('uploads', filename)
+            # Ensure uploads directory exists
+            uploads_dir = 'uploads'
+            if not os.path.exists(uploads_dir):
+                os.makedirs(uploads_dir)
+            
+            # Sanitize filename for security
+            safe_filename = secure_filename(filename)
+            filepath = os.path.join(uploads_dir, safe_filename)
+            
+            # Write PDF bytes
             with open(filepath, 'wb') as f:
                 f.write(pdf_bytes)
+                
+            logger.info(f"Successfully saved PDF: {safe_filename} ({len(pdf_bytes)} bytes)")
             return filepath
         except Exception as e:
             logger.error(f"Error saving PDF to file: {e}")
             raise
+
+def secure_filename(filename):
+    """Secure filename by removing dangerous characters."""
+    import re
+    # Remove any path separators and dangerous characters
+    filename = re.sub(r'[^\w\s-.]', '', filename)
+    # Replace spaces with underscores
+    filename = re.sub(r'\s+', '_', filename)
+    # Limit length
+    if len(filename) > 255:
+        name, ext = os.path.splitext(filename)
+        filename = name[:250] + ext
+    return filename
 
 # Global instance
 pdf_generator = PDFGenerator()

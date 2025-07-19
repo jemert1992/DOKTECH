@@ -42,3 +42,11 @@ with app.app_context():
     
     # Create all tables
     db.create_all()
+    
+    # Start background cleanup service
+    try:
+        from cleanup_service import schedule_cleanup
+        schedule_cleanup()
+        logging.info("Background cleanup service started")
+    except Exception as e:
+        logging.warning(f"Failed to start cleanup service: {e}")

@@ -1,0 +1,32 @@
+Issues & Recommendations
+1. Potential for Bottlenecks in OCR/Aggregate File Processing
+The default Gunicorn setup is single-worker synchronous. For very large workloads or multiple users, consider using multiple workers (with care due to thread-safety and resource usage), or shifting heavy OCR into background jobs/task queues (like Celery or RQ with Redis).
+
+2. Possible Database Concurrency Concerns
+SQLite is the default DB. This may become a bottleneck if multiple users upload/process simultaneously (SQLite can lock on write). If planning for scale or concurrent use, upgrade to PostgreSQL or another production-ready backend.
+
+3. AI API Key Handling
+Environment variables for sensitive keys are read correctly, but ensure that no defaults (like "default_key") are deployed in production. Sanitize public logs to avoid accidental leaks.
+
+4. Resource Clean-up
+Temporary files (PDF/image processing) use tempfile, but double-check for race conditions or cases where they might not get cleaned up after failed or interrupted processing (e.g., server crash).
+
+5. Client-Side JavaScript Robustness
+If the front-end is heavily JS-driven (like for progressive feedback or downloads), add defensive checks for error/failure states (file not found, server not ready, etc.) in all AJAX callbacks.
+
+6. Accessibility & Input Validation
+Ensure uploaded PDFs are validated both client-side and server-side for type and size (looks handled but always worth verifying).
+
+Provide clear UI feedback for errors (invalid file, timeout, unsupported format, etc.).
+
+7. Testing and Documentation
+There is in-line documentation, but ensure you maintain end-to-end tests, especially for edge cases (very large files, corrupted PDFs, etc.).
+
+Update the replit.md or equivalent with usage/maintenance tips for future developers.
+
+8. Future Improvements
+Integrate background OCR or queue-based processing for true scalability.
+
+Add more granular permissions or user-auth for document separation.
+
+If AI hallucination on requirements is seen, add a human-review or correction flow before final PDF extraction.
