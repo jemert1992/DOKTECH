@@ -1,8 +1,8 @@
-# AI Document Processor
+# Universal Document Intelligence Platform
 
 ## Overview
 
-This is a Flask-based web application that processes PDF documents using OCR (Optical Character Recognition) and AI analysis. Users can upload PDF files, extract text content, analyze document structure, and chat with documents using OpenAI's GPT-4o model.
+This is a Flask-based universal document analysis platform that serves any industry - legal, medical, government, finance, and more. The system provides intelligent document processing with OCR, AI-powered analysis, interactive chat, section extraction, and advanced document insights using OpenAI's GPT-4o model.
 
 ## User Preferences
 
@@ -10,11 +10,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-### 2025-07-18: PDF Generation Feature Complete
-- Added automatic PDF generation for extracted lender requirements
-- Implemented ReportLab and PyPDF2 integration for clean PDF output
-- Enhanced UI with download buttons and progress feedback
-- User confirmed successful operation with mortgage documents
+### 2025-07-24: Universal Platform Transformation
+- Pivoted from lending-specific to universal document analysis platform
+- Redesigned for multi-industry use (legal, medical, government, etc.)
+- Enhanced dashboard interface for document management
+- Added comprehensive error handling and security improvements
+- Implemented background cleanup services and robust file validation
+- User requested marketable solution for any industry
 
 ## Current Issues & Improvement Roadmap
 

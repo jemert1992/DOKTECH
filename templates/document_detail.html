@@ -1,0 +1,500 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document.filename }} - Document Analysis{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Document Header -->
+    <div class="row mb-4">
+        <div class="col">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                    <li class="breadcrumb-item active">{{ document.original_filename or document.filename }}</li>
+                </ol>
+            </nav>
+            
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <h2 class="mb-2">{{ document.original_filename or document.filename }}</h2>
+                    <div class="text-muted mb-3">
+                        <i class="fas fa-calendar me-2"></i>Uploaded {{ document.upload_date.strftime('%B %d, %Y at %I:%M %p') }}
+                        {% if document.page_count %}
+                            <span class="ms-3"><i class="fas fa-file-pdf me-2"></i>{{ document.page_count }} pages</span>
+                        {% endif %}
+                        {% if document.processed %}
+                            <span class="badge bg-success ms-3">
+                                <i class="fas fa-check me-1"></i>Processed
+                            </span>
+                        {% else %}
+                            <span class="badge bg-warning ms-3">
+                                <i class="fas fa-clock me-1"></i>Processing
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="btn-group">
+                    <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-primary">
+                        <i class="fas fa-comments me-2"></i>Chat with Document
+                    </a>
+                    <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="downloadOriginal()">
+                            <i class="fas fa-download me-2"></i>Download Original
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportAnalysis()">
+                            <i class="fas fa-file-export me-2"></i>Export Analysis
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="#" onclick="deleteDocument()">
+                            <i class="fas fa-trash me-2"></i>Delete Document
+                        </a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if document.processed %}
+    <!-- Analysis Tabs -->
+    <div class="row">
+        <div class="col">
+            <ul class="nav nav-tabs mb-4" id="analysisTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" role="tab">
+                        <i class="fas fa-chart-pie me-2"></i>Overview
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="sections-tab" data-bs-toggle="tab" data-bs-target="#sections" role="tab">
+                        <i class="fas fa-list me-2"></i>Sections
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="extract-tab" data-bs-toggle="tab" data-bs-target="#extract" role="tab">
+                        <i class="fas fa-search me-2"></i>Extract Content
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="insights-tab" data-bs-toggle="tab" data-bs-target="#insights" role="tab">
+                        <i class="fas fa-lightbulb me-2"></i>AI Insights
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="keywords-tab" data-bs-toggle="tab" data-bs-target="#keywords" role="tab">
+                        <i class="fas fa-tags me-2"></i>Keywords
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="analysisTabContent">
+                <!-- Overview Tab -->
+                <div class="tab-pane fade show active" id="overview" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>Document Summary</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div id="documentSummary">
+                                        <div class="text-center py-4">
+                                            <div class="spinner-border text-primary" role="status"></div>
+                                            <p class="mt-2 text-muted">Generating intelligent summary...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="card mb-3">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Document Stats</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row text-center">
+                                        <div class="col-6">
+                                            <h4 class="text-primary mb-0">{{ document.page_count or 'Unknown' }}</h4>
+                                            <small class="text-muted">Pages</small>
+                                        </div>
+                                        <div class="col-6">
+                                            <h4 class="text-success mb-0" id="wordCount">...</h4>
+                                            <small class="text-muted">Words</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="fas fa-brain me-2"></i>AI Analysis</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div id="aiAnalysis">
+                                        <div class="text-center">
+                                            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                            <p class="mt-2 small text-muted">Analyzing document type and content...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sections Tab -->
+                <div class="tab-pane fade" id="sections" role="tabpanel">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Document Sections</h5>
+                        </div>
+                        <div class="card-body">
+                            {% if sections %}
+                                <div class="row">
+                                    {% for section in sections %}
+                                    <div class="col-md-6 mb-3">
+                                        <div class="card">
+                                            <div class="card-body">
+                                                <h6 class="card-title">{{ section.section_name }}</h6>
+                                                <p class="card-text">{{ section.content[:200] }}{% if section.content|length > 200 %}...{% endif %}</p>
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <small class="text-muted">Page {{ section.page_number or 'Unknown' }}</small>
+                                                    <button class="btn btn-sm btn-outline-primary" onclick="viewSection({{ section.id }})">
+                                                        <i class="fas fa-eye me-1"></i>View Full
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="text-center py-4">
+                                    <i class="fas fa-list fa-3x text-muted mb-3"></i>
+                                    <p class="text-muted">No sections identified yet. Processing may still be in progress.</p>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Extract Content Tab -->
+                <div class="tab-pane fade" id="extract" role="tabpanel">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-search me-2"></i>Content Extraction</h5>
+                        </div>
+                        <div class="card-body">
+                            <form id="extractForm">
+                                <div class="row">
+                                    <div class="col-md-8">
+                                        <div class="mb-3">
+                                            <label for="extractQuery" class="form-label">What do you want to extract?</label>
+                                            <input type="text" class="form-control" id="extractQuery" 
+                                                   placeholder="e.g., 'contract terms', 'medical conditions', 'financial data', 'key dates'">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">&nbsp;</label>
+                                        <div class="d-grid">
+                                            <button type="submit" class="btn btn-primary">
+                                                <i class="fas fa-search me-2"></i>Extract
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                            
+                            <div id="extractResults" class="mt-4" style="display: none;">
+                                <h6>Extraction Results:</h6>
+                                <div id="extractContent" class="border rounded p-3 bg-light">
+                                    <!-- Results will be populated here -->
+                                </div>
+                                <div class="mt-3">
+                                    <button class="btn btn-success" id="downloadExtract" style="display: none;">
+                                        <i class="fas fa-download me-2"></i>Download as PDF
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Insights Tab -->
+                <div class="tab-pane fade" id="insights" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-6 mb-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Key Points</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div id="keyPoints">
+                                        <div class="text-center">
+                                            <div class="spinner-border spinner-border-sm" role="status"></div>
+                                            <p class="mt-2 small text-muted">Identifying key points...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="fas fa-question-circle me-2"></i>Potential Issues</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div id="potentialIssues">
+                                        <div class="text-center">
+                                            <div class="spinner-border spinner-border-sm" role="status"></div>
+                                            <p class="mt-2 small text-muted">Analyzing for issues...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Content Analysis</h6>
+                        </div>
+                        <div class="card-body">
+                            <div id="contentAnalysis">
+                                <div class="text-center py-4">
+                                    <div class="spinner-border" role="status"></div>
+                                    <p class="mt-2 text-muted">Performing deep content analysis...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Keywords Tab -->
+                <div class="tab-pane fade" id="keywords" role="tabpanel">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-tags me-2"></i>Keywords & Entities</h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="keywordsContent">
+                                <div class="text-center py-4">
+                                    <div class="spinner-border" role="status"></div>
+                                    <p class="mt-2 text-muted">Extracting keywords and entities...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- Processing State -->
+    <div class="row">
+        <div class="col">
+            <div class="card">
+                <div class="card-body text-center py-5">
+                    <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+                    <h4 class="mb-3">Processing Document</h4>
+                    <p class="text-muted mb-4">Your document is being analyzed using OCR and AI. This may take a few minutes for large documents.</p>
+                    <button class="btn btn-outline-primary" onclick="location.reload()">
+                        <i class="fas fa-sync me-2"></i>Check Status
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    {% if document.processed %}
+        loadDocumentAnalysis();
+        setupExtractForm();
+    {% endif %}
+});
+
+function loadDocumentAnalysis() {
+    // Load summary
+    fetch(`/api/document/{{ document.id }}/summary`)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('documentSummary').innerHTML = `
+                <div class="mb-3">
+                    <h6 class="text-primary">Document Type: ${data.document_type || 'Unknown'}</h6>
+                    <p>${data.summary || 'Summary not available'}</p>
+                </div>
+            `;
+        })
+        .catch(error => {
+            document.getElementById('documentSummary').innerHTML = 
+                '<div class="alert alert-warning">Unable to load summary at this time.</div>';
+        });
+
+    // Load word count
+    fetch(`/api/document/{{ document.id }}/stats`)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('wordCount').textContent = data.word_count || '0';
+        })
+        .catch(error => {
+            document.getElementById('wordCount').textContent = '?';
+        });
+
+    // Load AI analysis
+    loadAIInsights();
+    loadKeywords();
+}
+
+function loadAIInsights() {
+    fetch(`/api/document/{{ document.id }}/insights`)
+        .then(response => response.json())
+        .then(data => {
+            // Key points
+            const keyPointsHtml = data.key_points ? 
+                data.key_points.map(point => `<div class="mb-2"><i class="fas fa-check text-success me-2"></i>${point}</div>`).join('') :
+                '<div class="text-muted">No key points identified</div>';
+            document.getElementById('keyPoints').innerHTML = keyPointsHtml;
+            
+            // Potential issues
+            const issuesHtml = data.issues ? 
+                data.issues.map(issue => `<div class="mb-2"><i class="fas fa-exclamation-triangle text-warning me-2"></i>${issue}</div>`).join('') :
+                '<div class="text-muted">No issues identified</div>';
+            document.getElementById('potentialIssues').innerHTML = issuesHtml;
+            
+            // Content analysis
+            document.getElementById('contentAnalysis').innerHTML = data.analysis || 'Analysis not available';
+            document.getElementById('aiAnalysis').innerHTML = `
+                <div class="mb-2"><strong>Type:</strong> ${data.document_type || 'Unknown'}</div>
+                <div class="mb-2"><strong>Confidence:</strong> ${data.confidence || 'N/A'}</div>
+                <div><strong>Language:</strong> ${data.language || 'Unknown'}</div>
+            `;
+        })
+        .catch(error => {
+            document.getElementById('keyPoints').innerHTML = '<div class="text-muted">Unable to load insights</div>';
+            document.getElementById('potentialIssues').innerHTML = '<div class="text-muted">Unable to load insights</div>';
+            document.getElementById('contentAnalysis').innerHTML = '<div class="text-muted">Unable to load analysis</div>';
+            document.getElementById('aiAnalysis').innerHTML = '<div class="text-muted">Unable to load analysis</div>';
+        });
+}
+
+function loadKeywords() {
+    fetch(`/api/document/{{ document.id }}/keywords`)
+        .then(response => response.json())
+        .then(data => {
+            let html = '<div class="row">';
+            
+            if (data.keywords && data.keywords.length > 0) {
+                html += '<div class="col-md-6"><h6>Keywords</h6><div class="mb-3">';
+                data.keywords.forEach(keyword => {
+                    html += `<span class="badge bg-primary me-2 mb-2">${keyword}</span>`;
+                });
+                html += '</div></div>';
+            }
+            
+            if (data.entities && data.entities.length > 0) {
+                html += '<div class="col-md-6"><h6>Entities</h6><div class="mb-3">';
+                data.entities.forEach(entity => {
+                    html += `<span class="badge bg-success me-2 mb-2">${entity}</span>`;
+                });
+                html += '</div></div>';
+            }
+            
+            html += '</div>';
+            
+            if (!data.keywords?.length && !data.entities?.length) {
+                html = '<div class="text-muted">No keywords or entities extracted</div>';
+            }
+            
+            document.getElementById('keywordsContent').innerHTML = html;
+        })
+        .catch(error => {
+            document.getElementById('keywordsContent').innerHTML = '<div class="text-muted">Unable to load keywords</div>';
+        });
+}
+
+function setupExtractForm() {
+    document.getElementById('extractForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const query = document.getElementById('extractQuery').value.trim();
+        if (!query) return;
+        
+        const resultsDiv = document.getElementById('extractResults');
+        const contentDiv = document.getElementById('extractContent');
+        
+        resultsDiv.style.display = 'block';
+        contentDiv.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"></div><p class="mt-2">Extracting content...</p></div>';
+        
+        fetch(`/extract_section/${document.id}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ query: query })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.content) {
+                contentDiv.innerHTML = `<div class="mb-3"><h6>Query: "${query}"</h6><div class="border-start border-primary ps-3">${data.content.replace(/\n/g, '<br>')}</div></div>`;
+                document.getElementById('downloadExtract').style.display = 'inline-block';
+                document.getElementById('downloadExtract').onclick = () => downloadExtraction(data.content, query);
+            } else {
+                contentDiv.innerHTML = '<div class="alert alert-warning">No relevant content found for your query.</div>';
+            }
+        })
+        .catch(error => {
+            contentDiv.innerHTML = '<div class="alert alert-danger">Error extracting content. Please try again.</div>';
+        });
+    });
+}
+
+function downloadExtraction(content, query) {
+    const element = document.createElement('a');
+    const file = new Blob([content], {type: 'text/plain'});
+    element.href = URL.createObjectURL(file);
+    element.download = `extracted_${query.replace(/\s+/g, '_')}.txt`;
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
+}
+
+function viewSection(sectionId) {
+    // Implementation for viewing full section
+    alert('Full section view coming soon!');
+}
+
+function downloadOriginal() {
+    window.location.href = `/download/${document.filename}`;
+}
+
+function exportAnalysis() {
+    alert('Export analysis feature coming soon!');
+}
+
+function deleteDocument() {
+    if (confirm('Are you sure you want to delete this document? This action cannot be undone.')) {
+        fetch(`/delete/${document.id}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = '/dashboard';
+            } else {
+                alert('Error deleting document: ' + data.error);
+            }
+        });
+    }
+}
+</script>
+{% endblock %}

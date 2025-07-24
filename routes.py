@@ -42,9 +42,23 @@ def cleanup_temp_files(file_path):
 
 @app.route('/')
 def index():
-    """Main page with document upload and list of processed documents."""
+    """Redirect to dashboard."""
+    return redirect(url_for('dashboard'))
+
+@app.route('/dashboard')
+def dashboard():
+    """Main dashboard with document management and analytics."""
     documents = Document.query.order_by(Document.upload_date.desc()).all()
-    return render_template('index.html', documents=documents)
+    
+    # Calculate statistics
+    stats = {
+        'total_documents': len(documents),
+        'processed_documents': len([d for d in documents if d.processed]),
+        'chat_sessions': ChatSession.query.count(),
+        'total_pages': sum(d.page_count or 0 for d in documents)
+    }
+    
+    return render_template('dashboard.html', documents=documents, stats=stats)
 
 @app.route('/upload', methods=['POST'])
 def upload_file():
@@ -52,14 +66,14 @@ def upload_file():
     try:
         if 'file' not in request.files:
             flash('No file selected', 'error')
-            return redirect(url_for('index'))
+            return redirect(url_for('dashboard'))
         
         file = request.files['file']
         if file.filename == '':
             flash('No file selected', 'error')
-            return redirect(url_for('index'))
+            return redirect(url_for('dashboard'))
         
-        if file and allowed_file(file.filename):
+        if file and file.filename and allowed_file(file.filename):
             # Save uploaded file
             filename = secure_filename(file.filename)
             timestamp = str(int(time.time()))
@@ -73,7 +87,7 @@ def upload_file():
             
             if file_size > 16 * 1024 * 1024:  # 16MB
                 flash('File too large. Maximum size is 16MB.', 'error')
-                return redirect(url_for('index'))
+                return redirect(url_for('dashboard'))
             
             file.save(file_path)
             
@@ -82,15 +96,20 @@ def upload_file():
             if not is_valid:
                 cleanup_temp_files(file_path)
                 flash(f'Invalid PDF file: {validation_message}', 'error')
-                return redirect(url_for('index'))
+                return redirect(url_for('dashboard'))
+            
+            # Get optional form data
+            document_type = request.form.get('document_type', '')
+            description = request.form.get('description', '')
             
             # Create document record
-            document = Document(
-                filename=filename,
-                original_filename=file.filename,
-                file_path=file_path,
-                processed=False
-            )
+            document = Document()
+            document.filename = filename
+            document.original_filename = file.filename or ''
+            document.file_path = file_path
+            document.processed = False
+            document.document_type = document_type if document_type else None
+            document.description = description if description else None
             db.session.add(document)
             db.session.commit()
             
@@ -532,3 +551,190 @@ def download_pdf(filename):
     except Exception as e:
         logger.error(f"Download PDF error: {e}")
         return jsonify({'error': f'Download error: {str(e)}'}), 500
+
+# New API routes for universal document analysis features
+
+@app.route('/api/document/<int:document_id>/summary')
+def get_document_summary(document_id):
+    """Get AI-generated document summary and type detection."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.processed or not document.extracted_text:
+            return jsonify({'error': 'Document not processed yet'}), 400
+        
+        # Use AI to generate summary and detect document type
+        summary_prompt = """Please provide a concise summary of this document in 2-3 sentences, and identify the document type (legal, medical, financial, contract, research, government, etc.). 
+        
+        Format your response as:
+        Document Type: [type]
+        Summary: [2-3 sentence summary]"""
+        
+        ai_response = answer_document_question(document.extracted_text, summary_prompt)
+        
+        # Parse the response
+        lines = ai_response.split('\n')
+        doc_type = 'Unknown'
+        summary = ai_response
+        
+        for line in lines:
+            if line.startswith('Document Type:'):
+                doc_type = line.replace('Document Type:', '').strip()
+            elif line.startswith('Summary:'):
+                summary = line.replace('Summary:', '').strip()
+        
+        return jsonify({
+            'document_type': doc_type,
+            'summary': summary
+        })
+        
+    except Exception as e:
+        logger.error(f"Error generating summary: {e}")
+        return jsonify({'error': 'Failed to generate summary'}), 500
+
+@app.route('/api/document/<int:document_id>/stats')
+def get_document_stats(document_id):
+    """Get document statistics like word count."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.extracted_text:
+            return jsonify({'word_count': 0, 'character_count': 0})
+        
+        text = document.extracted_text
+        word_count = len(text.split())
+        character_count = len(text)
+        
+        return jsonify({
+            'word_count': word_count,
+            'character_count': character_count,
+            'pages': document.page_count or 0
+        })
+        
+    except Exception as e:
+        logger.error(f"Error getting stats: {e}")
+        return jsonify({'word_count': 0, 'character_count': 0})
+
+@app.route('/api/document/<int:document_id>/insights')
+def get_document_insights(document_id):
+    """Get AI-powered document insights and analysis."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.processed or not document.extracted_text:
+            return jsonify({'error': 'Document not processed yet'}), 400
+        
+        insights_prompt = """Analyze this document and provide:
+        1. Key Points: List 3-5 most important points (one per line starting with "KEY:")
+        2. Potential Issues: List any potential issues, risks, or concerns (one per line starting with "ISSUE:")
+        3. Document Analysis: Provide a brief analysis of the document's structure and content
+        4. Document Type: Legal, Medical, Financial, Contract, Research, Government, or Other
+        5. Confidence: Rate your confidence in the analysis (High, Medium, Low)
+        6. Language: Primary language of the document
+        
+        Format each section clearly."""
+        
+        ai_response = answer_document_question(document.extracted_text, insights_prompt)
+        
+        # Parse the response
+        lines = ai_response.split('\n')
+        key_points = []
+        issues = []
+        analysis = ""
+        doc_type = "Unknown"
+        confidence = "Medium"
+        language = "Unknown"
+        
+        for line in lines:
+            line = line.strip()
+            if line.startswith('KEY:'):
+                key_points.append(line.replace('KEY:', '').strip())
+            elif line.startswith('ISSUE:'):
+                issues.append(line.replace('ISSUE:', '').strip())
+            elif 'Document Type:' in line:
+                doc_type = line.split(':', 1)[1].strip()
+            elif 'Confidence:' in line:
+                confidence = line.split(':', 1)[1].strip()
+            elif 'Language:' in line:
+                language = line.split(':', 1)[1].strip()
+            elif line and not line.startswith(('KEY:', 'ISSUE:', 'Document Type:', 'Confidence:', 'Language:')):
+                analysis += line + " "
+        
+        return jsonify({
+            'key_points': key_points,
+            'issues': issues,
+            'analysis': analysis.strip(),
+            'document_type': doc_type,
+            'confidence': confidence,
+            'language': language
+        })
+        
+    except Exception as e:
+        logger.error(f"Error generating insights: {e}")
+        return jsonify({'error': 'Failed to generate insights'}), 500
+
+@app.route('/api/document/<int:document_id>/keywords')
+def get_document_keywords(document_id):
+    """Extract keywords and entities from document."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.processed or not document.extracted_text:
+            return jsonify({'error': 'Document not processed yet'}), 400
+        
+        keywords_prompt = """Extract important keywords and named entities from this document.
+        
+        Provide:
+        1. Keywords: Important technical terms, concepts, and key phrases (one per line starting with "KEYWORD:")
+        2. Entities: Names of people, organizations, places, dates, amounts (one per line starting with "ENTITY:")
+        
+        Focus on the most relevant and meaningful terms only."""
+        
+        ai_response = answer_document_question(document.extracted_text, keywords_prompt)
+        
+        # Parse keywords and entities
+        lines = ai_response.split('\n')
+        keywords = []
+        entities = []
+        
+        for line in lines:
+            line = line.strip()
+            if line.startswith('KEYWORD:'):
+                keywords.append(line.replace('KEYWORD:', '').strip())
+            elif line.startswith('ENTITY:'):
+                entities.append(line.replace('ENTITY:', '').strip())
+        
+        return jsonify({
+            'keywords': keywords[:20],  # Limit to top 20
+            'entities': entities[:20]   # Limit to top 20
+        })
+        
+    except Exception as e:
+        logger.error(f"Error extracting keywords: {e}")
+        return jsonify({'keywords': [], 'entities': []})
+
+@app.route('/delete/<int:document_id>', methods=['DELETE'])
+def delete_document(document_id):
+    """Delete a document and all associated data."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        # Delete associated file
+        try:
+            if os.path.exists(document.file_path):
+                os.remove(document.file_path)
+                logger.info(f"Deleted file: {document.file_path}")
+        except Exception as file_error:
+            logger.warning(f"Could not delete file {document.file_path}: {file_error}")
+        
+        # Delete from database (cascading deletes will handle sections and chat)
+        db.session.delete(document)
+        db.session.commit()
+        
+        logger.info(f"Deleted document {document_id}")
+        return jsonify({'success': True})
+        
+    except Exception as e:
+        logger.error(f"Error deleting document {document_id}: {e}")
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500

@@ -10,6 +10,9 @@ class Document(db.Model):
     extracted_text = db.Column(Text)
     processed = db.Column(Boolean, default=False)
     upload_date = db.Column(DateTime, default=datetime.utcnow)
+    page_count = db.Column(Integer)
+    document_type = db.Column(String(100))  # legal, medical, financial, etc.
+    description = db.Column(Text)
     
     # Relationships
     sections = db.relationship('DocumentSection', backref='document', lazy=True, cascade='all, delete-orphan')
@@ -18,9 +21,10 @@ class Document(db.Model):
 class DocumentSection(db.Model):
     id = db.Column(Integer, primary_key=True)
     document_id = db.Column(Integer, db.ForeignKey('document.id'), nullable=False)
-    title = db.Column(String(255), nullable=False)
+    section_name = db.Column(String(255), nullable=False)  # Changed from title
     content = db.Column(Text, nullable=False)
     section_type = db.Column(String(100))  # e.g., 'executive_summary', 'financial_data'
+    page_number = db.Column(Integer)  # Which page this section appears on
     created_date = db.Column(DateTime, default=datetime.utcnow)
     saved = db.Column(Boolean, default=False)
 
