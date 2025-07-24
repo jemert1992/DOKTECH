@@ -190,3 +190,128 @@ def categorize_document(text):
             "key_topics": [],
             "language": "unknown"
         }
+
+def summarize_document(text):
+    """Generate a comprehensive document summary."""
+    try:
+        response = openai.chat.completions.create(
+            model="gpt-4o",  # the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+            messages=[
+                {
+                    "role": "system",
+                    "content": """You are an expert document analyst. Create a concise but comprehensive summary of the document. 
+                    Also determine the document type and provide a confidence score.
+                    
+                    Format your response as JSON:
+                    {
+                        "summary": "A comprehensive summary of the document",
+                        "document_type": "category (legal, medical, financial, etc.)",
+                        "confidence": 0.85
+                    }"""
+                },
+                {
+                    "role": "user",
+                    "content": f"Analyze and summarize this document:\n\n{text[:4000]}"
+                }
+            ],
+            response_format={"type": "json_object"},
+            max_tokens=800,
+            temperature=0.3
+        )
+        
+        result = json.loads(response.choices[0].message.content)
+        logger.info(f"Document summary generated successfully")
+        return result
+        
+    except Exception as e:
+        logger.error(f"Document summarization failed: {e}")
+        return {
+            "summary": "Unable to generate summary at this time.",
+            "document_type": "unknown",
+            "confidence": 0.0
+        }
+
+def generate_document_insights(text):
+    """Generate AI-powered insights including key points and potential issues."""
+    try:
+        response = openai.chat.completions.create(
+            model="gpt-4o",  # the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+            messages=[
+                {
+                    "role": "system",
+                    "content": """You are a document analysis expert. Analyze the document and provide:
+                    1. Key points (3-5 most important points)
+                    2. Potential issues or concerns (if any)
+                    3. Overall analysis of the document
+                    
+                    Format your response as JSON:
+                    {
+                        "key_points": ["point 1", "point 2", ...],
+                        "issues": ["issue 1", "issue 2", ...],
+                        "analysis": "Overall analysis of the document",
+                        "confidence": 0.85
+                    }"""
+                },
+                {
+                    "role": "user",
+                    "content": f"Analyze this document for insights:\n\n{text[:4000]}"
+                }
+            ],
+            response_format={"type": "json_object"},
+            max_tokens=1000,
+            temperature=0.3
+        )
+        
+        result = json.loads(response.choices[0].message.content)
+        logger.info(f"Document insights generated successfully")
+        return result
+        
+    except Exception as e:
+        logger.error(f"Document insights generation failed: {e}")
+        return {
+            "key_points": ["Unable to generate key points at this time."],
+            "issues": [],
+            "analysis": "Analysis not available.",
+            "confidence": 0.0
+        }
+
+def extract_keywords_and_entities(text):
+    """Extract keywords and named entities from the document."""
+    try:
+        response = openai.chat.completions.create(
+            model="gpt-4o",  # the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+            messages=[
+                {
+                    "role": "system",
+                    "content": """You are a text analysis expert. Extract:
+                    1. The most important keywords (5-10 words)
+                    2. Named entities like names, organizations, locations, dates
+                    
+                    Format your response as JSON:
+                    {
+                        "keywords": ["keyword1", "keyword2", ...],
+                        "entities": ["entity1", "entity2", ...],
+                        "confidence": 0.85
+                    }"""
+                },
+                {
+                    "role": "user",
+                    "content": f"Extract keywords and entities from this text:\n\n{text[:4000]}"
+                }
+            ],
+            response_format={"type": "json_object"},
+            max_tokens=600,
+            temperature=0.2
+        )
+        
+        result = json.loads(response.choices[0].message.content)
+        logger.info(f"Keywords and entities extracted successfully")
+        return result
+        
+    except Exception as e:
+        logger.error(f"Keyword extraction failed: {e}")
+        return {
+            "keywords": [],
+            "entities": [],
+            "confidence": 0.0
+        }

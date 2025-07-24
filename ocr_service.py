@@ -5,6 +5,8 @@ import pytesseract
 from pdf2image import convert_from_path
 import tempfile
 import subprocess
+import io
+from google_vision_service import vision_service
 
 logger = logging.getLogger(__name__)
 
@@ -23,16 +25,23 @@ except Exception as e:
             logger.info(f"Using tesseract at: {path}")
             break
 
-def extract_text_from_pdf(pdf_path):
-    """Extract text from PDF using OCR."""
+def extract_text_from_pdf(pdf_path, use_google_vision=True):
+    """Extract text from PDF using enhanced OCR with Google Vision API."""
     try:
-        logger.info(f"Starting OCR processing for: {pdf_path}")
+        logger.info(f"Starting enhanced OCR processing for: {pdf_path}")
         
-        # Convert PDF to images with optimized settings for large documents
-        images = convert_from_path(pdf_path, dpi=150)  # Process all pages with lower DPI for speed
+        # Convert PDF to images with optimized settings
+        images = convert_from_path(pdf_path, dpi=200)  # Higher DPI for better Vision API results
         logger.info(f"Converted PDF to {len(images)} images")
         
         extracted_text = []
+        document_analysis = {
+            'total_confidence': 0,
+            'document_type': 'unknown',
+            'language': 'en',
+            'structure': {},
+            'quality_score': 0
+        }
         
         for i, image in enumerate(images):
             logger.info(f"Processing page {i+1}/{len(images)}")
@@ -41,21 +50,59 @@ def extract_text_from_pdf(pdf_path):
                 # Preprocess image for better OCR
                 processed_image = preprocess_image_for_ocr(image)
                 
-                # Use pytesseract with timeout and simplified config
-                # Reduce timeout for large documents to prevent hanging
-                timeout_per_page = 15 if len(images) > 30 else 20 if len(images) > 20 else 30
-                text = pytesseract.image_to_string(
-                    processed_image, 
-                    lang='eng',
-                    timeout=timeout_per_page,
-                    config='--psm 3 --oem 3'  # Page segmentation mode 3, OCR engine mode 3
-                )
+                page_text = ""
+                page_confidence = 0
                 
-                # Clean the extracted text
-                cleaned_text = clean_extracted_text(text)
+                # Try Google Vision API first if available
+                if use_google_vision:
+                    try:
+                        # Convert PIL image to bytes for Google Vision
+                        img_byte_arr = io.BytesIO()
+                        processed_image.save(img_byte_arr, format='PNG')
+                        img_bytes = img_byte_arr.getvalue()
+                        
+                        # Analyze with Google Vision
+                        vision_result = vision_service.analyze_document_advanced(img_bytes)
+                        
+                        if vision_result and vision_result.get('text'):
+                            page_text = vision_result['text']
+                            page_confidence = vision_result.get('confidence', 0)
+                            
+                            # Update document analysis with Vision API results
+                            if i == 0:  # Use first page for document classification
+                                document_analysis['document_type'] = vision_result.get('document_type', 'unknown')
+                                document_analysis['language'] = vision_result.get('language', 'en')
+                                document_analysis['quality_score'] = vision_result.get('quality_score', 0)
+                            
+                            logger.info(f"Google Vision API extracted {len(page_text)} characters from page {i+1} with {page_confidence:.2f} confidence")
+                        else:
+                            raise Exception("Google Vision API returned empty result")
+                            
+                    except Exception as vision_error:
+                        logger.warning(f"Google Vision API failed for page {i+1}: {vision_error}")
+                        logger.info("Falling back to Tesseract OCR")
+                        use_google_vision = False  # Disable for remaining pages if it fails
                 
-                if cleaned_text.strip():
-                    extracted_text.append(f"--- Page {i+1} ---\n{cleaned_text}\n")
+                # Fallback to Tesseract OCR if Google Vision fails or is disabled
+                if not page_text:
+                    # Use pytesseract with timeout and simplified config
+                    timeout_per_page = 15 if len(images) > 30 else 20 if len(images) > 20 else 30
+                    text = pytesseract.image_to_string(
+                        processed_image, 
+                        lang='eng',
+                        timeout=timeout_per_page,
+                        config='--psm 3 --oem 3'  # Page segmentation mode 3, OCR engine mode 3
+                    )
+                    
+                    # Clean the extracted text
+                    page_text = clean_extracted_text(text)
+                    page_confidence = 0.5  # Default confidence for Tesseract
+                    
+                    logger.info(f"Tesseract OCR extracted {len(page_text)} characters from page {i+1}")
+                
+                if page_text.strip():
+                    extracted_text.append(f"--- Page {i+1} ---\n{page_text}\n")
+                    document_analysis['total_confidence'] += page_confidence
                 else:
                     extracted_text.append(f"--- Page {i+1} ---\n[No readable text found on this page]\n")
                 
@@ -68,9 +115,15 @@ def extract_text_from_pdf(pdf_path):
                 logger.info(f"Progress: {i+1}/{len(images)} pages processed ({((i+1)/len(images)*100):.1f}%)")
         
         full_text = "\n".join(extracted_text)
-        logger.info(f"OCR completed. Extracted {len(full_text)} characters")
         
-        return full_text
+        # Calculate average confidence
+        if len(images) > 0:
+            document_analysis['total_confidence'] = document_analysis['total_confidence'] / len(images)
+        
+        logger.info(f"Enhanced OCR completed. Extracted {len(full_text)} characters with {document_analysis['total_confidence']:.2f} average confidence")
+        logger.info(f"Document classified as: {document_analysis['document_type']}")
+        
+        return full_text, document_analysis
     except Exception as e:
         logger.error(f"OCR processing failed: {e}")
         # Try a simple fallback approach

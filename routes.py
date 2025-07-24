@@ -5,7 +5,8 @@ from flask import render_template, request, jsonify, redirect, url_for, flash, s
 from werkzeug.utils import secure_filename
 from app import app, db
 from models import Document, DocumentSection, ChatSession, ChatMessage
-from ocr_service import extract_text_from_pdf, get_ocr_confidence
+from ocr_service import extract_text_from_pdf
+from google_vision_service import vision_service
 from ai_service import analyze_document_structure, extract_section_by_query, answer_document_question, categorize_document
 from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
 
@@ -118,12 +119,32 @@ def upload_file():
             
             # Process document with robust error handling
             try:
-                logger.info(f"Starting OCR processing for document {document.id}")
-                extracted_text = extract_text_from_pdf(file_path)
+                logger.info(f"Starting enhanced OCR processing for document {document.id}")
                 
-                # Update document with extracted text
-                document.extracted_text = extracted_text
-                document.processed = True
+                # Extract text using enhanced OCR with Google Vision
+                try:
+                    result = extract_text_from_pdf(file_path, use_google_vision=True)
+                    
+                    # Handle both old and new return formats
+                    if isinstance(result, tuple):
+                        extracted_text, document_analysis = result
+                        document.document_type = document_analysis.get('document_type', document.document_type)
+                        logger.info(f"Document classified as: {document.document_type} with {document_analysis.get('total_confidence', 0):.2f} confidence")
+                    else:
+                        extracted_text = result
+                        logger.info("Using legacy OCR format")
+                    
+                    # Update document with extracted text
+                    document.extracted_text = extracted_text
+                    document.processed = True
+                    
+                except Exception as ocr_error:
+                    logger.error(f"Enhanced OCR failed: {ocr_error}")
+                    # Fallback to basic processing
+                    extracted_text = f"OCR processing failed: {str(ocr_error)}"
+                    document.extracted_text = extracted_text
+                    document.processed = False
+                
                 db.session.commit()
                 
                 # Try to analyze document structure (optional, non-blocking)
@@ -551,6 +572,137 @@ def download_pdf(filename):
     except Exception as e:
         logger.error(f"Download PDF error: {e}")
         return jsonify({'error': f'Download error: {str(e)}'}), 500
+
+# New API endpoints for enhanced UI features with Google Vision integration
+
+@app.route('/api/document/<int:document_id>/stats')
+def document_stats(document_id):
+    """Get document statistics for modern UI."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        word_count = 0
+        if document.extracted_text:
+            word_count = len(document.extracted_text.split())
+        
+        return jsonify({
+            'word_count': word_count,
+            'character_count': len(document.extracted_text or ''),
+            'page_count': document.page_count or 0,
+            'document_type': document.document_type or 'unknown'
+        })
+    except Exception as e:
+        logger.error(f"Error getting document stats: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/document/<int:document_id>/summary')
+def document_summary(document_id):
+    """Generate AI summary for document."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.extracted_text:
+            return jsonify({'error': 'No text available for analysis'}), 400
+        
+        # Generate summary using AI
+        from ai_service import summarize_document
+        summary_result = summarize_document(document.extracted_text)
+        
+        return jsonify({
+            'summary': summary_result.get('summary', 'Summary not available'),
+            'document_type': summary_result.get('document_type', document.document_type or 'unknown'),
+            'confidence': summary_result.get('confidence', 0.5)
+        })
+    except Exception as e:
+        logger.error(f"Error generating summary: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/document/<int:document_id>/insights')
+def document_insights(document_id):
+    """Get AI-powered insights for document."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.extracted_text:
+            return jsonify({'error': 'No text available for analysis'}), 400
+        
+        # Generate insights using AI
+        from ai_service import generate_document_insights
+        insights = generate_document_insights(document.extracted_text)
+        
+        return jsonify({
+            'key_points': insights.get('key_points', []),
+            'issues': insights.get('issues', []),
+            'analysis': insights.get('analysis', ''),
+            'confidence': insights.get('confidence', 0.5)
+        })
+    except Exception as e:
+        logger.error(f"Error generating insights: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/document/<int:document_id>/keywords')
+def document_keywords(document_id):
+    """Extract keywords and entities from document."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.extracted_text:
+            return jsonify({'error': 'No text available for analysis'}), 400
+        
+        # Extract keywords using AI
+        from ai_service import extract_keywords_and_entities  
+        keyword_data = extract_keywords_and_entities(document.extracted_text)
+        
+        return jsonify({
+            'keywords': keyword_data.get('keywords', []),
+            'entities': keyword_data.get('entities', []),
+            'confidence': keyword_data.get('confidence', 0.5)
+        })
+    except Exception as e:
+        logger.error(f"Error extracting keywords: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/document/<int:document_id>/analyze-advanced')
+def analyze_document_advanced(document_id):
+    """Advanced document analysis using Google Vision API."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.file_path or not os.path.exists(document.file_path):
+            return jsonify({'error': 'Document file not found'}), 404
+        
+        # Use Google Vision for advanced analysis
+        from pdf2image import convert_from_path
+        images = convert_from_path(document.file_path, dpi=200, first_page=1, last_page=1)
+        
+        if not images:
+            return jsonify({'error': 'Could not convert PDF to image'}), 400
+        
+        # Convert first page to bytes for Vision API
+        import io
+        img_byte_arr = io.BytesIO()
+        images[0].save(img_byte_arr, format='PNG')
+        img_bytes = img_byte_arr.getvalue()
+        
+        # Analyze with Google Vision
+        vision_result = vision_service.analyze_document_advanced(img_bytes)
+        
+        # Also get handwriting detection
+        handwriting_result = vision_service.detect_handwriting(img_bytes)
+        
+        # Layout analysis
+        layout_result = vision_service.analyze_document_layout(img_bytes)
+        
+        return jsonify({
+            'vision_analysis': vision_result,
+            'handwriting_detection': handwriting_result,
+            'layout_analysis': layout_result,
+            'enhanced_features': True
+        })
+        
+    except Exception as e:
+        logger.error(f"Error in advanced analysis: {e}")
+        return jsonify({'error': str(e)}), 500
 
 # New API routes for universal document analysis features
 
