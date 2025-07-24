@@ -1,0 +1,67 @@
+I want to completely redo the UI/UX of our Universal Document Analyzer (DOKTECH) platform. The existing interface feels dated and uninspired. I want a design that’s extremely modern, bold yet professional, and on par with or better than the absolute best SaaS/AI and document intelligence dashboards of 2025.
+
+Requirements:
+
+Visual Style: Choose a look inspired by leading platforms (see below for references). Options may include glassmorphism, soft shadows, clean grids, plenty of whitespace, a creative—but accessible—color palette, and either dark mode or seamless light/dark theme switching.
+
+Layout: Use a responsive side navigation bar (with icons+labels), a prominent dashboard header, and modular card-based content (widgets are movable and customizable).
+
+Core Screens:
+
+Dashboard overview (analytics cards, recent docs, tasks/alerts)
+
+Document detail (analysis tabs: summary, chat, highlights, extracted sections, comparison, etc.)
+
+Simple upload/jumpstart modal with progress animation
+
+Contextual actions always visible (chat, extract, compare, export)
+
+Profile, settings, and notifications easily accessible
+
+Microinteractions: Animations for file actions, card hover, chat bot responses, and extract/download success. Prefer onboarding flows like Notion, Linear, or Webflow – make it welcoming but non-intrusive.
+
+Widget Inspiration: Take cues from Star Admin 2, Skydash, and TailAdmin SaaS dashboards. Use analytics cards, clear typography, and real-time status indicators.
+
+Comparison Points: Your design should evoke the clarity and onboarding of Notion, the speed and minimalism of Linear, and the creative visual hierarchy seen in “Futuristic NeonTech SaaS Dashboard” UIs and Awwwards winners.
+
+Best-in-Class Inspiration:
+
+Muzli 2025 dashboard showcases
+
+TailAdmin (TailwindCSS V4, Figma, React 19)
+
+Figma Smart SaaS Dashboard UI (real-time, modular, collaborative)
+
+Notion/Linear/Webflow for user onboarding, card organization, and microUX
+
+Discord’s discover for community-centric feel and visual theme
+
+Mobbin, Dribbble, Land-book for app-specific UI inspiration
+
+Modern AI Integration: Space for future AI widgets – e.g., “Generate Summary,” “Suggest Key Sections,” “Auto-Tag Entities.” Let these features stand out but fit the overall feel.
+
+Accessibility: Must meet or exceed WCAG 2.2 AA – test all color contrast, font sizes, forms, and navigation for accessibility.
+
+Please provide:
+
+A core dashboard layout and document detail screen
+
+A modern, professional color palette (light and dark)
+
+Three interaction highlights (e.g., chat popup, upload progress, extract success)
+
+Short rationales for each design choice with reference to leading 2025 platforms
+
+References for the designer to study:
+
+https://muz.li/blog/top-dashboard-design-examples-inspirations-for-2025/
+
+https://www.bootstrapdash.com/blog/saas-dashboard-templates
+
+https://tailadmin.com/blog/saas-dashboard-templates
+
+https://www.figma.com/community/file/1450159796498277697/smart-saas-dashboard-ui-design
+
+https://dev.to/ananiket/top-ui-design-platforms-to-inspire-your-creativity-in-2025-2nln
+
+https://www.awwwards.com/
