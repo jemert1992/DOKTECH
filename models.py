@@ -23,10 +23,10 @@ class User(UserMixin, db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     last_login = db.Column(db.DateTime, nullable=True)
     
-    # Relationships
-    documents = db.relationship('Document', backref='user', lazy=True, cascade='all, delete-orphan')
-    chat_sessions = db.relationship('ChatSession', backref='user', lazy=True, cascade='all, delete-orphan')
-    extraction_packages = db.relationship('ExtractionPackage', backref='user', lazy=True, cascade='all, delete-orphan')
+    # Relationships (using back_populates to avoid conflicts)
+    documents = db.relationship('Document', back_populates='user', lazy=True, cascade='all, delete-orphan')
+    chat_sessions = db.relationship('ChatSession', back_populates='user', lazy=True, cascade='all, delete-orphan')
+    extraction_packages = db.relationship('ExtractionPackage', back_populates='user', lazy=True, cascade='all, delete-orphan')
     
     def __repr__(self):
         return f'<User {self.email}>'
