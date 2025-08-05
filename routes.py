@@ -4,13 +4,23 @@ import logging
 from flask import render_template, request, jsonify, redirect, url_for, flash, session
 from werkzeug.utils import secure_filename
 from app import app, db
-from models import Document, DocumentSection, ChatSession, ChatMessage
+from models import Document, DocumentSection, ChatSession, ChatMessage, User, LenderRequirement, ExtractionPackage
 from ocr_service import extract_text_from_pdf
 from google_vision_service import vision_service
 from ai_service import analyze_document_structure, extract_section_by_query, answer_document_question, categorize_document
 from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
+from replit_auth import require_login, make_replit_blueprint
+from flask_login import current_user
 
 logger = logging.getLogger(__name__)
+
+# Register authentication blueprint
+app.register_blueprint(make_replit_blueprint(), url_prefix="/auth")
+
+# Make session permanent
+@app.before_request
+def make_session_permanent():
+    session.permanent = True
 
 ALLOWED_EXTENSIONS = {'pdf'}
 
@@ -43,25 +53,78 @@ def cleanup_temp_files(file_path):
 
 @app.route('/')
 def index():
-    """Redirect to dashboard."""
-    return redirect(url_for('dashboard'))
+    """Landing page or dashboard based on authentication status."""
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    else:
+        return render_template('landing.html')
 
 @app.route('/dashboard')
+@require_login
 def dashboard():
     """Main dashboard with document management and analytics."""
-    documents = Document.query.order_by(Document.upload_date.desc()).all()
+    # Only show current user's documents
+    documents = Document.query.filter_by(user_id=current_user.id).order_by(Document.upload_date.desc()).all()
     
-    # Calculate statistics
+    # Calculate statistics for current user
     stats = {
         'total_documents': len(documents),
         'processed_documents': len([d for d in documents if d.processed]),
-        'chat_sessions': ChatSession.query.count(),
-        'total_pages': sum(d.page_count or 0 for d in documents)
+        'chat_sessions': ChatSession.query.filter_by(user_id=current_user.id).count(),
+        'total_pages': sum(d.page_count or 0 for d in documents),
+        'lender_requirements': LenderRequirement.query.join(Document).filter(Document.user_id == current_user.id).count()
     }
     
-    return render_template('dashboard.html', documents=documents, stats=stats)
+    return render_template('dashboard.html', documents=documents, stats=stats, user=current_user)
+
+@app.route('/documents')
+@require_login
+def documents_page():
+    """Documents management page."""
+    documents = Document.query.filter_by(user_id=current_user.id).order_by(Document.upload_date.desc()).all()
+    return render_template('documents.html', documents=documents, user=current_user)
+
+@app.route('/chat-sessions')
+@require_login
+def chat_sessions_page():
+    """Chat sessions management page."""
+    sessions = ChatSession.query.filter_by(user_id=current_user.id).join(Document).order_by(ChatSession.created_date.desc()).all()
+    return render_template('chat_sessions.html', sessions=sessions, user=current_user)
+
+@app.route('/extractions')
+@require_login
+def extractions_page():
+    """Extractions management page."""
+    extractions = ExtractionPackage.query.filter_by(user_id=current_user.id).order_by(ExtractionPackage.created_date.desc()).all()
+    return render_template('extractions.html', extractions=extractions, user=current_user)
+
+@app.route('/analytics')
+@require_login
+def analytics_page():
+    """Analytics and reporting page."""
+    user_documents = Document.query.filter_by(user_id=current_user.id).all()
+    
+    analytics_data = {
+        'documents_by_type': {},
+        'processing_timeline': [],
+        'lender_requirements_summary': {}
+    }
+    
+    # Documents by type
+    for doc in user_documents:
+        doc_type = doc.document_type or 'unknown'
+        analytics_data['documents_by_type'][doc_type] = analytics_data['documents_by_type'].get(doc_type, 0) + 1
+    
+    return render_template('analytics.html', analytics=analytics_data, user=current_user)
+
+@app.route('/settings')
+@require_login
+def settings_page():
+    """User settings page."""
+    return render_template('settings.html', user=current_user)
 
 @app.route('/upload', methods=['POST'])
+@require_login
 def upload_file():
     """Handle PDF file upload and OCR processing."""
     try:
@@ -105,6 +168,7 @@ def upload_file():
             
             # Create document record
             document = Document()
+            document.user_id = current_user.id
             document.filename = filename
             document.original_filename = file.filename or ''
             document.file_path = file_path

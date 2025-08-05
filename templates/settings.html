@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - DOKTECH{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4">Account Settings</h2>
+            
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Profile Information</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3 text-center">
+                                    {% if user.profile_image_url %}
+                                    <img src="{{ user.profile_image_url }}" alt="Profile" class="rounded-circle mb-3" style="width: 80px; height: 80px; object-fit: cover;">
+                                    {% else %}
+                                    <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                                        <i class="fas fa-user fa-2x text-white"></i>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-9">
+                                    <h6>Email</h6>
+                                    <p class="text-muted">{{ user.email or 'Not provided' }}</p>
+                                    
+                                    <h6>Name</h6>
+                                    <p class="text-muted">
+                                        {% if user.first_name or user.last_name %}
+                                            {{ user.first_name or '' }} {{ user.last_name or '' }}
+                                        {% else %}
+                                            Not provided
+                                        {% endif %}
+                                    </p>
+                                    
+                                    <h6>Member Since</h6>
+                                    <p class="text-muted">{{ user.created_at.strftime('%B %Y') }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Preferences</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Default Document Type</label>
+                                <select class="form-select">
+                                    <option value="">Auto-detect</option>
+                                    <option value="title">Title Document</option>
+                                    <option value="lender">Lender Requirements</option>
+                                    <option value="loan">Loan Document</option>
+                                    <option value="real_estate">Real Estate Contract</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="emailNotifications" checked>
+                                    <label class="form-check-label" for="emailNotifications">
+                                        Email notifications for document processing
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="autoExtract" checked>
+                                    <label class="form-check-label" for="autoExtract">
+                                        Automatically detect lender requirements
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <button type="button" class="btn btn-primary">Save Preferences</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Account Actions</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-grid gap-2">
+                                <a href="{{ url_for('replit_auth.logout') }}" class="btn btn-outline-danger">
+                                    <i class="fas fa-sign-out-alt me-2"></i>Sign Out
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Usage Statistics</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Documents Processed</span>
+                                <span class="badge bg-primary">{{ user.documents|length or 0 }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Chat Sessions</span>
+                                <span class="badge bg-info">{{ user.chat_sessions|length or 0 }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Extraction Packages</span>
+                                <span class="badge bg-success">{{ user.extraction_packages|length or 0 }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

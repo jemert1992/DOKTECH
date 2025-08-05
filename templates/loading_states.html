@@ -1,0 +1,293 @@
+<!-- Loading States for AI Processing -->
+
+<!-- AI Chat Loading -->
+<div id="aiChatLoading" class="ai-loading-state d-none">
+    <div class="d-flex align-items-center">
+        <div class="spinner-border spinner-border-sm text-primary me-2" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <span class="loading-text">AI is thinking...</span>
+    </div>
+</div>
+
+<!-- Document Processing Loading -->
+<div id="documentProcessingLoading" class="ai-loading-state d-none">
+    <div class="d-flex align-items-center">
+        <div class="spinner-border spinner-border-sm text-info me-2" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <span class="loading-text">Processing document with AI...</span>
+    </div>
+</div>
+
+<!-- Section Extraction Loading -->
+<div id="sectionExtractionLoading" class="ai-loading-state d-none">
+    <div class="d-flex align-items-center">
+        <div class="spinner-border spinner-border-sm text-warning me-2" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <span class="loading-text">Extracting sections...</span>
+    </div>
+</div>
+
+<!-- Advanced Loading Animation -->
+<div id="advancedAiLoading" class="advanced-loading d-none">
+    <div class="loading-container">
+        <div class="ai-brain-animation">
+            <div class="brain-node node-1"></div>
+            <div class="brain-node node-2"></div>
+            <div class="brain-node node-3"></div>
+            <div class="brain-connection conn-1"></div>
+            <div class="brain-connection conn-2"></div>
+            <div class="brain-connection conn-3"></div>
+        </div>
+        <div class="loading-text-advanced">
+            <span id="aiLoadingStatus">Initializing AI analysis...</span>
+        </div>
+    </div>
+</div>
+
+<style>
+.ai-loading-state {
+    padding: 1rem;
+    background: var(--bg-secondary);
+    border-radius: 8px;
+    border-left: 4px solid var(--accent-primary);
+    margin: 1rem 0;
+    animation: fadeInUp 0.3s ease-out;
+}
+
+.loading-text {
+    font-size: 14px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.advanced-loading {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    backdrop-filter: blur(5px);
+}
+
+.loading-container {
+    text-align: center;
+    color: white;
+}
+
+.ai-brain-animation {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin: 0 auto 2rem;
+}
+
+.brain-node {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background: var(--accent-primary);
+    border-radius: 50%;
+    animation: pulse 2s infinite ease-in-out;
+}
+
+.node-1 {
+    top: 20px;
+    left: 20px;
+    animation-delay: 0s;
+}
+
+.node-2 {
+    top: 20px;
+    right: 20px;
+    animation-delay: 0.5s;
+}
+
+.node-3 {
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    animation-delay: 1s;
+}
+
+.brain-connection {
+    position: absolute;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+    animation: connectionPulse 2s infinite ease-in-out;
+}
+
+.conn-1 {
+    top: 30px;
+    left: 40px;
+    width: 40px;
+    animation-delay: 0.2s;
+}
+
+.conn-2 {
+    top: 40px;
+    right: 35px;
+    width: 30px;
+    transform: rotate(45deg);
+    animation-delay: 0.7s;
+}
+
+.conn-3 {
+    bottom: 30px;
+    left: 45px;
+    width: 30px;
+    transform: rotate(-45deg);
+    animation-delay: 1.2s;
+}
+
+.loading-text-advanced {
+    font-size: 18px;
+    font-weight: 600;
+    color: white;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.5;
+        transform: scale(1.2);
+    }
+}
+
+@keyframes connectionPulse {
+    0%, 100% {
+        opacity: 0.3;
+    }
+    50% {
+        opacity: 1;
+        box-shadow: 0 0 10px var(--accent-primary);
+    }
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Chat loading specific styles */
+.chat-loading {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    background: var(--bg-secondary);
+    border-radius: 20px 20px 5px 20px;
+    margin: 0.5rem 0;
+    max-width: 200px;
+}
+
+.chat-typing-dots {
+    display: flex;
+    gap: 4px;
+}
+
+.chat-typing-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--accent-primary);
+    border-radius: 50%;
+    animation: typingDot 1.4s infinite ease-in-out;
+}
+
+.chat-typing-dot:nth-child(1) { animation-delay: 0s; }
+.chat-typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.chat-typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typingDot {
+    0%, 60%, 100% {
+        transform: scale(0.8);
+        opacity: 0.5;
+    }
+    30% {
+        transform: scale(1.2);
+        opacity: 1;
+    }
+}
+</style>
+
+<script>
+// Loading state management
+window.LoadingStates = {
+    showAiChatLoading: function() {
+        document.getElementById('aiChatLoading')?.classList.remove('d-none');
+    },
+    
+    hideAiChatLoading: function() {
+        document.getElementById('aiChatLoading')?.classList.add('d-none');
+    },
+    
+    showDocumentProcessing: function() {
+        document.getElementById('documentProcessingLoading')?.classList.remove('d-none');
+    },
+    
+    hideDocumentProcessing: function() {
+        document.getElementById('documentProcessingLoading')?.classList.add('d-none');
+    },
+    
+    showSectionExtraction: function() {
+        document.getElementById('sectionExtractionLoading')?.classList.remove('d-none');
+    },
+    
+    hideSectionExtraction: function() {
+        document.getElementById('sectionExtractionLoading')?.classList.add('d-none');
+    },
+    
+    showAdvancedLoading: function(statusText = 'Processing with AI...') {
+        const element = document.getElementById('advancedAiLoading');
+        const statusElement = document.getElementById('aiLoadingStatus');
+        if (element) element.classList.remove('d-none');
+        if (statusElement) statusElement.textContent = statusText;
+    },
+    
+    hideAdvancedLoading: function() {
+        document.getElementById('advancedAiLoading')?.classList.add('d-none');
+    },
+    
+    updateAdvancedStatus: function(statusText) {
+        const statusElement = document.getElementById('aiLoadingStatus');
+        if (statusElement) statusElement.textContent = statusText;
+    },
+    
+    showChatTyping: function(chatContainer) {
+        const typingIndicator = document.createElement('div');
+        typingIndicator.className = 'chat-loading';
+        typingIndicator.id = 'chatTypingIndicator';
+        typingIndicator.innerHTML = `
+            <div class="chat-typing-dots">
+                <div class="chat-typing-dot"></div>
+                <div class="chat-typing-dot"></div>
+                <div class="chat-typing-dot"></div>
+            </div>
+        `;
+        chatContainer.appendChild(typingIndicator);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    },
+    
+    hideChatTyping: function() {
+        const typingIndicator = document.getElementById('chatTypingIndicator');
+        if (typingIndicator) {
+            typingIndicator.remove();
+        }
+    }
+};
+</script>

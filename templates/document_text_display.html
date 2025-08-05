@@ -1,0 +1,185 @@
+<!-- Professional Document Text Display -->
+<div class="document-text-container">
+    <div class="document-header">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="text-primary mb-0">
+                <i class="fas fa-file-contract me-2"></i>Document Content
+            </h4>
+            <div class="document-tools">
+                <button class="btn btn-outline-secondary btn-sm me-2" id="searchInDoc">
+                    <i class="fas fa-search me-1"></i>Search
+                </button>
+                <button class="btn btn-outline-primary btn-sm" id="toggleReadingMode">
+                    <i class="fas fa-eye me-1"></i>Reading Mode
+                </button>
+            </div>
+        </div>
+        
+        <!-- Document Type Badge -->
+        {% if document.document_type %}
+        <span class="badge bg-primary mb-3">
+            {{ document.document_type.replace('_', ' ').title() }} Document
+        </span>
+        {% endif %}
+    </div>
+    
+    <!-- Professional Text Display -->
+    <div class="document-content-wrapper">
+        <div class="document-text" id="documentText">
+            {% if document.extracted_text %}
+            <div class="text-formatted">
+                {% for line in document.extracted_text.split('\n') %}
+                    {% if line.strip() %}
+                        {% if line.isupper() and line|length < 80 %}
+                            <!-- Likely a header -->
+                            <h6 class="document-header-text mt-4 mb-2">{{ line.strip() }}</h6>
+                        {% elif line.strip().endswith(':') and line|length < 60 %}
+                            <!-- Likely a section title -->
+                            <h6 class="document-section-title mt-3 mb-1">{{ line.strip() }}</h6>
+                        {% elif line.strip().startswith('•') or line.strip().startswith('-') or line.strip().startswith('*') %}
+                            <!-- Bullet point -->
+                            <div class="document-bullet-point mb-1">{{ line.strip() }}</div>
+                        {% elif line|regex_match('^\s*\d+\.') %}
+                            <!-- Numbered list -->
+                            <div class="document-numbered-item mb-1">{{ line.strip() }}</div>
+                        {% else %}
+                            <!-- Regular paragraph -->
+                            <p class="document-paragraph mb-2">{{ line.strip() }}</p>
+                        {% endif %}
+                    {% else %}
+                        <!-- Empty line for spacing -->
+                        <div class="document-spacing"></div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-file-times fa-3x text-muted mb-3"></i>
+                <h5>No text extracted yet</h5>
+                <p class="text-muted">Document is still being processed or text extraction failed.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.document-text-container {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+}
+
+.document-content-wrapper {
+    max-height: 600px;
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 1.5rem;
+    background: var(--bg-secondary);
+}
+
+.document-text {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    line-height: 1.8;
+    font-size: 16px;
+    color: var(--text-primary);
+}
+
+.document-header-text {
+    color: var(--accent-primary);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--accent-primary);
+    padding-bottom: 0.5rem;
+}
+
+.document-section-title {
+    color: var(--accent-secondary);
+    font-weight: 600;
+    margin-left: 0;
+}
+
+.document-paragraph {
+    text-align: justify;
+    margin-bottom: 1rem;
+    text-indent: 0;
+}
+
+.document-bullet-point {
+    margin-left: 1.5rem;
+    position: relative;
+}
+
+.document-bullet-point::before {
+    content: "•";
+    color: var(--accent-primary);
+    font-weight: bold;
+    position: absolute;
+    left: -1rem;
+}
+
+.document-numbered-item {
+    margin-left: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.document-spacing {
+    height: 1rem;
+}
+
+.reading-mode .document-text {
+    font-size: 18px;
+    line-height: 2;
+    max-width: 700px;
+    margin: 0 auto;
+}
+
+.reading-mode .document-content-wrapper {
+    background: var(--bg-primary);
+    border: none;
+    padding: 2rem 3rem;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Reading mode toggle
+    const toggleBtn = document.getElementById('toggleReadingMode');
+    const container = document.querySelector('.document-text-container');
+    
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', function() {
+            container.classList.toggle('reading-mode');
+            const icon = this.querySelector('i');
+            if (container.classList.contains('reading-mode')) {
+                icon.className = 'fas fa-eye-slash me-1';
+                this.innerHTML = '<i class="fas fa-eye-slash me-1"></i>Exit Reading';
+            } else {
+                icon.className = 'fas fa-eye me-1';
+                this.innerHTML = '<i class="fas fa-eye me-1"></i>Reading Mode';
+            }
+        });
+    }
+    
+    // Search functionality
+    const searchBtn = document.getElementById('searchInDoc');
+    if (searchBtn) {
+        searchBtn.addEventListener('click', function() {
+            const searchTerm = prompt('Search in document:');
+            if (searchTerm) {
+                const docText = document.getElementById('documentText');
+                const content = docText.innerHTML;
+                const highlighted = content.replace(
+                    new RegExp(searchTerm, 'gi'), 
+                    '<mark>$&</mark>'
+                );
+                docText.innerHTML = highlighted;
+            }
+        });
+    }
+});
+</script>

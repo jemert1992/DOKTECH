@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - DOKTECH{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4">Analytics & Reports</h2>
+            
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Documents by Type</h5>
+                        </div>
+                        <div class="card-body">
+                            {% if analytics.documents_by_type %}
+                                {% for doc_type, count in analytics.documents_by_type.items() %}
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span>{{ doc_type.title() }}</span>
+                                    <span class="badge bg-primary">{{ count }}</span>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <p class="text-muted">No documents analyzed yet.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Processing Summary</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Total Documents</span>
+                                <span class="badge bg-info">{{ analytics.documents_by_type.values()|sum or 0 }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Lender Requirements</span>
+                                <span class="badge bg-warning">{{ analytics.lender_requirements_summary|length or 0 }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Extraction Packages</span>
+                                <span class="badge bg-success">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Recent Activity</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted">Activity tracking coming soon...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

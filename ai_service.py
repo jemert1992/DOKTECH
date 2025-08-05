@@ -11,23 +11,25 @@ openai = OpenAI(api_key=OPENAI_API_KEY)
 logger = logging.getLogger(__name__)
 
 def analyze_document_structure(text):
-    """Analyze document structure and identify sections."""
+    """Analyze document structure and identify sections for real estate/lender documents."""
     try:
         prompt = f"""
-        Analyze the following document text and identify its main sections and structure.
+        Analyze the following real estate/title/lender document and identify its main sections and structure.
+        Focus on identifying lender requirements, purchase conditions, refinance conditions, and closing requirements.
+        
         Return a JSON object with the following format:
         {{
-            "document_type": "report/contract/article/etc",
+            "document_type": "title_doc/lender_requirements/loan_application/real_estate_contract",
             "sections": [
                 {{
-                    "title": "Section Title",
-                    "type": "executive_summary/introduction/financial_data/conclusion/etc",
+                    "section_title": "Section Title",
+                    "type": "purchase_requirements/refinance_requirements/closing_conditions/title_requirements",
                     "start_index": 0,
                     "end_index": 100,
                     "content": "section content preview"
                 }}
             ],
-            "summary": "Brief summary of the document"
+            "summary": "Brief summary of the document and its purpose"
         }}
         
         Document text:
@@ -39,7 +41,7 @@ def analyze_document_structure(text):
             messages=[
                 {
                     "role": "system",
-                    "content": "You are an expert document analyst. Analyze document structure and identify key sections."
+                    "content": "You are an expert real estate and lending document analyst. Focus on identifying lender requirements and real estate conditions."
                 },
                 {"role": "user", "content": prompt}
             ],
@@ -48,7 +50,10 @@ def analyze_document_structure(text):
             timeout=30  # 30 second timeout
         )
         
-        result = json.loads(response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if not content:
+            raise ValueError("Empty response from AI")
+        result = json.loads(content)
         return result
     except Exception as e:
         logger.error(f"Failed to analyze document structure: {e}")
@@ -119,7 +124,7 @@ def answer_document_question(text, question, conversation_history=None):
         if conversation_history:
             for msg in conversation_history[-10:]:  # Last 10 messages for context
                 messages.append({
-                    "role": "user" if msg.is_user else "assistant",
+                    "role": "user" if msg.message_type == "user" else "assistant",
                     "content": msg.content
                 })
         
@@ -262,7 +267,10 @@ def generate_document_insights(text):
             temperature=0.3
         )
         
-        result = json.loads(response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if not content:
+            raise ValueError("Empty response from AI")
+        result = json.loads(content)
         logger.info(f"Document insights generated successfully")
         return result
         
@@ -304,7 +312,10 @@ def extract_keywords_and_entities(text):
             temperature=0.2
         )
         
-        result = json.loads(response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if not content:
+            raise ValueError("Empty response from AI")
+        result = json.loads(content)
         logger.info(f"Keywords and entities extracted successfully")
         return result
         
