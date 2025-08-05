@@ -176,7 +176,7 @@ def upload_file():
             db.session.commit()
             
             # Start processing immediately but with better error handling
-            flash('Document uploaded! Processing started - this may take a few minutes for large documents.', 'info')
+            flash('Document uploaded successfully! Processing has started and typically takes 2-5 minutes for complete analysis.', 'info')
             
             # Process document with robust error handling
             try:
@@ -335,6 +335,76 @@ def chat_message(document_id):
     except Exception as e:
         logger.error(f"Chat error: {e}")
         return jsonify({'error': f'Chat error: {str(e)}'}), 500
+
+@app.route('/api/document/<int:document_id>/status')
+@login_required
+def check_document_status(document_id):
+    """Check document processing status."""
+    try:
+        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
+        
+        status_info = {
+            'document_id': document.id,
+            'processed': document.processed,
+            'filename': document.original_filename or document.filename,
+            'upload_date': document.upload_date.isoformat() if document.upload_date else None,
+            'page_count': document.page_count,
+            'document_type': document.document_type,
+            'has_text': bool(document.extracted_text),
+            'text_length': len(document.extracted_text) if document.extracted_text else 0,
+            'processing_time': None
+        }
+        
+        # Calculate processing time if available
+        if document.processed and document.upload_date:
+            # In a real app, you'd track processing completion time
+            # For now, estimate based on upload time
+            status_info['estimated_processing_time'] = '2-5 minutes'
+        
+        return jsonify(status_info)
+        
+    except Exception as e:
+        logger.error(f"Status check error: {e}")
+        return jsonify({'error': 'Failed to check document status'}), 500
+
+@app.route('/api/save-section/<int:document_id>', methods=['POST'])
+@login_required
+def save_extracted_section(document_id):
+    """Save an extracted section to the database."""
+    try:
+        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
+        
+        data = request.get_json()
+        title = data.get('title', '').strip()
+        content = data.get('content', '').strip()
+        section_type = data.get('section_type', 'extracted').strip()
+        
+        if not title or not content:
+            return jsonify({'error': 'Title and content are required'}), 400
+        
+        # Create new section
+        section = DocumentSection(
+            document_id=document_id,
+            title=title,
+            content=content,
+            section_type=section_type,
+            saved=True
+        )
+        
+        db.session.add(section)
+        db.session.commit()
+        
+        logger.info(f"Saved extracted section '{title}' for document {document_id}")
+        
+        return jsonify({
+            'success': True,
+            'section_id': section.id,
+            'message': 'Section saved successfully'
+        })
+        
+    except Exception as e:
+        logger.error(f"Save section error: {e}")
+        return jsonify({'error': 'Failed to save section'}), 500
 
 @app.route('/api/extract-section/<int:document_id>', methods=['POST'])
 def extract_section(document_id):

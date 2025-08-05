@@ -243,20 +243,107 @@
 
                 <!-- Sections Tab -->
                 <div class="tab-pane fade" id="sections" role="tabpanel">
+                    <!-- Enhanced Extraction Interface -->
                     <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 style="color: var(--text-primary); font-weight: 600;">
+                                <i class="fas fa-sitemap me-2" style="color: var(--accent-primary);"></i>Section Extraction & Analysis
+                            </h6>
+                            <button class="btn btn-primary-gradient btn-sm" data-bs-toggle="modal" data-bs-target="#extractionModal">
+                                <i class="fas fa-plus me-2"></i>Extract New Section
+                            </button>
+                        </div>
+                        
+                        <!-- Extraction Guide -->
+                        <div class="alert alert-info" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1)); border: none; border-radius: 12px; border-left: 4px solid var(--accent-primary);">
+                            <div class="d-flex align-items-start">
+                                <i class="fas fa-lightbulb me-3 mt-1" style="color: var(--accent-primary);"></i>
+                                <div>
+                                    <h6 class="mb-2" style="color: var(--text-primary); font-weight: 600;">Extraction Guide</h6>
+                                    <p class="mb-2 small" style="color: var(--text-muted);">Use natural language to extract specific information:</p>
+                                    <ul class="mb-0 small" style="color: var(--text-muted); padding-left: 1rem;">
+                                        <li><strong>Lender Requirements:</strong> "Find all lender requirements" or "What does the lender need?"</li>
+                                        <li><strong>Financial Terms:</strong> "Extract loan terms and interest rates"</li>
+                                        <li><strong>Property Details:</strong> "Get property information and address"</li>
+                                        <li><strong>Dates & Deadlines:</strong> "Find all important dates and deadlines"</li>
+                                        <li><strong>Contact Information:</strong> "Extract all phone numbers and contacts"</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Quick Extraction Buttons -->
+                        <div class="mb-4">
+                            <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">Quick Extractions</h6>
+                            <div class="row g-2">
+                                <div class="col-lg-3 col-md-6">
+                                    <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('lender requirements')" 
+                                            data-bs-toggle="tooltip" title="Extract all lender requirements and conditions">
+                                        <i class="fas fa-bank me-2"></i>Lender Requirements
+                                    </button>
+                                </div>
+                                <div class="col-lg-3 col-md-6">
+                                    <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('financial terms and loan details')"
+                                            data-bs-toggle="tooltip" title="Extract loan amounts, interest rates, and payment terms">
+                                        <i class="fas fa-dollar-sign me-2"></i>Financial Terms
+                                    </button>
+                                </div>
+                                <div class="col-lg-3 col-md-6">
+                                    <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('property information and address')"
+                                            data-bs-toggle="tooltip" title="Extract property details, address, and description">
+                                        <i class="fas fa-home me-2"></i>Property Details
+                                    </button>
+                                </div>
+                                <div class="col-lg-3 col-md-6">
+                                    <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('important dates, deadlines, and timeline')"
+                                            data-bs-toggle="tooltip" title="Extract all dates, deadlines, and timeline information">
+                                        <i class="fas fa-calendar me-2"></i>Dates & Deadlines
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Document Structure -->
                         <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
-                            <i class="fas fa-sitemap me-2" style="color: var(--accent-primary);"></i>Document Structure
+                            <i class="fas fa-layer-group me-2" style="color: var(--success);"></i>Document Structure
                         </h6>
                         {% if sections %}
                             <div class="row g-3">
                                 {% for section in sections %}
                                 <div class="col-lg-6">
                                     <div class="glass-card p-4">
-                                        <h6 class="mb-2" style="color: var(--text-primary);">{{ section.title }}</h6>
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <h6 class="mb-0" style="color: var(--text-primary);">{{ section.title }}</h6>
+                                            <div class="dropdown">
+                                                <button class="btn btn-sm p-1" style="background: none; border: none; color: var(--text-muted);" data-bs-toggle="dropdown">
+                                                    <i class="fas fa-ellipsis-v"></i>
+                                                </button>
+                                                <ul class="dropdown-menu shadow-lg">
+                                                    <li><a class="dropdown-item" href="#" onclick="viewSection({{ section.id }})">
+                                                        <i class="fas fa-eye me-2"></i>View Full Content
+                                                    </a></li>
+                                                    <li><a class="dropdown-item" href="#" onclick="exportSection({{ section.id }})">
+                                                        <i class="fas fa-download me-2"></i>Export Section
+                                                    </a></li>
+                                                    <li><hr class="dropdown-divider"></li>
+                                                    <li><a class="dropdown-item text-danger" href="#" onclick="deleteSection({{ section.id }})">
+                                                        <i class="fas fa-trash me-2"></i>Delete
+                                                    </a></li>
+                                                </ul>
+                                            </div>
+                                        </div>
                                         <small class="badge px-2 py-1 mb-2" style="background: rgba(99, 102, 241, 0.1); color: var(--accent-primary); border-radius: 12px;">
                                             {{ section.section_type.title() }}
                                         </small>
-                                        <p class="mb-0 small" style="color: var(--text-secondary);">{{ section.content[:200] }}{% if section.content|length > 200 %}...{% endif %}</p>
+                                        <p class="mb-3 small" style="color: var(--text-secondary);">{{ section.content[:200] }}{% if section.content|length > 200 %}...{% endif %}</p>
+                                        <div class="d-flex gap-2">
+                                            <button class="btn btn-sm btn-outline-secondary" onclick="viewSection({{ section.id }})">
+                                                <i class="fas fa-eye me-1"></i>View
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-primary" onclick="editSection({{ section.id }})">
+                                                <i class="fas fa-edit me-1"></i>Edit
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                                 {% endfor %}
@@ -264,7 +351,11 @@
                         {% else %}
                             <div class="glass-card p-4 text-center">
                                 <i class="fas fa-search fa-2x mb-3" style="color: var(--text-muted); opacity: 0.5;"></i>
-                                <p style="color: var(--text-muted);">No structured sections detected in this document.</p>
+                                <h6 class="mb-2" style="color: var(--text-primary);">No Sections Extracted Yet</h6>
+                                <p class="mb-3" style="color: var(--text-muted);">Use the extraction tools above to identify and extract specific sections from your document.</p>
+                                <button class="btn btn-primary-gradient" data-bs-toggle="modal" data-bs-target="#extractionModal">
+                                    <i class="fas fa-magic me-2"></i>Start Extracting
+                                </button>
                             </div>
                         {% endif %}
                     </div>
@@ -297,6 +388,93 @@
         </div>
     </div>
 </div>
+<!-- Section Extraction Modal -->
+<div class="modal fade" id="extractionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 20px; box-shadow: var(--shadow-xl);">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h4 class="modal-title mb-1" style="color: var(--text-primary); font-weight: 700;">
+                        <i class="fas fa-search me-3" style="color: var(--accent-primary);"></i>
+                        Extract Document Section
+                    </h4>
+                    <p class="mb-0" style="color: var(--text-muted); font-size: 14px;">Use AI to find and extract specific information from your document</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            
+            <div class="modal-body p-4">
+                <form id="extractionForm">
+                    <div class="mb-4">
+                        <label for="extractionQuery" class="form-label d-flex align-items-center" style="color: var(--text-primary); font-weight: 600;">
+                            What would you like to extract?
+                            <i class="fas fa-info-circle ms-2" style="color: var(--text-muted); cursor: help;" 
+                               data-bs-toggle="tooltip" data-bs-placement="top"
+                               title="Use natural language to describe what you're looking for. Be specific for better results."></i>
+                        </label>
+                        <textarea class="form-control" id="extractionQuery" rows="3" 
+                                  placeholder="e.g., 'Find all lender requirements and conditions' or 'Extract property details and address information'"
+                                  style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 12px; color: var(--text-primary);"></textarea>
+                    </div>
+                    
+                    <!-- Example Queries -->
+                    <div class="mb-4">
+                        <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">Common Extractions</h6>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuery('Find all lender requirements and what documents they need')">
+                                Lender Requirements
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuery('Extract all financial terms, loan amounts, and interest rates')">
+                                Financial Terms
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuery('Get property address, description, and details')">
+                                Property Information
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuery('Find all important dates, deadlines, and timeline information')">
+                                Dates & Deadlines
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuery('Extract contact information, phone numbers, and email addresses')">
+                                Contact Details
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Processing Progress -->
+                    <div id="extractionProgress" class="d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small style="color: var(--text-primary); font-weight: 600;">Extracting Information...</small>
+                            <small id="extractionPercent" style="color: var(--accent-primary);">0%</small>
+                        </div>
+                        <div class="progress mb-3" style="height: 8px; border-radius: 10px; background: var(--bg-tertiary);">
+                            <div class="progress-bar" id="extractionProgressBar" style="background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); border-radius: 10px; transition: width 0.3s ease;"></div>
+                        </div>
+                        <div class="d-flex align-items-center">
+                            <div class="spinner-border spinner-border-sm me-2" style="color: var(--accent-primary); width: 16px; height: 16px;"></div>
+                            <small class="text-muted" id="extractionStatus">Analyzing document content...</small>
+                        </div>
+                    </div>
+                    
+                    <!-- Results Container -->
+                    <div id="extractionResults" class="d-none">
+                        <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">Extraction Results</h6>
+                        <div id="extractionContent"></div>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn px-4 py-2" data-bs-dismiss="modal" 
+                        style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; color: var(--text-secondary);">
+                    Cancel
+                </button>
+                <button type="button" class="btn btn-primary-gradient px-4 py-2" id="extractBtn" onclick="performExtraction()" style="border-radius: 12px; font-weight: 600;">
+                    <i class="fas fa-search me-2"></i>Extract Information
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -314,6 +492,12 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Load summary on page load
     loadSummary();
+    
+    // Initialize Bootstrap tooltips
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
     
     function loadDocumentStats() {
         fetch(`/api/document/${documentId}/stats`)
@@ -460,6 +644,202 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     };
     
+    // Enhanced extraction functions
+    window.quickExtract = function(query) {
+        document.getElementById('extractionQuery').value = `Find and extract all ${query} from this document`;
+        const modal = new bootstrap.Modal(document.getElementById('extractionModal'));
+        modal.show();
+    };
+    
+    window.setQuery = function(query) {
+        document.getElementById('extractionQuery').value = query;
+    };
+    
+    window.performExtraction = function() {
+        const query = document.getElementById('extractionQuery').value.trim();
+        
+        if (!query) {
+            showEnhancedAlert('Missing Query', 'Please enter what you would like to extract from the document.', 'warning');
+            return;
+        }
+        
+        const extractBtn = document.getElementById('extractBtn');
+        const extractionProgress = document.getElementById('extractionProgress');
+        const extractionResults = document.getElementById('extractionResults');
+        const extractionContent = document.getElementById('extractionContent');
+        
+        // Show progress
+        extractBtn.disabled = true;
+        extractionProgress.classList.remove('d-none');
+        extractionResults.classList.add('d-none');
+        
+        // Simulate progress
+        simulateExtractionProgress();
+        
+        // Perform extraction
+        fetch(`/api/extract-section/${documentId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ query: query })
+        })
+        .then(response => response.json())
+        .then(data => {
+            extractionProgress.classList.add('d-none');
+            
+            if (data.error) {
+                showEnhancedAlert('Extraction Failed', data.error, 'error');
+                extractBtn.disabled = false;
+                return;
+            }
+            
+            // Show results
+            if (data.found_sections && data.found_sections.length > 0) {
+                extractionContent.innerHTML = `
+                    <div class="mb-3">
+                        <div class="alert alert-success" style="border-radius: 12px;">
+                            <i class="fas fa-check-circle me-2"></i>
+                            ${data.summary || `Found ${data.found_sections.length} relevant section(s)`}
+                        </div>
+                    </div>
+                    ${data.found_sections.map((section, index) => `
+                        <div class="glass-card p-4 mb-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="mb-0" style="color: var(--text-primary);">${section.title || `Section ${index + 1}`}</h6>
+                                <div class="d-flex gap-2">
+                                    <span class="badge px-2 py-1" style="background: rgba(16, 185, 129, 0.1); color: var(--success); border-radius: 12px; font-size: 11px;">
+                                        ${Math.round((section.relevance_score || 0.9) * 100)}% match
+                                    </span>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="saveSection('${section.title}', \`${section.content.replace(/`/g, '\\`')}\`, 'extracted')">
+                                        <i class="fas fa-save me-1"></i>Save
+                                    </button>
+                                </div>
+                            </div>
+                            <div style="max-height: 200px; overflow-y: auto; background: var(--bg-primary); padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.6;">
+                                ${section.content.replace(/\n/g, '<br>')}
+                            </div>
+                        </div>
+                    `).join('')}
+                `;
+                extractionResults.classList.remove('d-none');
+                showEnhancedAlert('Extraction Complete', `Successfully extracted ${data.found_sections.length} relevant section(s).`, 'success');
+            } else {
+                extractionContent.innerHTML = `
+                    <div class="alert alert-warning" style="border-radius: 12px;">
+                        <i class="fas fa-search me-2"></i>
+                        No relevant sections found for your query. Try rephrasing your request or using different keywords.
+                    </div>
+                `;
+                extractionResults.classList.remove('d-none');
+            }
+            
+            extractBtn.disabled = false;
+        })
+        .catch(error => {
+            console.error('Extraction error:', error);
+            extractionProgress.classList.add('d-none');
+            showEnhancedAlert('Extraction Error', 'An error occurred during extraction. Please try again.', 'error');
+            extractBtn.disabled = false;
+        });
+    };
+    
+    function simulateExtractionProgress() {
+        const progressBar = document.getElementById('extractionProgressBar');
+        const progressPercent = document.getElementById('extractionPercent');
+        const progressStatus = document.getElementById('extractionStatus');
+        
+        const steps = [
+            { progress: 20, status: 'Analyzing document content...', duration: 800 },
+            { progress: 50, status: 'Applying AI extraction algorithms...', duration: 1200 },
+            { progress: 80, status: 'Identifying relevant sections...', duration: 1000 },
+            { progress: 100, status: 'Finalizing results...', duration: 500 }
+        ];
+        
+        let currentStep = 0;
+        
+        function updateProgress() {
+            if (currentStep >= steps.length) return;
+            
+            const step = steps[currentStep];
+            progressBar.style.width = step.progress + '%';
+            progressPercent.textContent = step.progress + '%';
+            progressStatus.textContent = step.status;
+            
+            currentStep++;
+            
+            if (currentStep < steps.length) {
+                setTimeout(updateProgress, step.duration);
+            }
+        }
+        
+        updateProgress();
+    }
+    
+    window.saveSection = function(title, content, type = 'extracted') {
+        fetch(`/api/save-section/${documentId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                title: title,
+                content: content,
+                section_type: type
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                showEnhancedAlert('Save Failed', data.error, 'error');
+            } else {
+                showEnhancedAlert('Section Saved', 'The extracted section has been saved to your document.', 'success');
+                setTimeout(() => location.reload(), 1000);
+            }
+        })
+        .catch(error => {
+            showEnhancedAlert('Save Error', 'Failed to save section. Please try again.', 'error');
+        });
+    };
+    
+    // Enhanced alert function
+    function showEnhancedAlert(title, message, type = 'info') {
+        const alertsContainer = document.querySelector('.container-fluid') || document.body;
+        
+        const typeConfig = {
+            'success': { icon: 'fas fa-check-circle', color: 'var(--success)' },
+            'error': { icon: 'fas fa-exclamation-triangle', color: 'var(--error)' },
+            'warning': { icon: 'fas fa-exclamation-circle', color: 'var(--warning)' },
+            'info': { icon: 'fas fa-info-circle', color: 'var(--info)' }
+        };
+        
+        const config = typeConfig[type] || typeConfig['info'];
+        
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show mb-3`;
+        alertDiv.style.borderRadius = '12px';
+        alertDiv.style.border = 'none';
+        alertDiv.style.boxShadow = 'var(--shadow-lg)';
+        alertDiv.innerHTML = `
+            <div class="d-flex align-items-start">
+                <i class="${config.icon} me-3 mt-1" style="color: ${config.color};"></i>
+                <div class="flex-grow-1">
+                    <h6 class="mb-1" style="font-weight: 600;">${title}</h6>
+                    <p class="mb-0 small">${message}</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+        
+        alertsContainer.insertBefore(alertDiv, alertsContainer.firstChild);
+        
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 7000);
+    }
+
     // Delete document function
     window.deleteDocument = function(documentId) {
         if (confirm('Are you sure you want to delete this document? This action cannot be undone.')) {
@@ -472,7 +852,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    showAlert('Success', 'Document deleted successfully!', 'success');
+                    showEnhancedAlert('Success', 'Document deleted successfully!', 'success');
                     setTimeout(() => {
                         window.location.href = '/dashboard';
                     }, 1500);
