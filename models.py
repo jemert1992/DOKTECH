@@ -23,10 +23,10 @@ class User(UserMixin, db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     last_login = db.Column(db.DateTime, nullable=True)
     
-    # Relationships (using back_populates to avoid conflicts)
-    documents = db.relationship('Document', back_populates='user', lazy=True, cascade='all, delete-orphan')
-    chat_sessions = db.relationship('ChatSession', back_populates='user', lazy=True, cascade='all, delete-orphan')
-    extraction_packages = db.relationship('ExtractionPackage', back_populates='user', lazy=True, cascade='all, delete-orphan')
+    # Relationships
+    documents = db.relationship('Document', backref='owner', lazy=True, cascade='all, delete-orphan')
+    chat_sessions = db.relationship('ChatSession', backref='owner', lazy=True, cascade='all, delete-orphan')
+    extraction_packages = db.relationship('ExtractionPackage', backref='owner', lazy=True, cascade='all, delete-orphan')
     
     def __repr__(self):
         return f'<User {self.email}>'
@@ -40,7 +40,7 @@ class Document(db.Model):
     __tablename__ = 'documents'
     
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.String, db.ForeignKey('users.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     filename = db.Column(db.String(255), nullable=False)
     original_filename = db.Column(db.String(255), nullable=True)
     file_path = db.Column(db.String(500), nullable=False)
@@ -57,9 +57,8 @@ class Document(db.Model):
     loan_amount = db.Column(db.String(50), nullable=True)
     
     # Relationships
-    user = db.relationship('User', backref='documents')
     sections = db.relationship('DocumentSection', backref='document', cascade='all, delete-orphan', lazy=True)
-    chat_sessions = db.relationship('ChatSession', backref='document', cascade='all, delete-orphan', lazy=True)
+    document_chat_sessions = db.relationship('ChatSession', backref='document', cascade='all, delete-orphan', lazy=True)
     lender_requirements = db.relationship('LenderRequirement', backref='document', cascade='all, delete-orphan', lazy=True)
 
 
@@ -81,12 +80,11 @@ class ChatSession(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     document_id = db.Column(db.Integer, db.ForeignKey('documents.id'), nullable=False)
-    user_id = db.Column(db.String, db.ForeignKey('users.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     session_name = db.Column(db.String(200), nullable=True)
     created_date = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relationships
-    user = db.relationship('User', backref='chat_sessions')
     messages = db.relationship('ChatMessage', backref='session', cascade='all, delete-orphan', lazy=True)
 
 
@@ -119,7 +117,7 @@ class ExtractionPackage(db.Model):
     __tablename__ = 'extraction_packages'
     
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.String, db.ForeignKey('users.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     document_id = db.Column(db.Integer, db.ForeignKey('documents.id'), nullable=False)
     package_name = db.Column(db.String(200), nullable=False)
     package_type = db.Column(db.String(50), nullable=False)  # purchase, refinance, etc.
@@ -128,5 +126,4 @@ class ExtractionPackage(db.Model):
     created_date = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relationships
-    user = db.relationship('User', backref='extraction_packages')
     document = db.relationship('Document', backref='extraction_packages')
