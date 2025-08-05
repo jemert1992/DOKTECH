@@ -9,13 +9,10 @@ from ocr_service import extract_text_from_pdf
 from google_vision_service import vision_service
 from ai_service import analyze_document_structure, extract_section_by_query, answer_document_question, categorize_document
 from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
-from replit_auth import require_login, make_replit_blueprint
-from flask_login import current_user
+# Import auth blueprint is handled in auth.py
+from flask_login import current_user, login_required
 
 logger = logging.getLogger(__name__)
-
-# Register authentication blueprint
-app.register_blueprint(make_replit_blueprint(), url_prefix="/auth")
 
 # Make session permanent
 @app.before_request
@@ -60,7 +57,7 @@ def index():
         return render_template('landing.html')
 
 @app.route('/dashboard')
-@require_login
+@login_required
 def dashboard():
     """Main dashboard with document management and analytics."""
     # Only show current user's documents
@@ -78,28 +75,28 @@ def dashboard():
     return render_template('dashboard.html', documents=documents, stats=stats, user=current_user)
 
 @app.route('/documents')
-@require_login
+@login_required
 def documents_page():
     """Documents management page."""
     documents = Document.query.filter_by(user_id=current_user.id).order_by(Document.upload_date.desc()).all()
     return render_template('documents.html', documents=documents, user=current_user)
 
 @app.route('/chat-sessions')
-@require_login
+@login_required
 def chat_sessions_page():
     """Chat sessions management page."""
     sessions = ChatSession.query.filter_by(user_id=current_user.id).join(Document).order_by(ChatSession.created_date.desc()).all()
     return render_template('chat_sessions.html', sessions=sessions, user=current_user)
 
 @app.route('/extractions')
-@require_login
+@login_required
 def extractions_page():
     """Extractions management page."""
     extractions = ExtractionPackage.query.filter_by(user_id=current_user.id).order_by(ExtractionPackage.created_date.desc()).all()
     return render_template('extractions.html', extractions=extractions, user=current_user)
 
 @app.route('/analytics')
-@require_login
+@login_required
 def analytics_page():
     """Analytics and reporting page."""
     user_documents = Document.query.filter_by(user_id=current_user.id).all()
@@ -118,13 +115,13 @@ def analytics_page():
     return render_template('analytics.html', analytics=analytics_data, user=current_user)
 
 @app.route('/settings')
-@require_login
+@login_required
 def settings_page():
     """User settings page."""
     return render_template('settings.html', user=current_user)
 
 @app.route('/upload', methods=['POST'])
-@require_login
+@login_required
 def upload_file():
     """Handle PDF file upload and OCR processing."""
     try:

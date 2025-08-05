@@ -36,8 +36,9 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 db.init_app(app)
 
 with app.app_context():
-    # Import models and routes
+    # Import models, auth, and routes
     import models
+    import auth
     import routes
     
     # Create all tables

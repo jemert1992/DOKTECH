@@ -452,7 +452,7 @@
                 {% endif %}
                 <div class="user-details">
                     <span class="user-name">{{ current_user.first_name or current_user.email or 'User' }}</span>
-                    <a href="{{ url_for('replit_auth.logout') }}" class="logout-link">
+                    <a href="{{ url_for('auth.logout') }}" class="logout-link">
                         <i class="fas fa-sign-out-alt"></i> Sign Out
                     </a>
                 </div>
