@@ -33,6 +33,14 @@ Preferred communication style: Simple, everyday language.
   - Cleaned up header area for professional appearance
   - Removed footer content sections per user preference
 
+- **Critical Privacy & Legal Compliance**:
+  - **URGENT FIX**: Corrected factually incorrect privacy claims on landing page
+  - Updated marketing language to accurately reflect our use of external AI services (OpenAI GPT-4o, Google Cloud Vision API)
+  - Removed false claims about "no third-party data access" and "proprietary algorithms"
+  - Implemented honest but confidence-building language about "enterprise-grade AI partners under strict agreements"
+  - Changed "proprietary" to "advanced" emert.ai technology throughout the site
+  - Updated security messaging to reflect actual data processing pipeline
+
 - **Database Architecture Updates**: 
   - Fixed SQLAlchemy relationship conflicts between User, Document, ChatSession models
   - Updated foreign key types for consistency (String → Integer)
