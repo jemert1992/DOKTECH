@@ -71,12 +71,30 @@
         .form-control:focus {
             background: rgba(255, 255, 255, 0.15);
             border-color: #667eea;
-            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.5);
             color: white;
+            outline: 2px solid #667eea;
+            outline-offset: 2px;
         }
         
         .form-control::placeholder {
-            color: rgba(255, 255, 255, 0.6);
+            color: rgba(255, 255, 255, 0.8);
+        }
+        
+        .form-text {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.875rem;
+        }
+        
+        .invalid-feedback {
+            display: none;
+            color: #ff6b6b;
+            font-size: 0.875rem;
+            margin-top: 0.25rem;
+        }
+        
+        .invalid-feedback.show {
+            display: block;
         }
         
         .btn-primary {
@@ -151,54 +169,294 @@
                 {% endif %}
             {% endwith %}
             
-            <form method="POST">
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <input type="text" class="form-control" name="first_name" placeholder="First Name" required>
+            <form method="POST" novalidate>
+                <fieldset>
+                    <legend class="visually-hidden">Personal Information</legend>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="first_name" class="visually-hidden">First Name</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="first_name"
+                                   name="first_name" 
+                                   placeholder="First Name" 
+                                   aria-required="true"
+                                   aria-describedby="first-name-error"
+                                   autocomplete="given-name"
+                                   required>
+                            <div id="first-name-error" class="invalid-feedback" role="alert" aria-live="polite"></div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="last_name" class="visually-hidden">Last Name</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="last_name"
+                                   name="last_name" 
+                                   placeholder="Last Name" 
+                                   aria-required="true"
+                                   aria-describedby="last-name-error"
+                                   autocomplete="family-name"
+                                   required>
+                            <div id="last-name-error" class="invalid-feedback" role="alert" aria-live="polite"></div>
+                        </div>
                     </div>
-                    <div class="col-md-6 mb-3">
-                        <input type="text" class="form-control" name="last_name" placeholder="Last Name" required>
+                    
+                    <div class="mb-3">
+                        <label for="email" class="visually-hidden">Email Address</label>
+                        <input type="email" 
+                               class="form-control" 
+                               id="email"
+                               name="email" 
+                               placeholder="Email Address" 
+                               aria-required="true"
+                               aria-describedby="email-error email-help"
+                               autocomplete="email"
+                               required>
+                        <div id="email-help" class="form-text">We'll use this for account access and important updates</div>
+                        <div id="email-error" class="invalid-feedback" role="alert" aria-live="polite"></div>
                     </div>
-                </div>
+                    
+                    <div class="mb-3">
+                        <label for="company" class="visually-hidden">Company or Organization (Optional)</label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="company"
+                               name="company" 
+                               placeholder="Company/Organization (Optional)"
+                               aria-describedby="company-help"
+                               autocomplete="organization">
+                        <div id="company-help" class="form-text">Optional: Help us understand your professional context</div>
+                    </div>
+                </fieldset>
                 
-                <div class="mb-3">
-                    <input type="email" class="form-control" name="email" placeholder="Email Address" required>
-                </div>
+                <fieldset>
+                    <legend class="visually-hidden">Password Setup</legend>
+                    
+                    <div class="password-requirements" role="region" aria-labelledby="password-req-title">
+                        <strong id="password-req-title">Password Requirements:</strong>
+                        <ul role="list">
+                            <li>At least 8 characters long</li>
+                            <li>Contains uppercase and lowercase letters</li>
+                            <li>Contains at least one number</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="password" class="visually-hidden">Password</label>
+                        <input type="password" 
+                               class="form-control" 
+                               id="password"
+                               name="password" 
+                               placeholder="Password" 
+                               aria-required="true"
+                               aria-describedby="password-error password-req-title"
+                               autocomplete="new-password"
+                               required>
+                        <div id="password-error" class="invalid-feedback" role="alert" aria-live="polite"></div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="confirm_password" class="visually-hidden">Confirm Password</label>
+                        <input type="password" 
+                               class="form-control" 
+                               id="confirm_password"
+                               name="confirm_password" 
+                               placeholder="Confirm Password" 
+                               aria-required="true"
+                               aria-describedby="confirm-password-error confirm-password-help"
+                               autocomplete="new-password"
+                               required>
+                        <div id="confirm-password-help" class="form-text">Re-enter your password to confirm</div>
+                        <div id="confirm-password-error" class="invalid-feedback" role="alert" aria-live="polite"></div>
+                    </div>
+                </fieldset>
                 
-                <div class="mb-3">
-                    <input type="text" class="form-control" name="company" placeholder="Company/Organization (Optional)">
-                </div>
-                
-                <div class="password-requirements">
-                    <strong>Password Requirements:</strong>
-                    <ul>
-                        <li>At least 8 characters long</li>
-                        <li>Contains uppercase and lowercase letters</li>
-                        <li>Contains at least one number</li>
-                    </ul>
-                </div>
-                
-                <div class="mb-3">
-                    <input type="password" class="form-control" name="password" placeholder="Password" required>
-                </div>
-                
-                <div class="mb-3">
-                    <input type="password" class="form-control" name="confirm_password" placeholder="Confirm Password" required>
-                </div>
-                
-                <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-user-plus me-2"></i>Create Account
+                <button type="submit" class="btn btn-primary" aria-describedby="create-account-help">
+                    <i class="fas fa-user-plus me-2" aria-hidden="true"></i>Create Account
                 </button>
+                <div id="create-account-help" class="form-text mt-2">Join our professional document analysis platform</div>
             </form>
             
             <div class="auth-links">
                 <p class="mb-0">
-                    Already have an account? <a href="{{ url_for('auth.login') }}">Sign in here</a>
+                    Already have an account? <a href="{{ url_for('auth.login') }}" aria-label="Go to sign in page">Sign in here</a>
                 </p>
             </div>
         </div>
     </div>
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Accessibility and validation enhancements
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.querySelector('form');
+            const firstNameInput = document.getElementById('first_name');
+            const lastNameInput = document.getElementById('last_name');
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            const confirmPasswordInput = document.getElementById('confirm_password');
+            
+            // Validation functions
+            function validateEmail(email) {
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                return emailRegex.test(email);
+            }
+            
+            function validatePassword(password) {
+                const minLength = password.length >= 8;
+                const hasUpper = /[A-Z]/.test(password);
+                const hasLower = /[a-z]/.test(password);
+                const hasNumber = /\d/.test(password);
+                
+                return {
+                    valid: minLength && hasUpper && hasLower && hasNumber,
+                    minLength,
+                    hasUpper,
+                    hasLower,
+                    hasNumber
+                };
+            }
+            
+            function showError(input, message) {
+                const errorId = input.getAttribute('aria-describedby').split(' ').find(id => id.includes('error'));
+                const errorDiv = document.getElementById(errorId);
+                errorDiv.textContent = message;
+                errorDiv.classList.add('show');
+                input.setAttribute('aria-invalid', 'true');
+                input.classList.add('is-invalid');
+            }
+            
+            function clearError(input) {
+                const errorId = input.getAttribute('aria-describedby').split(' ').find(id => id.includes('error'));
+                const errorDiv = document.getElementById(errorId);
+                errorDiv.textContent = '';
+                errorDiv.classList.remove('show');
+                input.setAttribute('aria-invalid', 'false');
+                input.classList.remove('is-invalid');
+            }
+            
+            // Real-time validation
+            firstNameInput.addEventListener('blur', function() {
+                if (this.value.length < 2) {
+                    showError(this, 'First name must be at least 2 characters');
+                } else {
+                    clearError(this);
+                }
+            });
+            
+            lastNameInput.addEventListener('blur', function() {
+                if (this.value.length < 2) {
+                    showError(this, 'Last name must be at least 2 characters');
+                } else {
+                    clearError(this);
+                }
+            });
+            
+            emailInput.addEventListener('blur', function() {
+                if (this.value && !validateEmail(this.value)) {
+                    showError(this, 'Please enter a valid email address');
+                } else {
+                    clearError(this);
+                }
+            });
+            
+            passwordInput.addEventListener('blur', function() {
+                const validation = validatePassword(this.value);
+                if (this.value && !validation.valid) {
+                    let message = 'Password must include: ';
+                    const missing = [];
+                    if (!validation.minLength) missing.push('8+ characters');
+                    if (!validation.hasUpper) missing.push('uppercase letter');
+                    if (!validation.hasLower) missing.push('lowercase letter');
+                    if (!validation.hasNumber) missing.push('number');
+                    showError(this, message + missing.join(', '));
+                } else {
+                    clearError(this);
+                }
+            });
+            
+            confirmPasswordInput.addEventListener('blur', function() {
+                if (this.value && this.value !== passwordInput.value) {
+                    showError(this, 'Passwords do not match');
+                } else {
+                    clearError(this);
+                }
+            });
+            
+            // Re-validate confirm password when main password changes
+            passwordInput.addEventListener('input', function() {
+                if (confirmPasswordInput.value && confirmPasswordInput.value !== this.value) {
+                    showError(confirmPasswordInput, 'Passwords do not match');
+                } else if (confirmPasswordInput.value) {
+                    clearError(confirmPasswordInput);
+                }
+            });
+            
+            // Form submission validation
+            form.addEventListener('submit', function(e) {
+                let isValid = true;
+                
+                if (!firstNameInput.value || firstNameInput.value.length < 2) {
+                    showError(firstNameInput, 'First name is required (2+ characters)');
+                    isValid = false;
+                }
+                
+                if (!lastNameInput.value || lastNameInput.value.length < 2) {
+                    showError(lastNameInput, 'Last name is required (2+ characters)');
+                    isValid = false;
+                }
+                
+                if (!emailInput.value) {
+                    showError(emailInput, 'Email address is required');
+                    isValid = false;
+                } else if (!validateEmail(emailInput.value)) {
+                    showError(emailInput, 'Please enter a valid email address');
+                    isValid = false;
+                }
+                
+                const passwordValidation = validatePassword(passwordInput.value);
+                if (!passwordInput.value) {
+                    showError(passwordInput, 'Password is required');
+                    isValid = false;
+                } else if (!passwordValidation.valid) {
+                    let message = 'Password must include: ';
+                    const missing = [];
+                    if (!passwordValidation.minLength) missing.push('8+ characters');
+                    if (!passwordValidation.hasUpper) missing.push('uppercase letter');
+                    if (!passwordValidation.hasLower) missing.push('lowercase letter');
+                    if (!passwordValidation.hasNumber) missing.push('number');
+                    showError(passwordInput, message + missing.join(', '));
+                    isValid = false;
+                }
+                
+                if (!confirmPasswordInput.value) {
+                    showError(confirmPasswordInput, 'Please confirm your password');
+                    isValid = false;
+                } else if (confirmPasswordInput.value !== passwordInput.value) {
+                    showError(confirmPasswordInput, 'Passwords do not match');
+                    isValid = false;
+                }
+                
+                if (!isValid) {
+                    e.preventDefault();
+                    // Focus on first invalid field
+                    const firstInvalid = form.querySelector('.is-invalid');
+                    if (firstInvalid) {
+                        firstInvalid.focus();
+                    }
+                }
+            });
+            
+            // Clear errors on input
+            [firstNameInput, lastNameInput, emailInput, passwordInput, confirmPasswordInput].forEach(input => {
+                input.addEventListener('input', function() {
+                    if (this.classList.contains('is-invalid')) {
+                        clearError(this);
+                    }
+                });
+            });
+        });
+    </script>
 </body>
 </html>

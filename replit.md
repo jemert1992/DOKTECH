@@ -41,6 +41,14 @@ Preferred communication style: Simple, everyday language.
   - Changed "proprietary" to "advanced" emert.ai technology throughout the site
   - Updated security messaging to reflect actual data processing pipeline
 
+- **Accessibility Improvements (WCAG 2.1 AA Compliance)**:
+  - **Login/Register Forms**: Added comprehensive accessibility features
+  - **Screen Reader Support**: Proper labels, ARIA attributes, and semantic markup
+  - **Keyboard Navigation**: Enhanced focus indicators and tab order
+  - **Form Validation**: Real-time feedback with error associations
+  - **Color Contrast**: Improved text visibility for low vision users
+  - **Semantic Structure**: Added fieldsets, legends, and proper heading hierarchy
+
 - **Database Architecture Updates**: 
   - Fixed SQLAlchemy relationship conflicts between User, Document, ChatSession models
   - Updated foreign key types for consistency (String → Integer)
