@@ -224,30 +224,7 @@
             background: linear-gradient(135deg, var(--accent-secondary), var(--accent-primary));
         }
 
-        /* Theme Toggle */
-        .theme-toggle {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            background: var(--glass-bg);
-            backdrop-filter: blur(20px);
-            border: 1px solid var(--glass-border);
-            color: var(--text-primary);
-            cursor: pointer;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            z-index: 1001;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
 
-        .theme-toggle:hover {
-            transform: scale(1.1);
-            box-shadow: var(--shadow-lg);
-        }
 
         /* Cards */
         .stats-card {
@@ -389,10 +366,7 @@
     </style>
 </head>
 <body>
-    <!-- Theme Toggle -->
-    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
-        <i class="fas fa-moon" id="theme-icon"></i>
-    </button>
+
 
     <!-- Sidebar Navigation -->
     <nav class="sidebar" id="sidebar">
@@ -504,31 +478,9 @@
     
     <!-- Custom Scripts -->
     <script>
-        // Theme Management
-        function toggleTheme() {
-            const html = document.documentElement;
-            const icon = document.getElementById('theme-icon');
-            const currentTheme = html.getAttribute('data-theme');
-            
-            if (currentTheme === 'dark') {
-                html.setAttribute('data-theme', 'light');
-                icon.className = 'fas fa-sun';
-                localStorage.setItem('theme', 'light');
-            } else {
-                html.setAttribute('data-theme', 'dark');
-                icon.className = 'fas fa-moon';
-                localStorage.setItem('theme', 'dark');
-            }
-        }
-
-        // Initialize theme
+        // Initialize theme to dark mode by default
         function initTheme() {
-            const savedTheme = localStorage.getItem('theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const theme = savedTheme || (prefersDark ? 'dark' : 'light');
-            
-            document.documentElement.setAttribute('data-theme', theme);
-            document.getElementById('theme-icon').className = theme === 'dark' ? 'fas fa-moon' : 'fas fa-sun';
+            document.documentElement.setAttribute('data-theme', 'dark');
         }
 
         // Sidebar Toggle for Mobile

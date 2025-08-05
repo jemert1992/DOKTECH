@@ -173,25 +173,8 @@ function updateProgressBar(progressId, percentage) {
 }
 
 // Theme toggle (if needed)
-function toggleTheme() {
-    const html = document.documentElement;
-    const currentTheme = html.getAttribute('data-bs-theme');
-    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-    
-    html.setAttribute('data-bs-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
-}
-
-// Initialize theme from localStorage
-function initializeTheme() {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme) {
-        document.documentElement.setAttribute('data-bs-theme', savedTheme);
-    }
-}
-
-// Call theme initialization
-initializeTheme();
+// Set dark theme as default
+document.documentElement.setAttribute('data-bs-theme', 'dark');
 
 // Error handling
 window.addEventListener('error', function(e) {
