@@ -1056,3 +1056,80 @@ def delete_document(document_id):
         logger.error(f"Error deleting document {document_id}: {e}")
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+
+
+@app.route("/api/document/<int:document_id>/dna")
+def get_document_dna(document_id):
+    """Get Document DNA fingerprint."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.processed or not document.extracted_text:
+            return jsonify({"error": "Document not processed yet"}), 400
+        
+        # Check if DNA already exists and is recent
+        if document.dna_fingerprint and document.dna_created_at:
+            try:
+                dna_data = json.loads(document.dna_fingerprint)
+                return jsonify(dna_data)
+            except json.JSONDecodeError:
+                logger.warning(f"Invalid DNA data for document {document_id}, regenerating")
+        
+        # Generate new DNA fingerprint
+        from document_dna_service import dna_service
+        dna_data = dna_service.create_document_dna(document.extracted_text)
+        
+        # Store DNA data in database
+        document.dna_fingerprint = json.dumps(dna_data)
+        document.dna_health_score = dna_data["document_health_score"]
+        document.dna_completion_percentage = dna_data["metrics"]["completion_percentage"]
+        document.dna_created_at = datetime.now()
+        document.dna_updated_at = datetime.now()
+        
+        db.session.commit()
+        
+        return jsonify(dna_data)
+        
+    except Exception as e:
+        logger.error(f"Error generating Document DNA: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/api/document/<int:document_id>/dna/update", methods=["POST"])
+def update_document_dna(document_id):
+    """Update Document DNA with field corrections."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        if not document.dna_fingerprint:
+            return jsonify({"error": "Document DNA not found"}), 404
+        
+        data = request.get_json()
+        field_type = data.get("field_type")
+        new_value = data.get("new_value", "")
+        
+        if not field_type:
+            return jsonify({"error": "Field type is required"}), 400
+        
+        # Update DNA data
+        from document_dna_service import dna_service
+        dna_data = json.loads(document.dna_fingerprint)
+        updated_dna = dna_service.update_field_correction(dna_data, field_type, new_value)
+        
+        # Save updated DNA to database
+        document.dna_fingerprint = json.dumps(updated_dna)
+        document.dna_health_score = updated_dna["document_health_score"]
+        document.dna_completion_percentage = updated_dna["metrics"]["completion_percentage"]
+        document.dna_updated_at = datetime.now()
+        
+        db.session.commit()
+        
+        return jsonify({
+            "success": True,
+            "updated_dna": updated_dna,
+            "new_health_score": updated_dna["document_health_score"]
+        })
+        
+    except Exception as e:
+        logger.error(f"Error updating Document DNA: {e}")
+        return jsonify({"error": str(e)}), 500
+

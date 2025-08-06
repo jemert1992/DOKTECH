@@ -56,6 +56,13 @@ class Document(db.Model):
     property_address = db.Column(db.String(500), nullable=True)
     loan_amount = db.Column(db.String(50), nullable=True)
     
+    # Document DNA fields
+    dna_fingerprint = db.Column(db.Text)  # JSON storage for DNA data
+    dna_health_score = db.Column(db.Integer, default=0)
+    dna_completion_percentage = db.Column(db.Float, default=0.0)
+    dna_created_at = db.Column(db.DateTime)
+    dna_updated_at = db.Column(db.DateTime)
+    
     # Relationships
     sections = db.relationship('DocumentSection', backref='document', cascade='all, delete-orphan', lazy=True)
     document_chat_sessions = db.relationship('ChatSession', backref='document', cascade='all, delete-orphan', lazy=True)

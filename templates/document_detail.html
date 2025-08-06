@@ -115,7 +115,97 @@
                 <!-- Summary Tab -->
                 <div class="tab-pane fade show active" id="summary" role="tabpanel">
                     <div class="row g-4">
-                        <div class="col-lg-8">
+                        <!-- Document DNA Panel -->
+                        <div class="col-lg-4 order-2 order-lg-1">
+                            <div class="glass-card p-4 mb-4" id="dna-panel" style="position: sticky; top: 20px;">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="mb-0" style="color: var(--text-primary); display: flex; align-items: center;">
+                                        <i class="fas fa-dna me-2" style="color: var(--accent-primary);"></i>
+                                        Document DNA
+                                        <button class="btn btn-sm ms-2 p-1" onclick="toggleDNAPanel()" style="background: none; border: none; color: var(--text-muted);" data-bs-toggle="tooltip" title="Collapse/Expand DNA Panel">
+                                            <i class="fas fa-chevron-up" id="dna-toggle-icon"></i>
+                                        </button>
+                                    </h5>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge px-2 py-1" id="health-score-badge" style="border-radius: 12px; font-size: 11px;">
+                                            <i class="fas fa-heartbeat me-1"></i>
+                                            <span id="health-score">--</span>
+                                        </span>
+                                        <button class="btn btn-sm p-1" onclick="refreshDNA()" style="background: none; border: none; color: var(--text-muted);" data-bs-toggle="tooltip" title="Refresh DNA Analysis">
+                                            <i class="fas fa-sync-alt" id="refresh-dna-icon"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div id="dna-content">
+                                    <!-- DNA Loading State -->
+                                    <div id="dna-loading" class="text-center py-4">
+                                        <div class="spinner-border spinner-border-sm me-2" style="color: var(--accent-primary);"></div>
+                                        <small style="color: var(--text-muted);">Analyzing document...</small>
+                                    </div>
+                                    
+                                    <!-- DNA Content will be loaded here -->
+                                    <div id="dna-data" class="d-none">
+                                        <!-- Completion Progress -->
+                                        <div class="mb-3">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <small style="color: var(--text-muted); font-weight: 600;">COMPLETION</small>
+                                                <small id="completion-percentage" style="color: var(--text-primary); font-weight: 600;">0%</small>
+                                            </div>
+                                            <div class="progress" style="height: 6px; border-radius: 3px; background: var(--bg-tertiary);">
+                                                <div class="progress-bar" id="completion-progress" style="background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); border-radius: 3px;"></div>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Key Fields -->
+                                        <div class="mb-3">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <small style="color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">KEY FIELDS</small>
+                                                <i class="fas fa-info-circle" style="color: var(--text-muted); font-size: 12px; cursor: help;" data-bs-toggle="tooltip" title="Essential document information extracted by AI"></i>
+                                            </div>
+                                            <div id="dna-fields-container">
+                                                <!-- Fields will be populated dynamically -->
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Flags & Alerts -->
+                                        <div class="mb-3" id="flags-section" style="display: none;">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <small style="color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">ALERTS</small>
+                                                <span class="badge px-2 py-1" id="flags-count" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border-radius: 12px; font-size: 10px;">0</span>
+                                            </div>
+                                            <div id="flags-container">
+                                                <!-- Flags will be populated dynamically -->
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Wisdom Bubbles -->
+                                        <div class="mb-3" id="wisdom-section" style="display: none;">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <small style="color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">AI INSIGHTS</small>
+                                                <i class="fas fa-lightbulb" style="color: #f59e0b; font-size: 12px;"></i>
+                                            </div>
+                                            <div id="wisdom-container">
+                                                <!-- Wisdom bubbles will be populated dynamically -->
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- DNA Fingerprint ID -->
+                                        <div class="mt-3 pt-3" style="border-top: 1px solid var(--border-color);">
+                                            <small style="color: var(--text-muted); font-size: 11px;">
+                                                <i class="fas fa-fingerprint me-1"></i>
+                                                DNA ID: <span id="fingerprint-id" style="font-family: monospace;">--</span>
+                                            </small>
+                                            <button class="btn btn-sm ms-2 p-0" onclick="copyFingerprintId()" style="background: none; border: none; color: var(--text-muted);" data-bs-toggle="tooltip" title="Copy Fingerprint ID">
+                                                <i class="fas fa-copy" style="font-size: 10px;"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-lg-8 order-1 order-lg-2">
                             <div class="mb-4">
                                 <h5 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
                                     <i class="fas fa-robot me-2" style="color: var(--accent-primary);"></i>
@@ -1190,3 +1280,309 @@ function showAlert(title, message, type) {
 }
 </script>
 {% endblock %}
+
+// Document DNA Functions
+function loadDocumentDNA() {
+    const dnaLoading = document.getElementById("dna-loading");
+    const dnaData = document.getElementById("dna-data");
+    
+    if (!dnaLoading || !dnaData) return;
+    
+    dnaLoading.style.display = "block";
+    dnaData.classList.add("d-none");
+    
+    fetch(`/api/document/${documentId}/dna`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            renderDocumentDNA(data);
+        })
+        .catch(error => {
+            console.error("DNA loading error:", error);
+            dnaLoading.innerHTML = `
+                <div class="text-center py-3">
+                    <i class="fas fa-exclamation-triangle mb-2" style="color: #ef4444; font-size: 24px;"></i>
+                    <div style="color: var(--text-muted); font-size: 13px;">Failed to load DNA analysis</div>
+                    <button class="btn btn-sm btn-outline-primary mt-2" onclick="loadDocumentDNA()">
+                        <i class="fas fa-redo me-1"></i>Retry
+                    </button>
+                </div>
+            `;
+        });
+}
+
+function renderDocumentDNA(dnaData) {
+    const dnaLoading = document.getElementById("dna-loading");
+    const dnaDataDiv = document.getElementById("dna-data");
+    const healthScoreBadge = document.getElementById("health-score-badge");
+    const healthScore = document.getElementById("health-score");
+    
+    dnaLoading.style.display = "none";
+    dnaDataDiv.classList.remove("d-none");
+    
+    const score = dnaData.document_health_score;
+    healthScore.textContent = score;
+    healthScoreBadge.style.background = getHealthScoreColor(score, 0.1);
+    healthScoreBadge.style.color = getHealthScoreColor(score, 1);
+    
+    const completionPerc = Math.round(dnaData.metrics.completion_percentage);
+    document.getElementById("completion-percentage").textContent = `${completionPerc}%`;
+    document.getElementById("completion-progress").style.width = `${completionPerc}%`;
+    
+    renderDNAFields(dnaData.fields);
+    
+    if (dnaData.flags && dnaData.flags.length > 0) {
+        renderDNAFlags(dnaData.flags);
+    }
+    
+    if (dnaData.wisdom_bubbles && dnaData.wisdom_bubbles.length > 0) {
+        renderWisdomBubbles(dnaData.wisdom_bubbles);
+    }
+    
+    document.getElementById("fingerprint-id").textContent = dnaData.fingerprint_id;
+}
+
+function renderDNAFields(fields) {
+    const container = document.getElementById("dna-fields-container");
+    if (!container) return;
+    
+    const sortedFields = fields.sort((a, b) => {
+        if (a.required && !b.required) return -1;
+        if (!a.required && b.required) return 1;
+        return b.confidence - a.confidence;
+    });
+    
+    container.innerHTML = sortedFields.map(field => {
+        const hasValue = field.value && field.value.trim();
+        const isLowConfidence = field.confidence < 70;
+        const statusColor = hasValue ? (isLowConfidence ? "#f59e0b" : "#10b981") : "#ef4444";
+        
+        return `
+            <div class="dna-field mb-2" data-field-type="${field.field_type}">
+                <div class="d-flex justify-content-between align-items-center p-2" 
+                     style="background: var(--bg-secondary); border-radius: 6px; border-left: 3px solid ${statusColor};">
+                    <div class="d-flex align-items-center flex-grow-1">
+                        <i class="fas ${field.icon} me-2" style="color: ${statusColor}; font-size: 12px; width: 14px;"></i>
+                        <div class="field-info flex-grow-1" style="min-width: 0;">
+                            <div class="field-label" style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;">
+                                ${field.label}
+                                ${field.required ? "<span style=\"color: #ef4444;\">*</span>" : ""}
+                            </div>
+                            <div class="field-value" 
+                                 style="font-size: 12px; color: var(--text-primary); margin-top: 2px; cursor: pointer;"
+                                 ondblclick="editDNAField(\"${field.field_type}\", \"${field.value}\", this)"
+                                 title="Double-click to edit">
+                                ${hasValue ? field.value : "<em style=\"color: var(--text-muted);\">Not found</em>"}
+                            </div>
+                        </div>
+                    </div>
+                    ${hasValue ? `
+                        <div class="confidence-mini d-flex align-items-center ms-2">
+                            <div class="confidence-bar-mini" style="width: 20px; height: 3px; background: var(--bg-tertiary); border-radius: 2px; overflow: hidden;">
+                                <div style="width: ${field.confidence}%; height: 100%; background: ${statusColor}; border-radius: 2px;"></div>
+                            </div>
+                            <small class="ms-1" style="font-size: 10px; color: var(--text-muted); font-weight: 600;">${field.confidence}%</small>
+                        </div>
+                    ` : ""}
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function renderDNAFlags(flags) {
+    const flagsSection = document.getElementById("flags-section");
+    const flagsContainer = document.getElementById("flags-container");
+    const flagsCount = document.getElementById("flags-count");
+    
+    if (!flagsSection || !flagsContainer) return;
+    
+    flagsSection.style.display = "block";
+    flagsCount.textContent = flags.length;
+    
+    flagsContainer.innerHTML = flags.map(flag => {
+        const priorityColor = flag.priority === "high" ? "#ef4444" : 
+                             flag.priority === "medium" ? "#f59e0b" : "#6b7280";
+        
+        return `
+            <div class="flag-item mb-2 p-2" style="background: rgba(${hexToRgb(priorityColor)}, 0.1); border-radius: 6px; border-left: 3px solid ${priorityColor};">
+                <div class="d-flex align-items-start">
+                    <i class="fas ${flag.icon} me-2 mt-1" style="color: ${priorityColor}; font-size: 12px;"></i>
+                    <div class="flex-grow-1">
+                        <div class="flag-title" style="font-size: 12px; color: var(--text-primary); font-weight: 600; margin-bottom: 2px;">
+                            ${flag.title}
+                        </div>
+                        <div class="flag-message" style="font-size: 11px; color: var(--text-muted);">
+                            ${flag.message}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function renderWisdomBubbles(bubbles) {
+    const wisdomSection = document.getElementById("wisdom-section");
+    const wisdomContainer = document.getElementById("wisdom-container");
+    
+    if (!wisdomSection || !wisdomContainer) return;
+    
+    wisdomSection.style.display = "block";
+    
+    wisdomContainer.innerHTML = bubbles.map(bubble => {
+        const typeColor = bubble.type === "success" ? "#10b981" : 
+                         bubble.type === "warning" ? "#f59e0b" : "#6366f1";
+        
+        return `
+            <div class="wisdom-bubble mb-2 p-2" style="background: rgba(${hexToRgb(typeColor)}, 0.1); border-radius: 6px; border-left: 3px solid ${typeColor};">
+                <div class="d-flex align-items-start">
+                    <i class="fas ${bubble.icon} me-2 mt-1" style="color: ${typeColor}; font-size: 12px;"></i>
+                    <div class="flex-grow-1">
+                        <div class="bubble-title" style="font-size: 12px; color: var(--text-primary); font-weight: 600; margin-bottom: 2px;">
+                            ${bubble.title}
+                        </div>
+                        <div class="bubble-message" style="font-size: 11px; color: var(--text-muted); line-height: 1.4;">
+                            ${bubble.message}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+// DNA Helper Functions
+function getHealthScoreColor(score, opacity) {
+    const alpha = opacity || 1;
+    if (score >= 90) return `rgba(16, 185, 129, ${alpha})`;
+    if (score >= 75) return `rgba(245, 158, 11, ${alpha})`;
+    if (score >= 60) return `rgba(239, 68, 68, ${alpha})`;
+    return `rgba(107, 114, 128, ${alpha})`;
+}
+
+function hexToRgb(hex) {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? 
+        `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : 
+        "107, 114, 128";
+}
+
+// DNA Interaction Functions
+window.toggleDNAPanel = function() {
+    const dnaContent = document.getElementById("dna-content");
+    const toggleIcon = document.getElementById("dna-toggle-icon");
+    
+    if (dnaContent.style.display === "none") {
+        dnaContent.style.display = "block";
+        toggleIcon.className = "fas fa-chevron-up";
+    } else {
+        dnaContent.style.display = "none";
+        toggleIcon.className = "fas fa-chevron-down";
+    }
+};
+
+window.refreshDNA = function() {
+    const refreshIcon = document.getElementById("refresh-dna-icon");
+    refreshIcon.classList.add("fa-spin");
+    
+    setTimeout(() => {
+        refreshIcon.classList.remove("fa-spin");
+        loadDocumentDNA();
+    }, 500);
+};
+
+window.editDNAField = function(fieldType, currentValue, element) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = currentValue || "";
+    input.className = "form-control form-control-sm";
+    input.style.cssText = "font-size: 12px; background: var(--bg-primary); border: 1px solid var(--accent-primary); color: var(--text-primary);";
+    
+    const originalContent = element.innerHTML;
+    element.innerHTML = "";
+    element.appendChild(input);
+    
+    input.focus();
+    input.select();
+    
+    function saveEdit() {
+        const newValue = input.value.trim();
+        if (newValue !== currentValue) {
+            updateDNAField(fieldType, newValue, element, originalContent);
+        } else {
+            element.innerHTML = originalContent;
+        }
+    }
+    
+    function cancelEdit() {
+        element.innerHTML = originalContent;
+    }
+    
+    input.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") {
+            saveEdit();
+        } else if (e.key === "Escape") {
+            cancelEdit();
+        }
+    });
+    
+    input.addEventListener("blur", saveEdit);
+};
+
+window.updateDNAField = function(fieldType, newValue, element, originalContent) {
+    fetch(`/api/document/${documentId}/dna/update`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            field_type: fieldType,
+            new_value: newValue
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            element.innerHTML = newValue || "<em style=\"color: var(--text-muted);\">Not found</em>";
+            
+            const healthScore = document.getElementById("health-score");
+            const healthScoreBadge = document.getElementById("health-score-badge");
+            if (data.new_health_score !== undefined) {
+                healthScore.textContent = data.new_health_score;
+                healthScoreBadge.style.background = getHealthScoreColor(data.new_health_score, 0.1);
+                healthScoreBadge.style.color = getHealthScoreColor(data.new_health_score, 1);
+            }
+            
+            showEnhancedAlert("Field Updated", `${fieldType.replace("_", " ")} has been updated successfully.`, "success");
+        } else {
+            throw new Error(data.error || "Update failed");
+        }
+    })
+    .catch(error => {
+        console.error("DNA field update error:", error);
+        element.innerHTML = originalContent;
+        showEnhancedAlert("Update Failed", "Unable to update field. Please try again.", "error");
+    });
+};
+
+window.copyFingerprintId = function() {
+    const fingerprintId = document.getElementById("fingerprint-id").textContent;
+    if (fingerprintId && fingerprintId !== "--") {
+        navigator.clipboard.writeText(fingerprintId).then(() => {
+            showEnhancedAlert("Copied", "DNA Fingerprint ID copied to clipboard.", "success");
+        }).catch(() => {
+            showEnhancedAlert("Copy Failed", "Unable to copy to clipboard.", "warning");
+        });
+    }
+};
+
+// Initialize DNA on page load
+document.addEventListener("DOMContentLoaded", function() {
+    if (typeof documentId !== "undefined") {
+        loadDocumentDNA();
+    }
+});
+
