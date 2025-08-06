@@ -701,22 +701,88 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div class="alert alert-success" style="border-radius: 12px;">
                             <i class="fas fa-check-circle me-2"></i>
                             ${data.summary || `Found ${data.found_sections.length} relevant section(s)`}
+                            ${data.extraction_confidence ? `<span class="ms-2 badge px-2 py-1" style="background: rgba(16, 185, 129, 0.1); color: var(--success); border-radius: 12px; font-size: 11px;">Overall: ${data.extraction_confidence}% confidence</span>` : ''}
                         </div>
                     </div>
                     ${data.found_sections.map((section, index) => `
                         <div class="glass-card p-4 mb-3">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
                                 <h6 class="mb-0" style="color: var(--text-primary);">${section.title || `Section ${index + 1}`}</h6>
                                 <div class="d-flex gap-2">
-                                    <span class="badge px-2 py-1" style="background: rgba(16, 185, 129, 0.1); color: var(--success); border-radius: 12px; font-size: 11px;">
-                                        ${Math.round((section.relevance_score || 0.9) * 100)}% match
-                                    </span>
+                                    ${section.confidence ? `<span class="badge px-2 py-1 ${getConfidenceBadgeClass(section.confidence)}" style="border-radius: 12px; font-size: 11px;">
+                                        <i class="fas fa-chart-line me-1"></i>${section.confidence}% confidence
+                                    </span>` : ''}
                                     <button class="btn btn-sm btn-outline-primary" onclick="saveSection('${section.title}', \`${section.content.replace(/`/g, '\\`')}\`, 'extracted')">
                                         <i class="fas fa-save me-1"></i>Save
                                     </button>
                                 </div>
                             </div>
-                            <div style="max-height: 200px; overflow-y: auto; background: var(--bg-primary); padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.6;">
+                            
+                            ${section.extracted_fields && section.extracted_fields.length > 0 ? `
+                                <div class="mb-3">
+                                    <h6 class="mb-2" style="color: var(--text-primary); font-size: 14px; font-weight: 600;">
+                                        <i class="fas fa-list me-2"></i>Extracted Fields
+                                        <i class="fas fa-info-circle ms-2" style="color: var(--text-muted); font-size: 12px; cursor: help;" 
+                                           data-bs-toggle="tooltip" title="Double-click any field to edit. Low confidence fields (below 80%) are highlighted for review."></i>
+                                    </h6>
+                                    <div class="extracted-fields-container">
+                                        ${section.extracted_fields.map((field, fieldIndex) => {
+                                            const fieldId = `field_${index}_${fieldIndex}`;
+                                            const isLowConfidence = field.confidence < 80;
+                                            return `
+                                                <div class="extracted-field mb-2 p-3 ${isLowConfidence ? 'low-confidence-field' : ''}" 
+                                                     style="background: var(--bg-secondary); border-radius: 8px; border-left: 4px solid ${getConfidenceColor(field.confidence)};">
+                                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                                        <div class="field-label" style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px;">
+                                                            <i class="fas ${getFieldTypeIcon(field.field_type)} me-1"></i>${field.field_name}
+                                                        </div>
+                                                        <div class="d-flex align-items-center gap-2">
+                                                            <div class="confidence-indicator d-flex align-items-center" data-bs-toggle="tooltip" title="AI Confidence Score: ${field.confidence}%">
+                                                                <div class="confidence-bar" style="width: 60px; height: 6px; background: var(--bg-tertiary); border-radius: 3px; overflow: hidden;">
+                                                                    <div class="confidence-fill" style="width: ${field.confidence}%; height: 100%; background: ${getConfidenceColor(field.confidence)}; border-radius: 3px; transition: width 0.3s ease;"></div>
+                                                                </div>
+                                                                <small class="ms-2" style="font-size: 11px; color: var(--text-muted); font-weight: 600;">${field.confidence}%</small>
+                                                            </div>
+                                                            <button class="btn btn-sm p-1" onclick="editField('${fieldId}')" style="background: none; border: none; color: var(--text-muted);" data-bs-toggle="tooltip" title="Edit this field">
+                                                                <i class="fas fa-edit" style="font-size: 12px;"></i>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div class="field-value-container">
+                                                        <div class="field-value" id="${fieldId}" data-field-name="${field.field_name}" data-original-value="${field.field_value}" data-confidence="${field.confidence}" data-field-type="${field.field_type}"
+                                                             style="font-size: 14px; color: var(--text-primary); cursor: pointer; padding: 4px 8px; border-radius: 4px; min-height: 24px; ${isLowConfidence ? 'background: rgba(251, 191, 36, 0.1); border: 1px dashed rgba(251, 191, 36, 0.3);' : ''}"
+                                                             ondblclick="editField('${fieldId}')" title="Double-click to edit">
+                                                            ${field.field_value || '<em style="color: var(--text-muted);">No value extracted</em>'}
+                                                        </div>
+                                                        <div class="field-edit d-none" id="${fieldId}_edit">
+                                                            <div class="input-group">
+                                                                <input type="text" class="form-control form-control-sm" id="${fieldId}_input" value="${field.field_value}" 
+                                                                       style="background: var(--bg-primary); border: 1px solid var(--border-color); color: var(--text-primary);">
+                                                                <button class="btn btn-sm btn-success" onclick="saveFieldEdit('${fieldId}')">
+                                                                    <i class="fas fa-check"></i>
+                                                                </button>
+                                                                <button class="btn btn-sm btn-secondary" onclick="cancelFieldEdit('${fieldId}')">
+                                                                    <i class="fas fa-times"></i>
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    ${isLowConfidence ? `
+                                                        <div class="mt-2">
+                                                            <small class="text-warning d-flex align-items-center">
+                                                                <i class="fas fa-exclamation-triangle me-1"></i>
+                                                                Low confidence - please review this field
+                                                            </small>
+                                                        </div>
+                                                    ` : ''}
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                            
+                            <div class="section-content" style="max-height: 200px; overflow-y: auto; background: var(--bg-primary); padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.6;">
                                 ${section.content.replace(/\n/g, '<br>')}
                             </div>
                         </div>
@@ -839,6 +905,142 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }, 7000);
     }
+    
+    // Confidence indicator helper functions
+    function getConfidenceColor(confidence) {
+        if (confidence >= 90) return '#10b981'; // Green
+        if (confidence >= 80) return '#f59e0b'; // Yellow/Orange
+        if (confidence >= 60) return '#ef4444'; // Red
+        return '#6b7280'; // Gray
+    }
+    
+    function getConfidenceBadgeClass(confidence) {
+        if (confidence >= 90) return 'text-success';
+        if (confidence >= 80) return 'text-warning';
+        return 'text-danger';
+    }
+    
+    function getFieldTypeIcon(fieldType) {
+        const iconMap = {
+            'address': 'fa-map-marker-alt',
+            'financial': 'fa-dollar-sign',
+            'date': 'fa-calendar',
+            'contact': 'fa-phone',
+            'legal': 'fa-gavel',
+            'property': 'fa-home',
+            'person': 'fa-user',
+            'company': 'fa-building'
+        };
+        return iconMap[fieldType] || 'fa-info-circle';
+    }
+    
+    // Field editing functions
+    window.editField = function(fieldId) {
+        const fieldElement = document.getElementById(fieldId);
+        const editElement = document.getElementById(`${fieldId}_edit`);
+        const inputElement = document.getElementById(`${fieldId}_input`);
+        
+        // Hide field display and show edit input
+        fieldElement.style.display = 'none';
+        editElement.classList.remove('d-none');
+        
+        // Focus and select text in input
+        inputElement.focus();
+        inputElement.select();
+        
+        // Add keyboard handling for Enter/Escape
+        inputElement.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                saveFieldEdit(fieldId);
+            } else if (e.key === 'Escape') {
+                cancelFieldEdit(fieldId);
+            }
+        }, { once: true });
+    };
+    
+    window.saveFieldEdit = function(fieldId) {
+        const fieldElement = document.getElementById(fieldId);
+        const editElement = document.getElementById(`${fieldId}_edit`);
+        const inputElement = document.getElementById(`${fieldId}_input`);
+        
+        const newValue = inputElement.value.trim();
+        const originalValue = fieldElement.getAttribute('data-original-value');
+        const fieldName = fieldElement.getAttribute('data-field-name');
+        const confidence = parseInt(fieldElement.getAttribute('data-confidence'));
+        
+        if (!newValue) {
+            showEnhancedAlert('Invalid Input', 'Field value cannot be empty.', 'warning');
+            inputElement.focus();
+            return;
+        }
+        
+        // Update field value display
+        fieldElement.innerHTML = newValue;
+        fieldElement.setAttribute('data-original-value', newValue);
+        
+        // Show save indicator
+        const saveIndicator = document.createElement('span');
+        saveIndicator.className = 'ms-2 badge px-2 py-1';
+        saveIndicator.style.cssText = 'background: rgba(16, 185, 129, 0.1); color: var(--success); border-radius: 12px; font-size: 10px;';
+        saveIndicator.innerHTML = '<i class="fas fa-check me-1"></i>Saved';
+        fieldElement.parentNode.appendChild(saveIndicator);
+        
+        // Remove save indicator after 3 seconds
+        setTimeout(() => {
+            if (saveIndicator.parentNode) {
+                saveIndicator.remove();
+            }
+        }, 3000);
+        
+        // Hide edit interface and show field
+        editElement.classList.add('d-none');
+        fieldElement.style.display = '';
+        
+        // Send update to backend
+        fetch(`/api/update-extracted-field/${documentId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                field_id: fieldId,
+                new_value: newValue,
+                original_value: originalValue,
+                field_name: fieldName,
+                confidence: confidence
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                console.error('Failed to save field correction:', data.error);
+                // Revert on error
+                fieldElement.innerHTML = originalValue;
+                fieldElement.setAttribute('data-original-value', originalValue);
+                showEnhancedAlert('Save Failed', 'Unable to save your correction. Please try again.', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Field update error:', error);
+            // Revert on error
+            fieldElement.innerHTML = originalValue;
+            fieldElement.setAttribute('data-original-value', originalValue);
+            showEnhancedAlert('Connection Error', 'Unable to save your correction. Please check your connection.', 'warning');
+        });
+    };
+    
+    window.cancelFieldEdit = function(fieldId) {
+        const fieldElement = document.getElementById(fieldId);
+        const editElement = document.getElementById(`${fieldId}_edit`);
+        const inputElement = document.getElementById(`${fieldId}_input`);
+        
+        // Reset input to original value
+        inputElement.value = fieldElement.getAttribute('data-original-value');
+        
+        // Hide edit interface and show field
+        editElement.classList.add('d-none');
+        fieldElement.style.display = '';
+    };
 
     // Delete document function
     window.deleteDocument = function(documentId) {
@@ -906,6 +1108,53 @@ document.addEventListener('DOMContentLoaded', function() {
             this.style.boxShadow = 'none';
         });
     });
+    
+    // Inject confidence indicator styles
+    const confidenceStyles = document.createElement('style');
+    confidenceStyles.textContent = `
+        .low-confidence-field {
+            position: relative;
+            animation: subtle-pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes subtle-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.95; }
+        }
+        
+        .confidence-bar {
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
+        }
+        
+        .extracted-field:hover {
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+            transition: all 0.2s ease;
+        }
+        
+        .field-value:hover {
+            background: rgba(99, 102, 241, 0.05) !important;
+            border: 1px solid rgba(99, 102, 241, 0.2) !important;
+            transition: all 0.2s ease;
+        }
+        
+        .field-edit input:focus {
+            border-color: var(--accent-primary) !important;
+            box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.25) !important;
+        }
+        
+        @media (max-width: 768px) {
+            .confidence-indicator {
+                flex-direction: column;
+                align-items: flex-end;
+            }
+            .confidence-bar {
+                width: 40px;
+                margin-bottom: 2px;
+            }
+        }
+    `;
+    document.head.appendChild(confidenceStyles);
     
     // Set active tab styling on load
     const activeTab = document.querySelector('#documentTabs .nav-link.active');

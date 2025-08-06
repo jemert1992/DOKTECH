@@ -64,23 +64,45 @@ def analyze_document_structure(text):
         }
 
 def extract_section_by_query(text, query):
-    """Extract specific sections based on natural language query."""
+    """Extract specific sections based on natural language query with confidence scores."""
     try:
         prompt = f"""
         Based on the user query: "{query}"
         
-        Extract relevant sections from the following document text.
+        Extract relevant sections from the following document text and provide confidence indicators.
         Return a JSON object with this format:
         {{
             "found_sections": [
                 {{
                     "title": "Section Title",
                     "content": "Full section content",
-                    "relevance_score": 0.95
+                    "relevance_score": 0.95,
+                    "confidence": 85,
+                    "extracted_fields": [
+                        {{
+                            "field_name": "Property Address",
+                            "field_value": "123 Main Street, City, State",
+                            "confidence": 92,
+                            "field_type": "address"
+                        }},
+                        {{
+                            "field_name": "Loan Amount",
+                            "field_value": "$500,000",
+                            "confidence": 87,
+                            "field_type": "financial"
+                        }}
+                    ]
                 }}
             ],
-            "summary": "Brief explanation of what was found"
+            "summary": "Brief explanation of what was found",
+            "extraction_confidence": 88
         }}
+        
+        For each extracted field, provide:
+        - field_name: Clear description of what this field represents
+        - field_value: The actual extracted value
+        - confidence: 0-100 score indicating how certain you are about this extraction
+        - field_type: Category like "address", "financial", "date", "contact", "legal", "property"
         
         Document text:
         {text}
@@ -100,7 +122,10 @@ def extract_section_by_query(text, query):
             timeout=30
         )
         
-        result = json.loads(response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if not content:
+            raise ValueError("Empty response from AI")
+        result = json.loads(content)
         return result
     except Exception as e:
         logger.error(f"Failed to extract section: {e}")
@@ -123,8 +148,9 @@ def answer_document_question(text, question, conversation_history=None):
         # Add conversation history if provided
         if conversation_history:
             for msg in conversation_history[-10:]:  # Last 10 messages for context
+                role = "user" if msg.is_user else "assistant"
                 messages.append({
-                    "role": "user" if msg.message_type == "user" else "assistant",
+                    "role": role,
                     "content": msg.content
                 })
         
@@ -184,7 +210,10 @@ def categorize_document(text):
             max_tokens=500
         )
         
-        result = json.loads(response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if not content:
+            raise ValueError("Empty response from AI")
+        result = json.loads(content)
         return result
     except Exception as e:
         logger.error(f"Failed to categorize document: {e}")
@@ -224,7 +253,10 @@ def summarize_document(text):
             temperature=0.3
         )
         
-        result = json.loads(response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if not content:
+            raise ValueError("Empty response from AI")
+        result = json.loads(content)
         logger.info(f"Document summary generated successfully")
         return result
         

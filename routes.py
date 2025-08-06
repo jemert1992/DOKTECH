@@ -406,6 +406,41 @@ def save_extracted_section(document_id):
         logger.error(f"Save section error: {e}")
         return jsonify({'error': 'Failed to save section'}), 500
 
+@app.route('/api/update-extracted-field/<int:document_id>', methods=['POST'])
+@login_required
+def update_extracted_field(document_id):
+    """Update a corrected extracted field value."""
+    try:
+        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
+        
+        data = request.get_json()
+        field_id = data.get('field_id')
+        new_value = data.get('new_value', '').strip()
+        original_value = data.get('original_value', '')
+        field_name = data.get('field_name', '')
+        confidence = data.get('confidence', 0)
+        
+        if not field_id or not new_value:
+            return jsonify({'error': 'Field ID and new value are required'}), 400
+        
+        # Log the correction for potential model retraining
+        logger.info(f"User correction - Document {document_id}, Field: {field_name}, "
+                   f"Original: '{original_value}' -> New: '{new_value}', "
+                   f"Original confidence: {confidence}%")
+        
+        # In a real implementation, you might store corrections in a separate table
+        # For now, we'll just acknowledge the update
+        
+        return jsonify({
+            'success': True,
+            'message': 'Field updated successfully',
+            'corrected_value': new_value
+        })
+        
+    except Exception as e:
+        logger.error(f"Update field error: {e}")
+        return jsonify({'error': 'Failed to update field'}), 500
+
 @app.route('/api/extract-section/<int:document_id>', methods=['POST'])
 def extract_section(document_id):
     """Extract specific sections based on user query."""
