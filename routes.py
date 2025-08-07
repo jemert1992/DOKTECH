@@ -164,6 +164,9 @@ def upload_file():
             
             file.save(file_path)
             
+            # Determine file type for processing strategy
+            file_type = get_file_type(file.filename)
+            
             # Validate file based on type
             if file_type == 'pdf':
                 is_valid, validation_message = validate_pdf_file(file_path)
@@ -187,9 +190,6 @@ def upload_file():
             # Get optional form data
             document_type = request.form.get('document_type', '')
             description = request.form.get('description', '')
-            
-            # Determine file type for processing strategy
-            file_type = get_file_type(file.filename)
             
             # Create document record
             document = Document()
@@ -289,8 +289,8 @@ def upload_file():
                                 try:
                                     page_nums = [int(p) for p in str(req.get('page_numbers', '')).split(',') if p.strip().isdigit()]
                                     detected_pages.update(page_nums)
-                                except:
-                                    pass
+                                except (ValueError, AttributeError) as e:
+                                    logger.debug(f"Could not parse page numbers: {e}")
                         
                         # Smart package recommendation
                         if len(detected_pages) >= total_pages * 0.8:  # 80% or more pages have requirements
@@ -1199,9 +1199,9 @@ def get_document_summary(document_id):
         ai_response = answer_document_question(document.extracted_text, summary_prompt)
         
         # Parse the response
-        lines = ai_response.split('\n')
+        lines = ai_response.split('\n') if ai_response else []
         doc_type = 'Unknown'
-        summary = ai_response
+        summary = ai_response or 'No summary available'
         
         for line in lines:
             if line.startswith('Document Type:'):
@@ -1263,7 +1263,7 @@ def get_document_insights(document_id):
         ai_response = answer_document_question(document.extracted_text, insights_prompt)
         
         # Parse the response
-        lines = ai_response.split('\n')
+        lines = ai_response.split('\n') if ai_response else []
         key_points = []
         issues = []
         analysis = ""
@@ -1319,7 +1319,7 @@ def get_document_keywords(document_id):
         ai_response = answer_document_question(document.extracted_text, keywords_prompt)
         
         # Parse keywords and entities
-        lines = ai_response.split('\n')
+        lines = ai_response.split('\n') if ai_response else []
         keywords = []
         entities = []
         

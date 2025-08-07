@@ -1,0 +1,81 @@
+I need you to do a full codebase audit and deep debug sweep of this entire project (all backend, frontend, and processing modules).
+
+Here’s what to do, step by step:
+
+Static Code Review
+
+Go through every Python, HTML/JS, and config file.
+
+Look for obvious smells: unused code, typos, dead logic, inconsistent naming, missing error handling, unclosed/abandoned DB connections.
+
+Comment areas that look brittle, hacky, or untested.
+
+Ensure all imports are truly needed and correct—no circular or missing dependencies.
+
+Critical Path Testing
+
+Run the full document upload → analysis → requirement extraction → preview/selection → package creation → download workflow.
+
+Try:
+
+PDF, image (JPG, PNG, TIFF), and image-without-OCR uploads.
+
+Documents with and without lender requirements in the first 5 pages.
+
+Selection for both full-doc and section-specific packaging.
+
+Invalid, oversized, or empty files.
+
+Click every button, every tab, every workflow entry/exit.
+
+Error and Exception Coverage
+
+Deliberately break things (invalid file, wrong filetype, missing fields, database down, OCR fail).
+
+Confirm every user-facing error and backend exception is handled gracefully with a clear message.
+
+Application should never crash; UI and API should always have fallback states.
+
+Automated Testing
+
+If any test suite is present: run all tests, output results, and debug any failures/warnings.
+
+If no tests: recommend the minimum set of critical unit/integration tests (at least for document routing, extraction, transformation, and package output).
+
+Performance Review
+
+Check for slow points in upload/OCR/extraction/package-creation workflows.
+
+Server logs should show no repeated errors, memory leaks, or slow queries.
+
+UX and Workflow Polish
+
+Confirm UI/UX flows are intuitive:
+
+All messages/instructions are clear
+
+Package previews always show expected high-res page images
+
+User always knows next step/what to do
+
+Test all edge cases: multi-tab, re-upload same doc, manual section selection, etc.
+
+Production Checklist
+
+Security: No secrets in code, proper file type validation, user upload limits.
+
+Database integrity: All models/migrations up to date, no missing fields.
+
+Clean startup/shutdown: No deprecation warnings, all services launch cleanly.
+
+Final Report
+
+Summarize all issues found (major, minor, potential improvements).
+
+List all code changes or fixes made.
+
+If any module is especially risky or fragile, explain why and how to strengthen it.
+
+Recommend any final actions before production/launch.
+
+Proceed through all of the above. Progress slowly and thoroughly—do not skip steps, rush, or mark as complete without full review and testing.
