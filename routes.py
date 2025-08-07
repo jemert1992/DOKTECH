@@ -263,14 +263,14 @@ def chat_interface(document_id):
     document = Document.query.get_or_404(document_id)
     
     # Get or create chat session
-    chat_session = ChatSession.query.filter_by(document_id=document_id).first()
+    chat_session = ChatSession.query.filter_by(document_id=document_id, user_id=current_user.id).first()
     if not chat_session:
-        chat_session = ChatSession(document_id=document_id)
+        chat_session = ChatSession(document_id=document_id, user_id=current_user.id)
         db.session.add(chat_session)
         db.session.commit()
     
     # Get chat messages
-    messages = ChatMessage.query.filter_by(chat_session_id=chat_session.id).order_by(ChatMessage.timestamp).all()
+    messages = ChatMessage.query.filter_by(session_id=chat_session.id).order_by(ChatMessage.timestamp).all()
     
     return render_template('chat.html', document=document, chat_session=chat_session, messages=messages)
 
@@ -290,38 +290,39 @@ def chat_message(document_id):
             return jsonify({'error': 'Message cannot be empty'}), 400
         
         # Get or create chat session
-        chat_session = ChatSession.query.filter_by(document_id=document_id).first()
+        chat_session = ChatSession.query.filter_by(document_id=document_id, user_id=current_user.id).first()
         if not chat_session:
-            chat_session = ChatSession(document_id=document_id)
+            chat_session = ChatSession(document_id=document_id, user_id=current_user.id)
             db.session.add(chat_session)
             db.session.commit()
         
         # Save user message
         user_msg = ChatMessage(
-            chat_session_id=chat_session.id,
-            content=user_message,
-            is_user=True
+            session_id=chat_session.id,
+            message_type='user',
+            content=user_message
         )
         db.session.add(user_msg)
         db.session.commit()
         
         # Get conversation history
+        from ai_service import answer_document_question
         conversation_history = ChatMessage.query.filter_by(
-            chat_session_id=chat_session.id
+            session_id=chat_session.id
         ).order_by(ChatMessage.timestamp.desc()).limit(20).all()
         
         # Generate AI response
         ai_response = answer_document_question(
             document.extracted_text,
             user_message,
-            conversation_history
+            [{'content': msg.content, 'is_user': msg.message_type == 'user'} for msg in conversation_history]
         )
         
         # Save AI response
         ai_msg = ChatMessage(
-            chat_session_id=chat_session.id,
-            content=ai_response,
-            is_user=False
+            session_id=chat_session.id,
+            message_type='assistant',
+            content=ai_response
         )
         db.session.add(ai_msg)
         db.session.commit()
@@ -561,10 +562,11 @@ def find_lender_requirements(document_id):
         if not document.processed:
             return jsonify({'error': 'Document is still being processed'}), 400
         
-        # Use AI to find lender requirements
+        # Use enhanced AI prompt to find lender requirements with focus on "HOW TO CLOSE A LOAN" sections
+        from ai_service import answer_document_question
         ai_response = answer_document_question(
             document.extracted_text,
-            "can you find me what the lender requirements are within this document",
+            "Find ALL lender requirements in this document. Look specifically for sections titled 'HOW TO CLOSE A LOAN' or 'HOW TO CLOSE A LOAN FOR' which typically contain step-by-step closing procedures and requirements. Also look for any numbered lists, required documentation, settlement agent instructions, and closing conditions. Extract all requirements even if they appear as procedural steps.",
             []
         )
         
@@ -661,13 +663,59 @@ def parse_lender_requirements(document_text, ai_response):
     """Parse AI response to extract structured lender requirements."""
     import re
     
+    # Look for specific patterns in the document text
+    requirements = []
+    
+    # Pattern to find "HOW TO CLOSE A LOAN" sections
+    close_loan_pattern = r'HOW TO CLOSE A LOAN.*?(?=(?:--- Page|\n\n[A-Z]{2,}|\Z))'
+    close_loan_matches = re.findall(close_loan_pattern, document_text, re.IGNORECASE | re.DOTALL)
+    
+    # Pattern to find numbered requirements (1., 2., 3., etc.)
+    numbered_pattern = r'(\d+\.\s*[^\n]+(?:\n(?!\d+\.)[^\n]*)*)'
+    
     # Extract page numbers mentioned in the AI response
     page_numbers = re.findall(r'Page (\d+)', ai_response)
     
-    # Split document into pages
-    pages = document_text.split('--- Page ')
+    # Process "HOW TO CLOSE A LOAN" sections
+    for idx, section in enumerate(close_loan_matches):
+        # Find numbered requirements within this section
+        numbered_reqs = re.findall(numbered_pattern, section)
+        for req in numbered_reqs:
+            requirements.append({
+                'text': req.strip(),
+                'type': 'closing_procedure',
+                'section': f'HOW TO CLOSE A LOAN - Section {idx + 1}',
+                'page': page_numbers[0] if page_numbers else 'Unknown'
+            })
     
-    requirements = []
+    # If no structured requirements found, parse the AI response more broadly
+    if not requirements and ai_response:
+        # Split AI response into potential requirement items
+        lines = ai_response.split('\n')
+        current_req = []
+        
+        for line in lines:
+            line = line.strip()
+            if line and (line.startswith('-') or line.startswith('•') or re.match(r'^\d+\.', line)):
+                if current_req:
+                    requirements.append({
+                        'text': ' '.join(current_req),
+                        'type': 'general_requirement',
+                        'section': 'AI Analysis',
+                        'page': 'Multiple'
+                    })
+                current_req = [line]
+            elif line and current_req:
+                current_req.append(line)
+        
+        # Add the last requirement
+        if current_req:
+            requirements.append({
+                'text': ' '.join(current_req),
+                'type': 'general_requirement', 
+                'section': 'AI Analysis',
+                'page': 'Multiple'
+            })
     
     # Look for different requirement categories
     categories = {
