@@ -1,0 +1,52 @@
+DOKTECH Validation Report
+Date: 2025-08-07 17:12:37.564584
+Pass Rate: 100.0%
+
+Passed Tests (45):
+  ✅ Import flask
+  ✅ Import flask_sqlalchemy
+  ✅ Import flask_login
+  ✅ Import flask_wtf
+  ✅ Import flask_limiter
+  ✅ Import PyPDF2
+  ✅ Import PIL
+  ✅ Import openai
+  ✅ Import reportlab
+  ✅ Import pdf2image
+  ✅ Import numpy
+  ✅ Import werkzeug
+  ✅ Import sqlalchemy
+  ✅ Environment variable DATABASE_URL
+  ✅ Environment variable SESSION_SECRET
+  ✅ Environment variable OPENAI_API_KEY
+  ✅ Environment variable GOOGLE_CLOUD_API_KEY
+  ✅ Database connection
+  ✅ Table users exists
+  ✅ Table documents exists
+  ✅ Table lender_requirements exists
+  ✅ Table extraction_packages exists
+  ✅ Table document_sections exists
+  ✅ Directory uploads exists
+  ✅ Directory uploads is writable
+  ✅ Directory static exists
+  ✅ Directory static is writable
+  ✅ Directory templates exists
+  ✅ Directory templates is writable
+  ✅ CSRF protection enabled
+  ✅ Rate limiting enabled
+  ✅ Secret key configured
+  ✅ File upload size limit set
+  ✅ Tesseract OCR available
+  ✅ Google Vision API configured
+  ✅ OpenAI API configured
+  ✅ AI service module loads
+  ✅ PDF libraries available
+  ✅ Route /
+  ✅ Route /dashboard
+  ✅ Route /auth/login
+  ✅ Route /auth/register
+  ✅ Route /documents
+  ✅ Route /completed-packages
+  ✅ CSRF token in login form
+
+Failed Tests (0):

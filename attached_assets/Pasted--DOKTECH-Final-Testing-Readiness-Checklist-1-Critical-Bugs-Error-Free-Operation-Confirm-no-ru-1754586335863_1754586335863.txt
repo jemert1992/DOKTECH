@@ -1,0 +1,75 @@
+✅ DOKTECH “Final Testing Readiness” Checklist
+1. Critical Bugs & Error-Free Operation
+ Confirm no runtime errors in console/logs during any operation (no crashes, uncaught tracebacks, or stack traces).
+
+ Review CODEBASE_AUDIT_REPORT.md and ensure all listed issues are fixed or explicitly deferred.
+
+ All “bare except”s and unbound variable issues resolved.
+
+ Fix all None reference/attribute errors in routes and model accesses.
+
+2. Full Workflow QA
+ Manually test the entire 7-step workflow with several files:
+
+PDF, PNG, JPG, TIFF uploads (including images that need OCR)
+
+Docs with and without lender requirements in first 5 pages
+
+Large, multipage, and edge-case files (empty, oversized)
+
+ For each upload:
+
+Requirements are always auto-extracted or a clear fallback is shown.
+
+Page preview and selection always works, never blanks.
+
+User can select whole doc or section, see high-res previews, and confirm the selection.
+
+Package is created, stored, and downloadable with correct lender/buyer naming.
+
+3. Security & Validation
+ CSRF protection is implemented on all relevant forms (especially uploads, edits, authentication).
+
+ File extension/type/size validation is enforced (reject anything non-allowed).
+
+ Database input is sanitized; no SQL injection or unsafe templates.
+
+ No hardcoded secret keys or credentials left in code.
+
+4. Performance & Robustness
+ Async processing for heavy tasks (OCR, AI, conversion)—UI is always responsive; user is informed of long ops.
+
+ No slow/bottleneck queries or endpoints detected in logs.
+
+ All error states in API/UI have clear, friendly, actionable feedback (never just “Internal Server Error”).
+
+5. Organized Output & Management
+ Completed Packages tab always loads, sorts, and displays by lender/buyer names and creation date.
+
+ Downloaded/completed packages always open, contain the exact selected pages in the right order, and have accurate metadata.
+
+6. Edge & Failure Case Handling
+ If doc upload, conversion, OCR, or requirement extraction fails, show clear message and let user retry or manually intervene.
+
+ App gracefully handles and logs invalid/malformed input (bad files, timeouts, etc.).
+
+7. UI/UX Polish
+ All buttons, previewers, and tabs work with mouse, keyboard, and touch.
+
+ No broken images or missing icons in list/detail/preview views.
+
+ All user controls are labeled and instructions are unambiguous.
+
+ Interface is mobile-responsive (no content cut off on small screens).
+
+8. Deployment Hygiene
+ All new fields/columns are present in production DB, all migrations complete.
+
+ No “debug” or “test” code left behind.
+
+ Recent deployment is running latest code and audit fixes.
+
+9. Automated Testing & Logging
+ All included unit/integration tests pass (if present); document any that fail.
+
+ Logfiles/analytics show successful workflow completion for a test run.

@@ -170,6 +170,7 @@
             {% endwith %}
             
             <form method="POST" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 <fieldset>
                     <legend class="visually-hidden">Personal Information</legend>
                     

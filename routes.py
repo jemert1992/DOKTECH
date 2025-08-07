@@ -5,7 +5,7 @@ import logging
 from datetime import datetime
 from flask import render_template, request, jsonify, redirect, url_for, flash, session, send_file
 from werkzeug.utils import secure_filename
-from app import app, db
+from app import app, db, limiter
 from models import Document, DocumentSection, ChatSession, ChatMessage, User, LenderRequirement, ExtractionPackage
 from ocr_service import extract_text_from_pdf
 from google_vision_service import vision_service
@@ -134,6 +134,7 @@ def settings_page():
 
 @app.route('/upload', methods=['POST'])
 @login_required
+@limiter.limit("10 per hour")
 def upload_file():
     """Handle PDF file upload and OCR processing."""
     try:
@@ -390,6 +391,7 @@ def chat_interface(document_id):
     return render_template('chat.html', document=document, chat_session=chat_session, messages=messages)
 
 @app.route('/api/chat/<int:document_id>', methods=['POST'])
+@limiter.limit("30 per minute")
 def chat_message(document_id):
     """Handle chat messages and AI responses."""
     try:
@@ -558,6 +560,7 @@ def update_extracted_field(document_id):
         return jsonify({'error': 'Failed to update field'}), 500
 
 @app.route('/api/extract-section/<int:document_id>', methods=['POST'])
+@limiter.limit("20 per minute")
 def extract_section(document_id):
     """Extract specific sections based on user query."""
     try:
@@ -807,6 +810,7 @@ def download_package(package_id):
         return redirect(url_for('completed_packages_page'))
 
 @app.route('/api/extract-requirement-pages/<int:document_id>', methods=['POST'])
+@limiter.limit("10 per minute")
 def extract_requirement_pages(document_id):
     """Extract pages containing lender requirements."""
     try:

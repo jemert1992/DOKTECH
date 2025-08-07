@@ -11,10 +11,12 @@ from google_vision_service import vision_service
 logger = logging.getLogger(__name__)
 
 # Set tesseract path explicitly
+TESSERACT_PATH = None
 try:
     # Find tesseract executable
     tesseract_path = subprocess.check_output(['which', 'tesseract']).decode().strip()
     pytesseract.pytesseract.tesseract_cmd = tesseract_path
+    TESSERACT_PATH = tesseract_path
     logger.info(f"Tesseract found at: {tesseract_path}")
 except Exception as e:
     logger.warning(f"Could not find tesseract path: {e}")
@@ -22,6 +24,7 @@ except Exception as e:
     for path in ['/usr/bin/tesseract', '/usr/local/bin/tesseract', '/opt/homebrew/bin/tesseract']:
         if os.path.exists(path):
             pytesseract.pytesseract.tesseract_cmd = path
+            TESSERACT_PATH = path
             logger.info(f"Using tesseract at: {path}")
             break
 
