@@ -11,29 +11,42 @@ openai = OpenAI(api_key=OPENAI_API_KEY)
 logger = logging.getLogger(__name__)
 
 def analyze_document_structure(text):
-    """Analyze document structure and identify sections for real estate/lender documents."""
+    """Analyze document structure and identify sections for real estate/lender documents with enhanced requirement detection."""
     try:
         prompt = f"""
-        Analyze the following real estate/title/lender document and identify its main sections and structure.
-        Focus on identifying lender requirements, purchase conditions, refinance conditions, and closing requirements.
-        
-        Return a JSON object with the following format:
+        Analyze this document from a title company perspective. Look at the beginning of the document to understand the structure and identify ALL types of requirements or next steps.
+
+        The document may contain various formats of requirements such as:
+        - "LENDER REQUIREMENTS" 
+        - "HOW TO CLOSE A LOAN"
+        - "REQUIREMENTS FOR [LOAN TYPE]"
+        - "NEXT STEPS" or "CONDITIONS"
+        - "PRIOR TO DOCS" or "PTD"
+        - Numbered procedural steps
+        - Required documentation lists
+        - Settlement instructions
+
+        Return a JSON object with this format:
         {{
-            "document_type": "title_doc/lender_requirements/loan_application/real_estate_contract",
+            "document_type": "title_doc/lender_requirements/closing_instructions/loan_package",
+            "has_requirements": true/false,
+            "requirement_section_titles": ["found section titles"],
             "sections": [
                 {{
                     "section_title": "Section Title",
-                    "type": "purchase_requirements/refinance_requirements/closing_conditions/title_requirements",
+                    "type": "requirements/procedures/documentation/conditions",
                     "start_index": 0,
                     "end_index": 100,
-                    "content": "section content preview"
+                    "content": "section content preview",
+                    "actionable_items": ["list of actionable items found"]
                 }}
             ],
-            "summary": "Brief summary of the document and its purpose"
+            "summary": "Brief summary focusing on what title company needs to do",
+            "next_steps_identified": ["key next steps for title company"]
         }}
         
-        Document text:
-        {text[:8000]}  # Limit to first 8000 characters for analysis
+        Document text (focusing on beginning sections):
+        {text[:10000]}
         """
         
         response = openai.chat.completions.create(
@@ -41,13 +54,13 @@ def analyze_document_structure(text):
             messages=[
                 {
                     "role": "system",
-                    "content": "You are an expert real estate and lending document analyst. Focus on identifying lender requirements and real estate conditions."
+                    "content": "You are an expert real estate and lending document analyst specializing in title company workflows. Focus on identifying actionable requirements and next steps from various document formats."
                 },
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
-            max_tokens=2000,
-            timeout=30  # 30 second timeout
+            max_tokens=2500,
+            timeout=30
         )
         
         content = response.choices[0].message.content
@@ -59,8 +72,11 @@ def analyze_document_structure(text):
         logger.error(f"Failed to analyze document structure: {e}")
         return {
             "document_type": "unknown",
+            "has_requirements": False,
+            "requirement_section_titles": [],
             "sections": [],
-            "summary": "Unable to analyze document structure"
+            "summary": "Unable to analyze document structure",
+            "next_steps_identified": []
         }
 
 def extract_section_by_query(text, query):

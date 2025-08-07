@@ -562,21 +562,27 @@ def find_lender_requirements(document_id):
         if not document.processed:
             return jsonify({'error': 'Document is still being processed'}), 400
         
-        # Use enhanced AI prompt to find lender requirements with focus on "HOW TO CLOSE A LOAN" sections
-        from ai_service import answer_document_question
-        ai_response = answer_document_question(
-            document.extracted_text,
-            "Find ALL lender requirements in this document. Look specifically for sections titled 'HOW TO CLOSE A LOAN' or 'HOW TO CLOSE A LOAN FOR' which typically contain step-by-step closing procedures and requirements. Also look for any numbered lists, required documentation, settlement agent instructions, and closing conditions. Extract all requirements even if they appear as procedural steps.",
-            []
-        )
+        # Use comprehensive requirement extraction service
+        from requirement_extraction_service import extract_comprehensive_requirements
+        extraction_result = extract_comprehensive_requirements(document.extracted_text)
         
-        # Parse the AI response to extract structured data
-        requirements = parse_lender_requirements(document.extracted_text, ai_response)
+        if extraction_result['found_requirements']:
+            requirements = extraction_result['requirements']
+        else:
+            # Fallback to simpler parsing if comprehensive extraction fails
+            from ai_service import answer_document_question
+            ai_response = answer_document_question(
+                document.extracted_text,
+                "Find all requirements, next steps, and actionable items in this document for a title company. Look for any sections with instructions, procedures, or requirements regardless of how they are labeled.",
+                []
+            )
+            requirements = parse_lender_requirements(document.extracted_text, ai_response)
         
         return jsonify({
-            'summary': 'Found lender requirements in the document',
+            'summary': f'Found {len(requirements)} requirements in the document' if requirements else 'Requirements analysis completed',
             'requirements': requirements,
-            'ai_response': ai_response
+            'extraction_method': extraction_result.get('analysis_method', 'standard'),
+            'total_found': len(requirements)
         })
         
     except Exception as e:
@@ -660,62 +666,99 @@ def extract_requirement_pages(document_id):
         return jsonify({'error': f'Extract requirement pages error: {str(e)}'}), 500
 
 def parse_lender_requirements(document_text, ai_response):
-    """Parse AI response to extract structured lender requirements."""
+    """Parse AI response to extract structured lender requirements with flexible pattern matching."""
     import re
     
-    # Look for specific patterns in the document text
+    # Look for various requirement patterns in the document text
     requirements = []
     
-    # Pattern to find "HOW TO CLOSE A LOAN" sections
-    close_loan_pattern = r'HOW TO CLOSE A LOAN.*?(?=(?:--- Page|\n\n[A-Z]{2,}|\Z))'
-    close_loan_matches = re.findall(close_loan_pattern, document_text, re.IGNORECASE | re.DOTALL)
+    # Split document into first few pages for analysis (where requirements typically appear)
+    first_pages_text = ""
+    pages = document_text.split('--- Page ')
+    for i, page in enumerate(pages[:5]):  # Check first 5 pages
+        first_pages_text += page
     
-    # Pattern to find numbered requirements (1., 2., 3., etc.)
-    numbered_pattern = r'(\d+\.\s*[^\n]+(?:\n(?!\d+\.)[^\n]*)*)'
+    # Multiple patterns to catch different requirement formats
+    requirement_patterns = [
+        r'(?:LENDER\s+)?REQUIREMENTS?(?:\s+FOR\s+\w+)?[:\s]*\n(.*?)(?=\n\n|\n[A-Z]{2,}|--- Page|\Z)',
+        r'HOW\s+TO\s+CLOSE(?:\s+A)?\s+LOAN(?:\s+FOR\s+\w+)?[:\s]*\n(.*?)(?=\n\n|\n[A-Z]{2,}|--- Page|\Z)',
+        r'(?:CONDITIONS?|NEXT\s+STEPS?|TO-?DO)[:\s]*\n(.*?)(?=\n\n|\n[A-Z]{2,}|--- Page|\Z)',
+        r'PRIOR\s+TO\s+DOCS?[:\s]*\n(.*?)(?=\n\n|\n[A-Z]{2,}|--- Page|\Z)',
+        r'(?:CLOSING|SETTLEMENT)\s+(?:PROCEDURES?|INSTRUCTIONS?)[:\s]*\n(.*?)(?=\n\n|\n[A-Z]{2,}|--- Page|\Z)'
+    ]
     
-    # Extract page numbers mentioned in the AI response
-    page_numbers = re.findall(r'Page (\d+)', ai_response)
+    # Extract requirements using patterns
+    for pattern in requirement_patterns:
+        matches = re.findall(pattern, first_pages_text, re.IGNORECASE | re.DOTALL)
+        for match in matches:
+            # Find numbered items within the match
+            numbered_items = re.findall(r'(\d+\.\s*[^\n]+(?:\n(?!\d+\.)[^\n]*)*)', match)
+            for item in numbered_items:
+                if len(item.strip()) > 20:  # Filter out very short items
+                    requirements.append({
+                        'text': item.strip(),
+                        'type': 'structured_requirement',
+                        'section': 'Document Analysis',
+                        'page': 'Early Pages'
+                    })
     
-    # Process "HOW TO CLOSE A LOAN" sections
-    for idx, section in enumerate(close_loan_matches):
-        # Find numbered requirements within this section
-        numbered_reqs = re.findall(numbered_pattern, section)
-        for req in numbered_reqs:
-            requirements.append({
-                'text': req.strip(),
-                'type': 'closing_procedure',
-                'section': f'HOW TO CLOSE A LOAN - Section {idx + 1}',
-                'page': page_numbers[0] if page_numbers else 'Unknown'
-            })
-    
-    # If no structured requirements found, parse the AI response more broadly
+    # If no structured requirements found, parse the AI response
     if not requirements and ai_response:
-        # Split AI response into potential requirement items
+        # Look for bullet points, numbered lists, or action items in AI response
         lines = ai_response.split('\n')
-        current_req = []
+        current_item = []
         
         for line in lines:
             line = line.strip()
-            if line and (line.startswith('-') or line.startswith('•') or re.match(r'^\d+\.', line)):
-                if current_req:
-                    requirements.append({
-                        'text': ' '.join(current_req),
-                        'type': 'general_requirement',
-                        'section': 'AI Analysis',
-                        'page': 'Multiple'
-                    })
-                current_req = [line]
-            elif line and current_req:
-                current_req.append(line)
+            # Check for various list indicators
+            if line and (line.startswith('-') or line.startswith('•') or 
+                        line.startswith('*') or re.match(r'^\d+\.', line) or
+                        line.startswith('✓') or line.startswith('□')):
+                
+                if current_item:
+                    item_text = ' '.join(current_item)
+                    if len(item_text) > 15:  # Filter meaningful content
+                        requirements.append({
+                            'text': item_text,
+                            'type': 'ai_identified',
+                            'section': 'AI Analysis',
+                            'page': 'Multiple'
+                        })
+                current_item = [line]
+            elif line and current_item and not line.isupper():  # Continue multi-line items
+                current_item.append(line)
+            elif line.isupper() and current_item:  # New section starts
+                break
         
-        # Add the last requirement
-        if current_req:
-            requirements.append({
-                'text': ' '.join(current_req),
-                'type': 'general_requirement', 
-                'section': 'AI Analysis',
-                'page': 'Multiple'
-            })
+        # Add the last item
+        if current_item:
+            item_text = ' '.join(current_item)
+            if len(item_text) > 15:
+                requirements.append({
+                    'text': item_text,
+                    'type': 'ai_identified',
+                    'section': 'AI Analysis',
+                    'page': 'Multiple'
+                })
+    
+    # If still no requirements, look for any actionable text in the document
+    if not requirements:
+        action_words = ['must', 'required', 'need', 'obtain', 'provide', 'submit', 'complete', 'ensure', 'verify']
+        sentences = re.split(r'[.!?]+', first_pages_text)
+        
+        for sentence in sentences:
+            sentence = sentence.strip()
+            if any(word in sentence.lower() for word in action_words) and len(sentence) > 30:
+                requirements.append({
+                    'text': sentence,
+                    'type': 'action_item',
+                    'section': 'Document Scan',
+                    'page': 'Early Pages'
+                })
+    
+    return requirements
+    
+    return requirements
     
     # Look for different requirement categories
     categories = {

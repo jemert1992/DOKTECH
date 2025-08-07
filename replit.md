@@ -10,6 +10,26 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### 2025-08-07: Enhanced Lender Requirements Detection & Chat Interface Fix
+- **Comprehensive Requirements Extraction**: Created new requirement_extraction_service.py for flexible pattern matching
+  - Detects various requirement formats: "LENDER REQUIREMENTS", "HOW TO CLOSE A LOAN", "REQUIREMENTS FOR [TYPE]"
+  - Enhanced AI prompts to understand title company perspective and next steps
+  - Multi-approach extraction: AI analysis + regex patterns + action item detection
+  - Focuses on first 5 pages where requirements typically appear
+  - Handles interchangeable requirement terminology and document structures
+
+- **Fixed Critical Chat Interface Error**: Resolved internal server error in chat functionality
+  - Corrected ChatMessage model field mappings (session_id vs chat_session_id)
+  - Fixed database relationship inconsistencies between ChatSession and ChatMessage models
+  - Updated message type field to use 'user'/'assistant' instead of boolean flags
+  - Enhanced chat context handling for better AI responses
+
+- **Improved Document Analysis**: Enhanced AI service with better document structure detection
+  - Updated analyze_document_structure to focus on actionable items for title companies
+  - Added next_steps_identified and requirement_section_titles fields
+  - Improved pattern matching for various document formats and layouts
+  - Better handling of document beginning sections where instructions typically appear
+
 ### 2025-08-05: Professional Authentication System & Enterprise Welcome Page
 - **Complete Authentication Overhaul**: Replaced Replit-only auth with traditional Flask-Login system
   - Professional email/password registration with company information
