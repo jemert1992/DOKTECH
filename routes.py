@@ -555,39 +555,141 @@ import time
 
 @app.route('/api/find-lender-requirements/<int:document_id>', methods=['POST'])
 def find_lender_requirements(document_id):
-    """Find lender requirements in the document."""
+    """Analyze document and determine package requirements workflow."""
     try:
         document = Document.query.get_or_404(document_id)
         
         if not document.processed:
             return jsonify({'error': 'Document is still being processed'}), 400
         
-        # Use comprehensive requirement extraction service
-        from requirement_extraction_service import extract_comprehensive_requirements
-        extraction_result = extract_comprehensive_requirements(document.extracted_text)
+        # Use loan package service for comprehensive analysis
+        from loan_package_service import LoanPackageService
+        service = LoanPackageService()
         
-        if extraction_result['found_requirements']:
-            requirements = extraction_result['requirements']
-        else:
-            # Fallback to simpler parsing if comprehensive extraction fails
-            from ai_service import answer_document_question
-            ai_response = answer_document_question(
-                document.extracted_text,
-                "Find all requirements, next steps, and actionable items in this document for a title company. Look for any sections with instructions, procedures, or requirements regardless of how they are labeled.",
-                []
-            )
-            requirements = parse_lender_requirements(document.extracted_text, ai_response)
+        analysis = service.analyze_document_requirements(document)
         
         return jsonify({
-            'summary': f'Found {len(requirements)} requirements in the document' if requirements else 'Requirements analysis completed',
-            'requirements': requirements,
-            'extraction_method': extraction_result.get('analysis_method', 'standard'),
-            'total_found': len(requirements)
+            'package_type': analysis['package_type'],
+            'confidence': analysis['confidence'],
+            'reasoning': analysis['reasoning'],
+            'lender_name': analysis['lender_name'],
+            'buyer_name': analysis['buyer_name'],
+            'suggested_pages': analysis['suggested_pages'],
+            'detected_requirements': analysis['detected_requirements'],
+            'total_requirements': len(analysis['detected_requirements']),
+            'document_pages': document.page_count
         })
         
     except Exception as e:
         logger.error(f"Find lender requirements error: {e}")
         return jsonify({'error': f'Find lender requirements error: {str(e)}'}), 500
+
+@app.route('/api/get-page-previews/<int:document_id>', methods=['POST'])
+@login_required
+def get_page_previews(document_id):
+    """Get preview images of specific pages from the original document."""
+    try:
+        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
+        
+        data = request.get_json()
+        page_numbers = data.get('pages', [])
+        
+        if not page_numbers:
+            return jsonify({'error': 'No page numbers provided'}), 400
+        
+        from loan_package_service import LoanPackageService
+        service = LoanPackageService()
+        
+        previews = service.get_page_previews(document, page_numbers)
+        
+        return jsonify({
+            'previews': previews,
+            'total_pages': len(previews),
+            'document_name': document.original_filename
+        })
+        
+    except Exception as e:
+        logger.error(f"Page preview error: {e}")
+        return jsonify({'error': f'Page preview error: {str(e)}'}), 500
+
+@app.route('/api/create-loan-package/<int:document_id>', methods=['POST'])
+@login_required
+def create_loan_package(document_id):
+    """Create a new loan package from selected pages."""
+    try:
+        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
+        
+        data = request.get_json()
+        selected_pages = data.get('selected_pages', [])
+        package_name = data.get('package_name', 'Loan Package')
+        lender_name = data.get('lender_name', 'Unknown Lender')
+        buyer_name = data.get('buyer_name', 'Unknown Buyer')
+        
+        if not selected_pages:
+            return jsonify({'error': 'No pages selected'}), 400
+        
+        from loan_package_service import LoanPackageService
+        service = LoanPackageService()
+        
+        result = service.create_loan_package(
+            document, selected_pages, package_name, lender_name, buyer_name
+        )
+        
+        if result['success']:
+            return jsonify({
+                'message': 'Loan package created successfully',
+                'package_id': result['package_id'],
+                'filename': result['filename'],
+                'lender_name': result['lender_name'],
+                'buyer_name': result['buyer_name'],
+                'pages_included': result['pages_included']
+            })
+        else:
+            return jsonify({'error': result['error']}), 500
+        
+    except Exception as e:
+        logger.error(f"Create loan package error: {e}")
+        return jsonify({'error': f'Create loan package error: {str(e)}'}), 500
+
+@app.route('/completed-packages')
+@login_required
+def completed_packages_page():
+    """Display completed loan packages organized by lender and buyer."""
+    try:
+        from loan_package_service import LoanPackageService
+        service = LoanPackageService()
+        
+        packages = service.get_completed_packages(current_user.id)
+        
+        return render_template('completed_packages.html', packages=packages, user=current_user)
+        
+    except Exception as e:
+        logger.error(f"Completed packages page error: {e}")
+        flash('Error loading completed packages', 'error')
+        return redirect(url_for('dashboard'))
+
+@app.route('/download-package/<int:package_id>')
+@login_required
+def download_package(package_id):
+    """Download a completed loan package."""
+    try:
+        package = ExtractionPackage.query.filter_by(id=package_id, user_id=current_user.id).first_or_404()
+        
+        if not os.path.exists(package.generated_file_path):
+            flash('Package file not found', 'error')
+            return redirect(url_for('completed_packages_page'))
+        
+        from flask import send_file
+        return send_file(
+            package.generated_file_path,
+            as_attachment=True,
+            download_name=f"{package.package_name}.pdf"
+        )
+        
+    except Exception as e:
+        logger.error(f"Package download error: {e}")
+        flash('Error downloading package', 'error')
+        return redirect(url_for('completed_packages_page'))
 
 @app.route('/api/extract-requirement-pages/<int:document_id>', methods=['POST'])
 def extract_requirement_pages(document_id):

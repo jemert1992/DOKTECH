@@ -103,6 +103,11 @@
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="loan-package-tab" data-bs-toggle="tab" data-bs-target="#loan-package" type="button" role="tab">
+                            <i class="fas fa-folder-plus me-2"></i>Loan Package
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
                         <button class="nav-link" id="fulltext-tab" data-bs-toggle="tab" data-bs-target="#fulltext" type="button" role="tab">
                             <i class="fas fa-file-alt me-2"></i>Full Text
                         </button>
@@ -303,6 +308,116 @@
                     </div>
                 </div>
 
+                <!-- Loan Package Tab -->
+                <div class="tab-pane fade" id="loan-package" role="tabpanel">
+                    <div id="loan-package-content">
+                        <!-- Initial State -->
+                        <div id="package-initial" class="text-center py-5">
+                            <div class="mb-4">
+                                <i class="fas fa-folder-plus" style="font-size: 3rem; color: var(--accent-primary);"></i>
+                            </div>
+                            <h5 class="mb-3" style="color: var(--text-primary);">Create Loan Package</h5>
+                            <p class="text-muted mb-4">
+                                Analyze this document to determine if the entire package or specific sections are needed for the lender requirements.
+                            </p>
+                            <button class="btn btn-primary" onclick="analyzeLoanPackageRequirements()">
+                                <i class="fas fa-search me-2"></i>Analyze Requirements
+                            </button>
+                        </div>
+
+                        <!-- Analysis Results -->
+                        <div id="package-analysis" class="d-none">
+                            <div class="row g-4">
+                                <div class="col-lg-8">
+                                    <div class="glass-card p-4">
+                                        <h6 class="mb-3" style="color: var(--text-primary);">
+                                            <i class="fas fa-chart-bar me-2"></i>Analysis Results
+                                        </h6>
+                                        <div id="analysis-content">
+                                            <!-- Analysis results will be populated here -->
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
+                                    <div class="glass-card p-4">
+                                        <h6 class="mb-3" style="color: var(--text-primary);">
+                                            <i class="fas fa-info-circle me-2"></i>Package Information
+                                        </h6>
+                                        <div id="package-info">
+                                            <!-- Package info will be populated here -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Page Selection Interface -->
+                        <div id="page-selection" class="d-none">
+                            <div class="row g-4">
+                                <div class="col-lg-8">
+                                    <div class="glass-card p-4">
+                                        <h6 class="mb-3" style="color: var(--text-primary);">
+                                            <i class="fas fa-images me-2"></i>Page Preview & Selection
+                                        </h6>
+                                        <div id="page-previews" class="row g-3">
+                                            <!-- Page previews will be populated here -->
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
+                                    <div class="glass-card p-4">
+                                        <h6 class="mb-3" style="color: var(--text-primary);">
+                                            <i class="fas fa-cog me-2"></i>Package Configuration
+                                        </h6>
+                                        <form id="package-form">
+                                            <div class="mb-3">
+                                                <label class="form-label">Lender Name</label>
+                                                <input type="text" class="form-control" id="lender-name" required>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">Buyer Name</label>
+                                                <input type="text" class="form-control" id="buyer-name" required>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">Package Name</label>
+                                                <input type="text" class="form-control" id="package-name" placeholder="Auto-generated">
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label">Selected Pages</label>
+                                                <div id="selected-pages-display" class="form-control" style="min-height: 60px;">
+                                                    <small class="text-muted">No pages selected</small>
+                                                </div>
+                                            </div>
+                                            <button type="button" class="btn btn-success w-100" onclick="createLoanPackage()">
+                                                <i class="fas fa-check me-2"></i>Create Package
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Success State -->
+                        <div id="package-success" class="d-none text-center py-5">
+                            <div class="mb-4">
+                                <i class="fas fa-check-circle" style="font-size: 3rem; color: var(--success);"></i>
+                            </div>
+                            <h5 class="mb-3" style="color: var(--text-primary);">Package Created Successfully!</h5>
+                            <p class="text-muted mb-4" id="success-message">
+                                Your loan package has been created and saved to the completed packages tab.
+                            </p>
+                            <div class="d-flex gap-2 justify-content-center">
+                                <a href="/completed-packages" class="btn btn-primary">
+                                    <i class="fas fa-folder-open me-2"></i>View Completed Packages
+                                </a>
+                                <button class="btn btn-outline-secondary" onclick="resetLoanPackageTab()">
+                                    <i class="fas fa-plus me-2"></i>Create Another Package
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Keywords Tab -->
                 <div class="tab-pane fade" id="keywords" role="tabpanel">
                     <div class="row g-4">
@@ -367,9 +482,9 @@
                             <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">Quick Extractions</h6>
                             <div class="row g-2">
                                 <div class="col-lg-3 col-md-6">
-                                    <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('lender requirements')" 
-                                            data-bs-toggle="tooltip" title="Extract all lender requirements and conditions">
-                                        <i class="fas fa-bank me-2"></i>Lender Requirements
+                                    <button class="btn btn-primary w-100 py-2" onclick="analyzeLoanPackageRequirements()" 
+                                            data-bs-toggle="tooltip" title="Analyze document for loan package creation">
+                                        <i class="fas fa-search me-2"></i>Analyze Loan Package
                                     </button>
                                 </div>
                                 <div class="col-lg-3 col-md-6">
@@ -588,6 +703,10 @@ document.addEventListener('DOMContentLoaded', function() {
     tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
+    
+    // Global variables for loan package workflow
+    window.selectedPages = [];
+    window.analysisData = null;
     
     function loadDocumentStats() {
         fetch(`/api/document/${documentId}/stats`)
@@ -1277,6 +1396,328 @@ function showAlert(title, message, type) {
             alert.remove();
         }
     }, 5000);
+}
+
+// Loan Package Functions - Global variables and functions
+window.selectedPages = [];
+window.analysisData = null;
+
+// Loan Package Functions
+function analyzeLoanPackageRequirements() {
+    const documentId = {{ document.id }};
+    
+    // Show loading state
+    document.getElementById('package-initial').classList.add('d-none');
+    document.getElementById('package-analysis').classList.remove('d-none');
+    document.getElementById('analysis-content').innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">Analyzing document requirements...</p>
+        </div>
+    `;
+    
+    fetch(`/api/find-lender-requirements/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            throw new Error(data.error);
+        }
+        
+        window.analysisData = data;
+        displayAnalysisResults(data);
+    })
+    .catch(error => {
+        document.getElementById('analysis-content').innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                Error analyzing document: ${error.message}
+            </div>
+        `;
+    });
+}
+
+function displayAnalysisResults(data) {
+    const analysisContent = document.getElementById('analysis-content');
+    const packageInfo = document.getElementById('package-info');
+    
+    // Display analysis results
+    analysisContent.innerHTML = `
+        <div class="mb-4">
+            <div class="alert alert-info">
+                <h6 class="mb-2">Recommendation: ${data.package_type === 'entire_document' ? 'Use Entire Document' : 'Use Specific Sections'}</h6>
+                <p class="mb-0">${data.reasoning}</p>
+                <small class="text-muted">Confidence: ${Math.round(data.confidence * 100)}%</small>
+            </div>
+        </div>
+        
+        ${data.detected_requirements && data.detected_requirements.length > 0 ? `
+        <div class="mb-4">
+            <h6>Detected Requirements (${data.total_requirements})</h6>
+            <div class="list-group">
+                ${data.detected_requirements.slice(0, 5).map(req => `
+                    <div class="list-group-item bg-dark border-secondary">
+                        <small class="badge bg-primary me-2">${req.category || 'General'}</small>
+                        ${req.requirement_text.substring(0, 100)}${req.requirement_text.length > 100 ? '...' : ''}
+                    </div>
+                `).join('')}
+                ${data.detected_requirements.length > 5 ? `<small class="text-muted">...and ${data.detected_requirements.length - 5} more</small>` : ''}
+            </div>
+        </div>
+        ` : ''}
+        
+        <div class="d-grid gap-2">
+            ${data.package_type === 'entire_document' ? `
+                <button class="btn btn-success" onclick="useEntireDocument()">
+                    <i class="fas fa-file me-2"></i>Use Entire Document
+                </button>
+            ` : `
+                <button class="btn btn-primary" onclick="selectSpecificPages()">
+                    <i class="fas fa-images me-2"></i>Select Specific Pages
+                </button>
+            `}
+            <button class="btn btn-outline-secondary" onclick="selectSpecificPages()">
+                <i class="fas fa-edit me-2"></i>Manual Page Selection
+            </button>
+        </div>
+    `;
+    
+    // Display package info
+    packageInfo.innerHTML = `
+        <div class="mb-3">
+            <label class="form-label">Lender Name</label>
+            <div class="form-control-plaintext">${data.lender_name}</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Buyer Name</label>
+            <div class="form-control-plaintext">${data.buyer_name}</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Document Pages</label>
+            <div class="form-control-plaintext">${data.document_pages} pages</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Suggested Pages</label>
+            <div class="form-control-plaintext">${(data.suggested_pages && data.suggested_pages.length > 0) ? data.suggested_pages.join(', ') : 'None suggested'}</div>
+        </div>
+    `;
+}
+
+function useEntireDocument() {
+    const totalPages = window.analysisData.document_pages;
+    window.selectedPages = Array.from({length: totalPages}, (_, i) => i + 1);
+    
+    // Pre-fill form
+    document.getElementById('lender-name').value = window.analysisData.lender_name;
+    document.getElementById('buyer-name').value = window.analysisData.buyer_name;
+    document.getElementById('package-name').value = `${window.analysisData.lender_name}_${window.analysisData.buyer_name}_Complete`;
+    
+    updateSelectedPagesDisplay();
+    
+    // Show configuration directly
+    document.getElementById('package-analysis').classList.add('d-none');
+    document.getElementById('page-selection').classList.remove('d-none');
+    
+    // Show all pages message
+    document.getElementById('page-previews').innerHTML = `
+        <div class="col-12">
+            <div class="alert alert-success">
+                <i class="fas fa-check-circle me-2"></i>
+                All ${totalPages} pages will be included in the loan package.
+            </div>
+        </div>
+    `;
+}
+
+function selectSpecificPages() {
+    const suggestedPages = window.analysisData.suggested_pages || [1, 2, 3];
+    
+    // Pre-fill form
+    document.getElementById('lender-name').value = window.analysisData.lender_name;
+    document.getElementById('buyer-name').value = window.analysisData.buyer_name;
+    document.getElementById('package-name').value = `${window.analysisData.lender_name}_${window.analysisData.buyer_name}_Selected`;
+    
+    // Load page previews
+    loadPagePreviews(suggestedPages);
+    
+    // Show page selection interface
+    document.getElementById('package-analysis').classList.add('d-none');
+    document.getElementById('page-selection').classList.remove('d-none');
+}
+
+function loadPagePreviews(suggestedPages) {
+    const documentId = {{ document.id }};
+    const previewContainer = document.getElementById('page-previews');
+    
+    previewContainer.innerHTML = `
+        <div class="col-12 text-center">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">Loading page previews...</p>
+        </div>
+    `;
+    
+    fetch(`/api/get-page-previews/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            pages: suggestedPages
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            throw new Error(data.error);
+        }
+        
+        displayPagePreviews(data.previews, suggestedPages);
+    })
+    .catch(error => {
+        previewContainer.innerHTML = `
+            <div class="col-12">
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Error loading previews: ${error.message}
+                </div>
+            </div>
+        `;
+    });
+}
+
+function displayPagePreviews(previews, suggestedPages) {
+    const previewContainer = document.getElementById('page-previews');
+    
+    previewContainer.innerHTML = previews.map(preview => `
+        <div class="col-md-6 col-lg-4">
+            <div class="card bg-dark border-secondary page-preview" data-page="${preview.page_number}">
+                <div class="card-body p-2">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" 
+                               id="page-${preview.page_number}" 
+                               ${suggestedPages.includes(preview.page_number) ? 'checked' : ''}
+                               onchange="togglePageSelection(${preview.page_number})">
+                        <label class="form-check-label fw-bold" for="page-${preview.page_number}">
+                            Page ${preview.page_number}
+                        </label>
+                    </div>
+                    ${preview.image_data ? `
+                        <img src="${preview.image_data}" 
+                             class="img-fluid rounded border" 
+                             style="max-height: 200px; width: 100%; object-fit: contain; background: white;">
+                    ` : `
+                        <div class="border rounded d-flex align-items-center justify-content-center" style="height: 200px; background: var(--bg-tertiary);">
+                            <div class="text-center">
+                                <i class="fas fa-exclamation-triangle text-warning mb-2"></i>
+                                <small class="text-muted">Preview not available</small>
+                            </div>
+                        </div>
+                    `}
+                </div>
+            </div>
+        </div>
+    `).join('');
+    
+    // Initialize selected pages with suggested pages
+    window.selectedPages = [...suggestedPages];
+    updateSelectedPagesDisplay();
+}
+
+function togglePageSelection(pageNumber) {
+    const checkbox = document.getElementById(`page-${pageNumber}`);
+    
+    if (checkbox.checked) {
+        if (!window.selectedPages.includes(pageNumber)) {
+            window.selectedPages.push(pageNumber);
+        }
+    } else {
+        window.selectedPages = window.selectedPages.filter(p => p !== pageNumber);
+    }
+    
+    window.selectedPages.sort((a, b) => a - b);
+    updateSelectedPagesDisplay();
+}
+
+function updateSelectedPagesDisplay() {
+    const display = document.getElementById('selected-pages-display');
+    
+    if (window.selectedPages.length === 0) {
+        display.innerHTML = '<small class="text-muted">No pages selected</small>';
+    } else {
+        display.innerHTML = `
+            <div class="d-flex flex-wrap gap-1">
+                ${window.selectedPages.map(page => `
+                    <span class="badge bg-primary">${page}</span>
+                `).join('')}
+            </div>
+        `;
+    }
+}
+
+function createLoanPackage() {
+    const documentId = {{ document.id }};
+    const lenderName = document.getElementById('lender-name').value.trim();
+    const buyerName = document.getElementById('buyer-name').value.trim();
+    const packageName = document.getElementById('package-name').value.trim() || `${lenderName}_${buyerName}`;
+    
+    if (!lenderName || !buyerName) {
+        alert('Please enter both lender and buyer names.');
+        return;
+    }
+    
+    if (window.selectedPages.length === 0) {
+        alert('Please select at least one page.');
+        return;
+    }
+    
+    fetch(`/api/create-loan-package/${documentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            selected_pages: window.selectedPages,
+            package_name: packageName,
+            lender_name: lenderName,
+            buyer_name: buyerName
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            throw new Error(data.error);
+        }
+        
+        // Show success state
+        document.getElementById('page-selection').classList.add('d-none');
+        document.getElementById('package-success').classList.remove('d-none');
+        document.getElementById('success-message').textContent = 
+            `Package "${data.filename}" created with ${data.pages_included.length} pages for ${data.lender_name} - ${data.buyer_name}.`;
+    })
+    .catch(error => {
+        alert(`Error creating package: ${error.message}`);
+    });
+}
+
+function resetLoanPackageTab() {
+    // Reset all states
+    document.getElementById('package-success').classList.add('d-none');
+    document.getElementById('package-analysis').classList.add('d-none');
+    document.getElementById('page-selection').classList.add('d-none');
+    document.getElementById('package-initial').classList.remove('d-none');
+    
+    // Clear data
+    window.selectedPages = [];
+    window.analysisData = null;
+    
+    // Clear form
+    document.getElementById('lender-name').value = '';
+    document.getElementById('buyer-name').value = '';
+    document.getElementById('package-name').value = '';
 }
 </script>
 {% endblock %}
