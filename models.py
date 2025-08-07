@@ -50,6 +50,12 @@ class Document(db.Model):
     document_type = db.Column(db.String(100), nullable=True)  # title, lender, real_estate, loan
     description = db.Column(db.Text, nullable=True)
     page_count = db.Column(db.Integer, nullable=True)
+    file_type = db.Column(db.String(20), nullable=True)  # pdf, image, unknown
+    
+    # Requirement analysis fields
+    requirements_analysis = db.Column(db.Text, nullable=True)  # JSON storage for detected requirements
+    package_recommendation = db.Column(db.String(50), nullable=True)  # whole_document, sections, manual
+    confidence_score = db.Column(db.Float, nullable=True)  # AI confidence in requirement detection
     
     # Real estate specific fields
     loan_type = db.Column(db.String(50), nullable=True)  # purchase, refinance, cash_out
@@ -115,6 +121,7 @@ class LenderRequirement(db.Model):
     requirement_text = db.Column(db.Text, nullable=False)
     page_numbers = db.Column(db.String(100), nullable=True)
     priority = db.Column(db.String(20), default='medium')  # high, medium, low
+    confidence_score = db.Column(db.Float, nullable=True)  # AI confidence in requirement detection
     extracted = db.Column(db.Boolean, default=False)
     verified = db.Column(db.Boolean, default=False)  # User verified this requirement
     created_date = db.Column(db.DateTime, default=datetime.utcnow)

@@ -17,6 +17,34 @@ import tempfile
 
 logger = logging.getLogger(__name__)
 
+def convert_image_to_pdf(image_path):
+    """Convert an image file to PDF format for consistent processing."""
+    try:
+        # Open and process the image
+        with Image.open(image_path) as img:
+            # Convert RGBA to RGB if needed
+            if img.mode == 'RGBA':
+                # Create a white background
+                rgb_img = Image.new('RGB', img.size, (255, 255, 255))
+                rgb_img.paste(img, mask=img.split()[-1])  # Use alpha channel as mask
+                img = rgb_img
+            elif img.mode != 'RGB':
+                img = img.convert('RGB')
+            
+            # Generate output filename
+            base_path = os.path.splitext(image_path)[0]
+            pdf_path = f"{base_path}_converted.pdf"
+            
+            # Create PDF with high quality
+            img.save(pdf_path, "PDF", quality=95, resolution=300.0)
+            
+            logger.info(f"Successfully converted image to PDF: {pdf_path}")
+            return pdf_path
+            
+    except Exception as e:
+        logger.error(f"Failed to convert image to PDF: {e}")
+        return None
+
 class PDFGenerator:
     """Service for generating PDFs from extracted content."""
     

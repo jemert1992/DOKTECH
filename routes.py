@@ -22,10 +22,19 @@ logger = logging.getLogger(__name__)
 def make_session_permanent():
     session.permanent = True
 
-ALLOWED_EXTENSIONS = {'pdf'}
+ALLOWED_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg', 'tiff', 'tif', 'bmp'}
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def get_file_type(filename):
+    """Determine if file is PDF or image."""
+    extension = filename.rsplit('.', 1)[1].lower()
+    if extension == 'pdf':
+        return 'pdf'
+    elif extension in {'png', 'jpg', 'jpeg', 'tiff', 'tif', 'bmp'}:
+        return 'image'
+    return 'unknown'
 
 def validate_pdf_file(file_path):
     """Validate that the uploaded file is a valid PDF."""
@@ -155,16 +164,32 @@ def upload_file():
             
             file.save(file_path)
             
-            # Validate PDF file
-            is_valid, validation_message = validate_pdf_file(file_path)
-            if not is_valid:
-                cleanup_temp_files(file_path)
-                flash(f'Invalid PDF file: {validation_message}', 'error')
-                return redirect(url_for('dashboard'))
+            # Validate file based on type
+            if file_type == 'pdf':
+                is_valid, validation_message = validate_pdf_file(file_path)
+                if not is_valid:
+                    cleanup_temp_files(file_path)
+                    flash(f'Invalid PDF file: {validation_message}', 'error')
+                    return redirect(url_for('dashboard'))
+            elif file_type == 'image':
+                # For images, just check if file exists and is readable
+                try:
+                    from PIL import Image
+                    with Image.open(file_path) as img:
+                        # Basic validation - can we open the image?
+                        _ = img.size
+                        logger.info(f"Valid image file: {img.format}, {img.size}")
+                except Exception as e:
+                    cleanup_temp_files(file_path)
+                    flash(f'Invalid image file: {str(e)}', 'error')
+                    return redirect(url_for('dashboard'))
             
             # Get optional form data
             document_type = request.form.get('document_type', '')
             description = request.form.get('description', '')
+            
+            # Determine file type for processing strategy
+            file_type = get_file_type(file.filename)
             
             # Create document record
             document = Document()
@@ -175,24 +200,47 @@ def upload_file():
             document.processed = False
             document.document_type = document_type if document_type else None
             document.description = description if description else None
+            document.file_type = file_type  # Store file type for processing
             db.session.add(document)
             db.session.commit()
             
-            # Start processing immediately but with better error handling
-            flash('Document uploaded successfully! Processing has started and typically takes 2-5 minutes for complete analysis.', 'info')
+            # Start processing immediately with file type awareness
+            if file_type == 'pdf':
+                flash('PDF uploaded successfully! Processing has started with OCR and requirement extraction.', 'info')
+            elif file_type == 'image':
+                flash('Image uploaded successfully! Converting to PDF and running OCR analysis.', 'info')
+            else:
+                flash('Document uploaded successfully! Processing with automatic format detection.', 'info')
             
             # Process document with robust error handling
             try:
                 logger.info(f"Starting enhanced OCR processing for document {document.id}")
                 
-                # Extract text using enhanced OCR with Google Vision
+                # Enhanced processing based on file type
                 try:
+                    if file_type == 'image':
+                        # Convert image to PDF first, then process
+                        logger.info(f"Converting image to PDF for document {document.id}")
+                        from pdf_service import convert_image_to_pdf
+                        pdf_path = convert_image_to_pdf(file_path)
+                        
+                        # Update file path to point to converted PDF
+                        if pdf_path and os.path.exists(pdf_path):
+                            document.file_path = pdf_path
+                            file_path = pdf_path
+                            document.file_type = 'pdf'  # Update since we converted to PDF
+                            logger.info(f"Successfully converted image to PDF: {pdf_path}")
+                        else:
+                            raise Exception("Image to PDF conversion failed")
+                    
+                    # Extract text using enhanced OCR with Google Vision
                     result = extract_text_from_pdf(file_path, use_google_vision=True)
                     
                     # Handle both old and new return formats
                     if isinstance(result, tuple):
                         extracted_text, document_analysis = result
                         document.document_type = document_analysis.get('document_type', document.document_type)
+                        document.page_count = document_analysis.get('page_count', 1)
                         logger.info(f"Document classified as: {document.document_type} with {document_analysis.get('total_confidence', 0):.2f} confidence")
                     else:
                         extracted_text = result
@@ -211,7 +259,7 @@ def upload_file():
                 
                 db.session.commit()
                 
-                # Automatically extract lender requirements from first 5 pages
+                # Automatically extract lender requirements from first 5 pages with enhanced analysis
                 try:
                     logger.info(f"Automatically extracting lender requirements for document {document.id}")
                     requirements_result = extract_comprehensive_requirements(extracted_text)
@@ -220,7 +268,11 @@ def upload_file():
                         requirements_list = requirements_result.get('requirements', [])
                         logger.info(f"Successfully extracted {len(requirements_list)} requirements")
                         
-                        # Store detected requirements
+                        # Determine package recommendation based on analysis
+                        total_pages = document.page_count or 1
+                        detected_pages = set()
+                        
+                        # Store detected requirements with enhanced metadata
                         for i, req in enumerate(requirements_list):
                             requirement = LenderRequirement()
                             requirement.document_id = document.id
@@ -229,12 +281,48 @@ def upload_file():
                             requirement.requirement_text = req.get('text', str(req))
                             requirement.page_numbers = req.get('page_numbers', '1-5')
                             requirement.priority = req.get('priority', 'medium')
+                            requirement.confidence_score = req.get('confidence', 0.5)
                             db.session.add(requirement)
+                            
+                            # Track which pages have requirements
+                            if req.get('page_numbers'):
+                                try:
+                                    page_nums = [int(p) for p in str(req.get('page_numbers', '')).split(',') if p.strip().isdigit()]
+                                    detected_pages.update(page_nums)
+                                except:
+                                    pass
+                        
+                        # Smart package recommendation
+                        if len(detected_pages) >= total_pages * 0.8:  # 80% or more pages have requirements
+                            document.package_recommendation = 'whole_document'
+                            document.confidence_score = 0.9
+                        elif len(detected_pages) > 0:
+                            document.package_recommendation = 'sections'
+                            document.confidence_score = 0.7
+                        else:
+                            document.package_recommendation = 'manual'
+                            document.confidence_score = 0.3
+                        
+                        # Store comprehensive analysis as JSON
+                        document.requirements_analysis = json.dumps({
+                            'detected_requirements': len(requirements_list),
+                            'affected_pages': list(detected_pages),
+                            'total_pages': total_pages,
+                            'extraction_method': requirements_result.get('analysis_method', 'comprehensive'),
+                            'timestamp': datetime.now().isoformat()
+                        })
+                        
+                        logger.info(f"Package recommendation: {document.package_recommendation} (confidence: {document.confidence_score})")
+                        
                     else:
                         logger.warning(f"No requirements found in document {document.id}")
+                        document.package_recommendation = 'manual'
+                        document.confidence_score = 0.1
                         
                 except Exception as req_error:
                     logger.error(f"Requirement extraction failed for document {document.id}: {req_error}")
+                    document.package_recommendation = 'manual'
+                    document.confidence_score = 0.0
                 
                 # Try to analyze document structure (optional, non-blocking)
                 try:
