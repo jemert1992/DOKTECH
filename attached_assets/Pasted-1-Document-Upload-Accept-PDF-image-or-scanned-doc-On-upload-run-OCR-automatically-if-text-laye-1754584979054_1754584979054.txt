@@ -1,0 +1,68 @@
+1. Document Upload
+Accept PDF, image, or scanned doc.
+
+On upload, run OCR automatically if text layer is missing.
+
+Store/upload high-res versions for accurate preview.
+
+2. Lender Requirements Extraction
+First 5 pages text extraction:
+
+Always OCR/extract text from the first 5 pages (configurable).
+
+Pattern and AI search:
+
+Search for multiple triggers:
+
+“LENDER REQUIREMENTS”, “HOW TO CLOSE A LOAN”, “CLOSING INSTRUCTIONS”, “REQUIREMENTS FOR”, etc.
+
+If no simple keyword match, ask LLM: “Are there instructions/requirements on these first 5 pages?”
+
+Store detected section(s): page #, section title/excerpt.
+
+Fallback:
+
+If it can’t extract, let the user manually highlight or choose the requirement pages on a preview.
+
+3. Whole Document vs. Section UI
+If all pages = requirements:
+Show: “Save original document as completed loan package.”
+
+If specific sections/pages:
+Show UI to preview each detected section (with section title, page #, and full original scanned preview).
+
+Let user confirm, include/exclude, or add manual sections.
+
+4. User Preview & Confirmation
+Show real preview images of every page/section before finalizing selection.
+
+Allow zoom/full screen for clarity.
+
+If section was “guessed” by AI/pattern, overlay source text that triggered match for confidence.
+
+5. Finalization Workflow
+When confirmed:
+
+For whole doc: move/copy file to “Completed Loan Packages.”
+
+For sections: PDF split/merge the chosen pages into a new doc and save under the package tab.
+
+Always tag/record (in DB):
+
+Lender name (AI extraction or user prompt)
+
+Buyer/property fields (AI extraction or prompt)
+
+Make package accessible in a tab (by lender and buyer name).
+
+6. UI/UX Polish
+“Completed Packages” tab: sortable/listable by lender, buyer, date.
+
+For each, show download/share button, and a fast preview.
+
+7. Robustness Practices
+Log AI/pattern matches with confidence scores and any user edits for trainability.
+
+Always allow user override/correction/explanation if requirements are misdetected.
+
+Async/process offloads: no UI freezes on large docs.

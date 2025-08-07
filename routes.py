@@ -1,7 +1,9 @@
 import os
 import time
+import json
 import logging
-from flask import render_template, request, jsonify, redirect, url_for, flash, session
+from datetime import datetime
+from flask import render_template, request, jsonify, redirect, url_for, flash, session, send_file
 from werkzeug.utils import secure_filename
 from app import app, db
 from models import Document, DocumentSection, ChatSession, ChatMessage, User, LenderRequirement, ExtractionPackage
@@ -9,6 +11,7 @@ from ocr_service import extract_text_from_pdf
 from google_vision_service import vision_service
 from ai_service import analyze_document_structure, extract_section_by_query, answer_document_question, categorize_document
 from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
+from requirement_extraction_service import extract_comprehensive_requirements
 # Import auth blueprint is handled in auth.py
 from flask_login import current_user, login_required
 
@@ -208,6 +211,31 @@ def upload_file():
                 
                 db.session.commit()
                 
+                # Automatically extract lender requirements from first 5 pages
+                try:
+                    logger.info(f"Automatically extracting lender requirements for document {document.id}")
+                    requirements_result = extract_comprehensive_requirements(extracted_text)
+                    
+                    if requirements_result and requirements_result.get('found_requirements'):
+                        requirements_list = requirements_result.get('requirements', [])
+                        logger.info(f"Successfully extracted {len(requirements_list)} requirements")
+                        
+                        # Store detected requirements
+                        for i, req in enumerate(requirements_list):
+                            requirement = LenderRequirement()
+                            requirement.document_id = document.id
+                            requirement.requirement_type = req.get('type', 'general')
+                            requirement.requirement_title = f"Requirement {i+1}"
+                            requirement.requirement_text = req.get('text', str(req))
+                            requirement.page_numbers = req.get('page_numbers', '1-5')
+                            requirement.priority = req.get('priority', 'medium')
+                            db.session.add(requirement)
+                    else:
+                        logger.warning(f"No requirements found in document {document.id}")
+                        
+                except Exception as req_error:
+                    logger.error(f"Requirement extraction failed for document {document.id}: {req_error}")
+                
                 # Try to analyze document structure (optional, non-blocking)
                 try:
                     logger.info(f"Analyzing document structure for document {document.id}")
@@ -215,12 +243,11 @@ def upload_file():
                     
                     # Create sections based on analysis
                     for section_data in structure_analysis.get('sections', []):
-                        section = DocumentSection(
-                            document_id=document.id,
-                            title=section_data.get('title', 'Untitled Section'),
-                            content=section_data.get('content', ''),
-                            section_type=section_data.get('type', 'general')
-                        )
+                        section = DocumentSection()
+                        section.document_id = document.id
+                        section.section_title = section_data.get('title', 'Untitled Section')
+                        section.content = section_data.get('content', '')
+                        section.section_type = section_data.get('type', 'general')
                         db.session.add(section)
                     
                     db.session.commit()
@@ -1325,4 +1352,81 @@ def update_document_dna(document_id):
     except Exception as e:
         logger.error(f"Error updating Document DNA: {e}")
         return jsonify({"error": str(e)}), 500
+
+# Additional Loan Package API Endpoints
+
+@app.route('/api/create-loan-package-enhanced/<int:document_id>', methods=['POST'])
+@login_required
+def create_loan_package_api(document_id):
+    """Create a loan package from selected pages with lender and buyer information."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        # Ensure the user owns this document
+        if document.user_id != current_user.id:
+            return jsonify({'error': 'Unauthorized access'}), 403
+        
+        data = request.get_json()
+        selected_pages = data.get('selected_pages', [])
+        package_name = data.get('package_name', '')
+        lender_name = data.get('lender_name', '')
+        buyer_name = data.get('buyer_name', '')
+        
+        if not selected_pages:
+            return jsonify({'error': 'No pages selected'}), 400
+        
+        if not lender_name or not buyer_name:
+            return jsonify({'error': 'Lender and buyer names are required'}), 400
+        
+        # Use loan package service to create the package
+        from loan_package_service import LoanPackageService
+        service = LoanPackageService()
+        
+        result = service.create_loan_package(
+            document=document,
+            selected_pages=selected_pages,
+            package_name=package_name,
+            lender_name=lender_name,
+            buyer_name=buyer_name
+        )
+        
+        if 'error' in result:
+            return jsonify(result), 400
+        
+        # Create database record for the completed package
+        package_record = ExtractionPackage()
+        package_record.user_id = current_user.id
+        package_record.document_id = document_id
+        package_record.package_name = result['filename']
+        package_record.package_type = 'loan_package'
+        package_record.sections_included = json.dumps({
+            'selected_pages': selected_pages,
+            'lender_name': lender_name,
+            'buyer_name': buyer_name,
+            'total_pages': len(selected_pages)
+        })
+        package_record.generated_file_path = result['file_path']
+        package_record.created_date = datetime.now()
+        
+        db.session.add(package_record)
+        db.session.commit()
+        
+        logger.info(f"Created loan package for document {document_id}: {result['filename']}")
+        
+        return jsonify({
+            'success': True,
+            'filename': result['filename'],
+            'file_path': result['file_path'],
+            'pages_included': selected_pages,
+            'lender_name': lender_name,
+            'buyer_name': buyer_name,
+            'package_id': package_record.id,
+            'created_date': package_record.created_date.isoformat()
+        })
+        
+    except Exception as e:
+        logger.error(f"Error creating loan package: {e}")
+        return jsonify({'error': str(e)}), 500
+
+
 
