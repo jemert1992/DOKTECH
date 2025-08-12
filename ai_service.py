@@ -164,10 +164,10 @@ def answer_document_question(text, question, conversation_history=None):
         # Add conversation history if provided
         if conversation_history:
             for msg in conversation_history[-10:]:  # Last 10 messages for context
-                role = "user" if msg.is_user else "assistant"
+                role = "user" if msg.get('is_user', False) else "assistant"
                 messages.append({
                     "role": role,
-                    "content": msg.content
+                    "content": msg.get('content', '')
                 })
         
         # Add current question with document context

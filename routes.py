@@ -393,6 +393,7 @@ def chat_interface(document_id):
 
 @app.route('/api/chat/<int:document_id>', methods=['POST'])
 @limiter.limit("30 per minute")
+@login_required
 def chat_message(document_id):
     """Handle chat messages and AI responses."""
     try:
@@ -673,13 +674,17 @@ def search_document(document_id):
 import time
 
 @app.route('/api/find-lender-requirements/<int:document_id>', methods=['POST'])
+@login_required
 def find_lender_requirements(document_id):
     """Analyze document and determine package requirements workflow."""
     try:
-        document = Document.query.get_or_404(document_id)
+        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
         
         if not document.processed:
             return jsonify({'error': 'Document is still being processed'}), 400
+        
+        if not document.extracted_text:
+            return jsonify({'error': 'No text found in document'}), 400
         
         # Use loan package service for comprehensive analysis
         from loan_package_service import LoanPackageService
@@ -687,21 +692,59 @@ def find_lender_requirements(document_id):
         
         analysis = service.analyze_document_requirements(document)
         
+        # Format requirements for display
+        formatted_requirements = []
+        if analysis.get('detected_requirements'):
+            # Group requirements by priority
+            high_priority = []
+            medium_priority = []
+            low_priority = []
+            
+            for req in analysis['detected_requirements'][:20]:  # Limit to 20 to avoid DB issues
+                priority = req.get('priority', 'low')
+                req_text = req.get('requirement_text', '')
+                if priority == 'high':
+                    high_priority.append(req_text)
+                elif priority == 'medium':
+                    medium_priority.append(req_text)
+                else:
+                    low_priority.append(req_text)
+            
+            if high_priority:
+                formatted_requirements.append({
+                    'title': 'High Priority Requirements',
+                    'items': high_priority[:5],  # Limit items
+                    'pages': [1, 2, 3]
+                })
+            if medium_priority:
+                formatted_requirements.append({
+                    'title': 'Medium Priority Requirements',
+                    'items': medium_priority[:5],
+                    'pages': [1, 2, 3, 4]
+                })
+            if low_priority:
+                formatted_requirements.append({
+                    'title': 'Additional Requirements',
+                    'items': low_priority[:5],
+                    'pages': [1, 2, 3, 4, 5]
+                })
+        
         return jsonify({
-            'package_type': analysis['package_type'],
-            'confidence': analysis['confidence'],
-            'reasoning': analysis['reasoning'],
-            'lender_name': analysis['lender_name'],
-            'buyer_name': analysis['buyer_name'],
-            'suggested_pages': analysis['suggested_pages'],
-            'detected_requirements': analysis['detected_requirements'],
-            'total_requirements': len(analysis['detected_requirements']),
+            'package_type': analysis.get('package_type', 'unknown'),
+            'confidence': analysis.get('confidence', 0),
+            'reasoning': analysis.get('reasoning', 'Analysis complete'),
+            'lender_name': analysis.get('lender_name', 'Unknown Lender'),
+            'buyer_name': analysis.get('buyer_name', 'Unknown Buyer'),
+            'suggested_pages': analysis.get('suggested_pages', []),
+            'requirements': formatted_requirements,
+            'summary': f"Found {len(analysis.get('detected_requirements', []))} requirements in document",
+            'total_requirements': len(analysis.get('detected_requirements', [])),
             'document_pages': document.page_count
         })
         
     except Exception as e:
-        logger.error(f"Find lender requirements error: {e}")
-        return jsonify({'error': f'Find lender requirements error: {str(e)}'}), 500
+        logger.error(f"Find lender requirements error: {e}", exc_info=True)
+        return jsonify({'error': 'Unable to analyze document requirements. Please try again.'}), 500
 
 @app.route('/api/get-page-previews/<int:document_id>', methods=['POST'])
 @login_required
