@@ -160,12 +160,17 @@ function findLenderRequirements() {
     button.disabled = true;
     button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Finding Requirements...';
     
+    // Get CSRF token
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    
     // Make API call to find lender requirements
     fetch(`/api/find-lender-requirements/${documentId}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
         },
+        body: JSON.stringify({}),
         timeout: 120000 // 2 minute timeout
     })
     .then(response => {

@@ -97,11 +97,15 @@ function sendMessage() {
     // Show typing indicator
     showTypingIndicator();
     
+    // Get CSRF token
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    
     // Send message to server
     fetch(`/api/chat/${documentId}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
         },
         body: JSON.stringify({ message: message })
     })

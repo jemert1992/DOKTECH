@@ -430,11 +430,19 @@ def chat_message(document_id):
             session_id=chat_session.id
         ).order_by(ChatMessage.timestamp.desc()).limit(20).all()
         
-        # Generate AI response
+        # Generate AI response with proper conversation history format
+        history_for_ai = []
+        for msg in reversed(conversation_history):
+            if msg.id != user_msg.id:  # Don't include the message we just added
+                history_for_ai.append({
+                    'content': msg.content,
+                    'is_user': msg.message_type == 'user'
+                })
+        
         ai_response = answer_document_question(
             document.extracted_text,
             user_message,
-            [{'content': msg.content, 'is_user': msg.message_type == 'user'} for msg in conversation_history]
+            list(reversed(history_for_ai))  # Reverse to get chronological order
         )
         
         # Save AI response
