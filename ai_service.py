@@ -161,23 +161,28 @@ def answer_document_question(text, question, conversation_history=None):
             }
         ]
         
-        # Add conversation history if provided
+        # Add conversation history if provided (limit to avoid token overload)
         if conversation_history:
-            for msg in conversation_history[-10:]:  # Last 10 messages for context
+            for msg in conversation_history[-3:]:  # Last 3 messages for context to stay under token limit
                 role = "user" if msg.get('is_user', False) else "assistant"
+                content = msg.get('content', '')
+                # Limit message content to avoid token issues
+                if len(content) > 500:
+                    content = content[:500] + "..."
                 messages.append({
                     "role": role,
-                    "content": msg.get('content', '')
+                    "content": content
                 })
         
-        # Add current question with document context
+        # Add current question with document context (limit text to avoid token limits)
+        limited_text = text[:5000] if len(text) > 5000 else text  # Limit to ~5k chars to avoid token limits
         prompt = f"""
-        Document content:
-        {text}
+        Document content (excerpt):
+        {limited_text}
         
         Question: {question}
         
-        Please provide a detailed answer based on the document content above.
+        Please provide a detailed answer based on the document content above. If the document is large, note that you're seeing an excerpt.
         """
         
         messages.append({"role": "user", "content": prompt})
@@ -185,7 +190,7 @@ def answer_document_question(text, question, conversation_history=None):
         response = openai.chat.completions.create(
             model="gpt-4o",
             messages=messages,
-            max_tokens=1500,
+            max_tokens=800,
             temperature=0.3,
             timeout=30
         )

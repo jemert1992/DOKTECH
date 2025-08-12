@@ -5,7 +5,7 @@ import logging
 from datetime import datetime
 from flask import render_template, request, jsonify, redirect, url_for, flash, session, send_file
 from werkzeug.utils import secure_filename
-from app import app, db, limiter
+from app import app, db, limiter, csrf
 from models import Document, DocumentSection, ChatSession, ChatMessage, User, LenderRequirement, ExtractionPackage
 from ocr_service import extract_text_from_pdf
 from google_vision_service import vision_service
@@ -392,6 +392,7 @@ def chat_interface(document_id):
     return render_template('chat.html', document=document, chat_session=chat_session, messages=messages)
 
 @app.route('/api/chat/<int:document_id>', methods=['POST'])
+@csrf.exempt
 @limiter.limit("30 per minute")
 @login_required
 def chat_message(document_id):
@@ -424,11 +425,11 @@ def chat_message(document_id):
         db.session.add(user_msg)
         db.session.commit()
         
-        # Get conversation history
+        # Get conversation history (limit to avoid token overload)
         from ai_service import answer_document_question
         conversation_history = ChatMessage.query.filter_by(
             session_id=chat_session.id
-        ).order_by(ChatMessage.timestamp.desc()).limit(20).all()
+        ).order_by(ChatMessage.timestamp.desc()).limit(6).all()
         
         # Generate AI response with proper conversation history format
         history_for_ai = []
@@ -682,6 +683,7 @@ def search_document(document_id):
 import time
 
 @app.route('/api/find-lender-requirements/<int:document_id>', methods=['POST'])
+@csrf.exempt
 @login_required
 def find_lender_requirements(document_id):
     """Analyze document and determine package requirements workflow."""

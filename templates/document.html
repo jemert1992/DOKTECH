@@ -177,7 +177,17 @@ function findLenderRequirements() {
         if (!response.ok) {
             throw new Error(`Server error: ${response.status} ${response.statusText}`);
         }
-        return response.json();
+        return response.text();
+    })
+    .then(text => {
+        let data;
+        try {
+            data = JSON.parse(text);
+        } catch (e) {
+            console.error('JSON parse error:', e, 'Response text:', text);
+            throw new Error('Server returned invalid response format');
+        }
+        return data;
     })
     .then(data => {
         button.disabled = false;
