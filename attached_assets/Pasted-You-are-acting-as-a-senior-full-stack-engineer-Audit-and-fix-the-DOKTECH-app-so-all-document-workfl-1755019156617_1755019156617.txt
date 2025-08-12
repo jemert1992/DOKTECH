@@ -1,0 +1,152 @@
+You are acting as a senior full-stack engineer. Audit and fix the DOKTECH app so all document workflows are production-stable. Goals:
+
+Stabilize “Extract Requirement Pages” end-to-end.
+
+Ensure “Chat with Document” and “Find Lender Requirements” are consistently reliable.
+
+Make all API responses strictly JSON, with consistent schemas and robust error handling.
+
+Unify CSRF strategy, or cleanly exempt machine-to-machine endpoints.
+
+Prevent OpenAI token overruns without degrading answers.
+
+Do the following thoroughly:
+A. Map routes and templates
+
+Enumerate all routes used by the UI: upload, document view, find-lender-requirements, extract-requirement-pages, chat endpoints, OCR, etc.
+
+Verify template references match actual route names (no stale “chat” route names).
+
+Ensure login/ownership checks exist on every document/user-scoped route.
+
+B. CSRF and security
+
+Pick one policy:
+
+Option 1: Enforce CSRF on web-facing endpoints; add meta <meta name="csrf-token" content="{{ csrf_token() }}"> and ensure all JS fetch calls include X-CSRFToken and correct Content-Type.
+
+Option 2: Use @csrf.exempt on JSON API endpoints that are only called via fetch from same origin, but then require same-site cookies and authorization checks.
+
+Remove mixed/duplicated approaches. Confirm every fetch includes credentials if needed. Add rate limits already stated (30/min chat, 20/min extraction, 10/hour uploads) and verify they actually apply.
+
+C. Response normalization and JSON parsing
+
+Backend: Every endpoint returns application/json; never return HTML for errors.
+
+Standardize success schema: { ok: true, data: {...} }
+
+Standardize error schema: { ok: false, error: { code: string, message: string, details?: obj } }, with accurate HTTP status (400/401/403/404/429/500).
+
+Wrap OpenAI and OCR calls with try/except; convert exceptions into the error schema. Include server-side logging with request id to correlate.
+
+D. Frontend fetch wrapper
+
+Create a single fetchJson utility that:
+
+Automatically injects X-CSRFToken from meta if present.
+
+Sets Accept: application/json and Content-Type: application/json when body present.
+
+Checks response.headers content-type; if not JSON, treat as error and surface a clean message.
+
+Parses JSON, and if ok === false, shows a user-friendly error banner with error.code and error.message.
+
+Refactor document.html and chat.html to use this wrapper for: chat send, find-lender-requirements, extract-requirement-pages, and any other actions.
+
+E. Fix “Extract Requirement Pages”
+
+Validate request payload and required params (document_id, selection, etc.).
+
+Confirm backend algorithm for page extraction:
+
+Input: list of requirement texts or tags; Output: page indices + snippets + confidence.
+
+Ensure document text/page map exists before extraction; fail gracefully if OCR not complete.
+
+Add upper bounds: max pages processed per call, max characters per page, configurable timeouts.
+
+If using AI to rank pages, build a deterministic prompt, cap input tokens (see Section F), and return stable JSON array: [{ page: number, score: number, reasons: string[], excerpts: string[] }]
+
+Ensure DB write path enforces limits (e.g., up to N pages or bytes) and returns truncation notice in details.
+
+F. Token budgeting for OpenAI
+
+Move from raw character trims to token-aware budgeting:
+
+Keep system prompt + last K turns; K configurable (start with 3).
+
+Summarize older history into a running summary to reduce tokens.
+
+For long documents, generate a server-side extract or map-reduce summary per request and send only relevant chunks retrieved via keywords or vector search if available.
+
+Set model parameters: temperature 0.2–0.5; max_tokens sized to response; add stop sequences if helpful.
+
+Implement backoff/retry on 429/5xx with jitter, max 2 retries, then return a structured error.
+
+G. Database and validation
+
+Add Pydantic/Marshmallow (or framework equivalent) request/response schemas for:
+
+chat, find-lender-requirements, extract-requirement-pages
+
+Enforce length/array size limits server-side with clear messages.
+
+Add indexes needed for document lookups; confirm ownership filters on queries.
+
+Migrations: ensure table columns align with current code.
+
+H. Testing and diagnostics
+
+Add unit/integration tests to cover:
+
+CSRF-protected fetches (or exempted APIs).
+
+Chat happy-path and token overflow path returns structured errors.
+
+Find lender requirements: valid payload, oversized payload, DB limits.
+
+Extract requirement pages: without OCR ready, with OCR ready, with AI ranking.
+
+Add a lightweight /health route and a /debug/last-error (dev only) returning last N structured errors.
+
+Ensure logging includes request_id, user_id, document_id.
+
+I. UX polish
+
+Disable action buttons while a request is in-flight; show spinners and progress steps.
+
+Show errors in a consistent banner with retry guidance.
+
+After extraction, render a concise results list with page numbers and confidence, with “view page” actions.
+
+Deliverables
+
+A commit that:
+
+Unifies CSRF strategy and refactors all fetch calls to use a single wrapper.
+
+Normalizes all API responses to strict JSON schemas with robust error handling.
+
+Fixes “Extract Requirement Pages” to be resilient, token-safe, and DB-safe.
+
+Implements token-aware chat budgeting with history summarization.
+
+Adds validation schemas and tests for the three main endpoints.
+
+Adds structured logging and improves UX states for loading/errors.
+
+Provide a summary in the commit message detailing changes and how to test each feature.
+
+After changes, run a full manual test:
+
+Upload a document, wait for OCR ready.
+
+Click Find Lender Requirements → verify JSON result and DB save with limits.
+
+Click Extract Requirement Pages → verify stable JSON, no HTML responses, and proper UI render.
+
+Use Chat with Document with a few turns and a long doc → confirm no token overflow and meaningful responses.
+
+Confirm rate limiting and error banners work.
+
+If anything fails, print the failing HTTP request/response with request_id and fix.

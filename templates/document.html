@@ -153,67 +153,44 @@ function showExtractDialog() {
     modal.show();
 }
 
-function findLenderRequirements() {
-    // Show loading state
+async function findLenderRequirements() {
     const button = event.target;
-    const originalText = button.innerHTML;
-    button.disabled = true;
-    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Finding Requirements...';
     
-    // Get CSRF token
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    
-    // Make API call to find lender requirements
-    fetch(`/api/find-lender-requirements/${documentId}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({}),
-        timeout: 120000 // 2 minute timeout
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`Server error: ${response.status} ${response.statusText}`);
-        }
-        return response.text();
-    })
-    .then(text => {
-        let data;
-        try {
-            data = JSON.parse(text);
-        } catch (e) {
-            console.error('JSON parse error:', e, 'Response text:', text);
-            throw new Error('Server returned invalid response format');
-        }
-        return data;
-    })
-    .then(data => {
-        button.disabled = false;
-        button.innerHTML = originalText;
+    try {
+        const response = await withLoadingButton(button, async () => {
+            return await api.post(`/api/find-lender-requirements/${documentId}`, {});
+        });
         
-        if (data.error) {
-            showErrorAlert('Analysis Error', data.error);
-        } else if (!data.requirements || data.requirements.length === 0) {
-            showInfoAlert('No Requirements Found', 'No lender requirements were found in this document. The document may not contain the expected mortgage lending information.');
+        if (response.data && response.data.requirements && response.data.requirements.length > 0) {
+            displayLenderRequirements(response.data);
+            api.showSuccess('Successfully found lender requirements!');
         } else {
-            displayLenderRequirements(data);
+            api.showError('No Requirements Found', 'No lender requirements were found in this document. The document may not contain the expected mortgage lending information.');
         }
-    })
-    .catch(error => {
-        button.disabled = false;
-        button.innerHTML = originalText;
-        console.error('Find requirements error:', error);
-        
-        if (error.name === 'TypeError' && error.message.includes('fetch')) {
-            showErrorAlert('Connection Error', 'Unable to connect to the server. Please check your internet connection and try again.');
-        } else if (error.message.includes('timeout')) {
-            showErrorAlert('Timeout Error', 'The analysis is taking longer than expected. Please try again with a smaller document.');
+    } catch (error) {
+        if (error instanceof APIError) {
+            let title = 'Analysis Error';
+            let message = error.message;
+            
+            if (error.code === 'RATE_LIMIT_EXCEEDED') {
+                title = 'Rate Limit Exceeded';
+                message = 'Too many requests. Please wait a moment before trying again.';
+            } else if (error.code === 'TOKEN_LIMIT_EXCEEDED') {
+                title = 'Document Too Large';
+                message = 'This document is too large for AI processing. Please try with a smaller document.';
+            } else if (error.code === 'DOCUMENT_NOT_READY') {
+                title = 'Document Processing';
+                message = 'The document is still being processed. Please wait a moment.';
+            } else if (error.code === 'NETWORK_ERROR') {
+                title = 'Connection Error';
+                message = 'Unable to connect to the server. Please check your internet connection.';
+            }
+            
+            api.showError(title, message);
         } else {
-            showErrorAlert('Analysis Failed', `Error finding requirements: ${error.message}`);
+            api.showError('Analysis Failed', 'Something went wrong. Please try again.');
         }
-    });
+    }
 }
 
 function displayLenderRequirements(data) {

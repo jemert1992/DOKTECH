@@ -5,7 +5,14 @@ import logging
 from datetime import datetime
 from flask import render_template, request, jsonify, redirect, url_for, flash, session, send_file
 from werkzeug.utils import secure_filename
+from flask import g
 from app import app, db, limiter, csrf
+from api_utils import (
+    api_success, api_error, validation_error, not_found_error, 
+    forbidden_error, server_error, openai_error, validate_document_access, 
+    json_required, log_request
+)
+from validation_schemas import ChatMessageSchema, FindRequirementsSchema, validate_request
 from models import Document, DocumentSection, ChatSession, ChatMessage, User, LenderRequirement, ExtractionPackage
 from ocr_service import extract_text_from_pdf
 from google_vision_service import vision_service
@@ -395,24 +402,36 @@ def chat_interface(document_id):
 @csrf.exempt
 @limiter.limit("30 per minute")
 @login_required
+@validate_document_access
+@json_required
 def chat_message(document_id):
     """Handle chat messages and AI responses."""
+    log_request()
+    
     try:
-        document = Document.query.get_or_404(document_id)
+        document = g.document
         
         if not document.processed:
-            return jsonify({'error': 'Document is still being processed'}), 400
+            return api_error("DOCUMENT_NOT_READY", "Document is still being processed", 400)
         
-        data = request.get_json()
-        user_message = data.get('message', '').strip()
+        data = request.get_json() or {}
         
-        if not user_message:
-            return jsonify({'error': 'Message cannot be empty'}), 400
+        # Validate request data
+        try:
+            validated_data = validate_request(ChatMessageSchema, data)
+        except Exception as e:
+            return validation_error(str(e))
+        
+        user_message = validated_data['message']
         
         # Get or create chat session
         chat_session = ChatSession.query.filter_by(document_id=document_id, user_id=current_user.id).first()
         if not chat_session:
-            chat_session = ChatSession(document_id=document_id, user_id=current_user.id)
+            chat_session = ChatSession(
+                document_id=document_id, 
+                user_id=current_user.id,
+                title=f"Chat about {document.filename}"
+            )
             db.session.add(chat_session)
             db.session.commit()
         
@@ -420,7 +439,8 @@ def chat_message(document_id):
         user_msg = ChatMessage(
             session_id=chat_session.id,
             message_type='user',
-            content=user_message
+            content=user_message,
+            timestamp=datetime.utcnow()
         )
         db.session.add(user_msg)
         db.session.commit()
@@ -440,30 +460,34 @@ def chat_message(document_id):
                     'is_user': msg.message_type == 'user'
                 })
         
-        ai_response = answer_document_question(
-            document.extracted_text,
-            user_message,
-            list(reversed(history_for_ai))  # Reverse to get chronological order
-        )
+        try:
+            ai_response = answer_document_question(
+                document.extracted_text,
+                user_message,
+                list(reversed(history_for_ai))  # Reverse to get chronological order
+            )
+        except Exception as ai_error:
+            return openai_error(ai_error)
         
         # Save AI response
         ai_msg = ChatMessage(
             session_id=chat_session.id,
             message_type='assistant',
-            content=ai_response
+            content=ai_response,
+            timestamp=datetime.utcnow()
         )
         db.session.add(ai_msg)
         db.session.commit()
         
-        return jsonify({
+        return api_success({
             'user_message': user_message,
             'ai_response': ai_response,
             'timestamp': ai_msg.timestamp.isoformat()
         })
         
     except Exception as e:
-        logger.error(f"Chat error: {e}")
-        return jsonify({'error': f'Chat error: {str(e)}'}), 500
+        logging.error(f"Chat error: {e}")
+        return server_error(f'Chat error: {str(e)}')
 
 @app.route('/api/document/<int:document_id>/status')
 @login_required
@@ -684,23 +708,31 @@ import time
 
 @app.route('/api/find-lender-requirements/<int:document_id>', methods=['POST'])
 @csrf.exempt
+@limiter.limit("20 per minute")
 @login_required
+@validate_document_access
+@json_required
 def find_lender_requirements(document_id):
     """Analyze document and determine package requirements workflow."""
+    log_request()
+    
     try:
-        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
+        document = g.document
         
         if not document.processed:
-            return jsonify({'error': 'Document is still being processed'}), 400
+            return api_error("DOCUMENT_NOT_READY", "Document is still being processed", 400)
         
         if not document.extracted_text:
-            return jsonify({'error': 'No text found in document'}), 400
+            return api_error("NO_TEXT", "No text found in document", 400)
         
         # Use loan package service for comprehensive analysis
         from loan_package_service import LoanPackageService
         service = LoanPackageService()
         
-        analysis = service.analyze_document_requirements(document)
+        try:
+            analysis = service.analyze_document_requirements(document)
+        except Exception as service_error:
+            return openai_error(service_error)
         
         # Format requirements for display
         formatted_requirements = []
@@ -739,7 +771,7 @@ def find_lender_requirements(document_id):
                     'pages': [1, 2, 3, 4, 5]
                 })
         
-        return jsonify({
+        return api_success({
             'package_type': analysis.get('package_type', 'unknown'),
             'confidence': analysis.get('confidence', 0),
             'reasoning': analysis.get('reasoning', 'Analysis complete'),
@@ -753,8 +785,8 @@ def find_lender_requirements(document_id):
         })
         
     except Exception as e:
-        logger.error(f"Find lender requirements error: {e}", exc_info=True)
-        return jsonify({'error': 'Unable to analyze document requirements. Please try again.'}), 500
+        logging.error(f"Find lender requirements error: {e}", exc_info=True)
+        return server_error('Unable to analyze document requirements. Please try again.')
 
 @app.route('/api/get-page-previews/<int:document_id>', methods=['POST'])
 @login_required

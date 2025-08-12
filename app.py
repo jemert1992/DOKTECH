@@ -54,6 +54,7 @@ with app.app_context():
     import models
     import auth
     import routes
+    import routes_health  # Health and diagnostic endpoints
     
     # Create all tables
     db.create_all()

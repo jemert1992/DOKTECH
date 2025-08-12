@@ -82,7 +82,7 @@
 <script>
 const documentId = {{ document.id }};
 
-function sendMessage() {
+async function sendMessage() {
     const messageInput = document.getElementById('messageInput');
     const message = messageInput.value.trim();
     
@@ -97,46 +97,35 @@ function sendMessage() {
     // Show typing indicator
     showTypingIndicator();
     
-    // Get CSRF token
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    
-    // Send message to server
-    fetch(`/api/chat/${documentId}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({ message: message })
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-        return response.text();
-    })
-    .then(text => {
-        let data;
-        try {
-            data = JSON.parse(text);
-        } catch (e) {
-            console.error('JSON parse error:', e, 'Response text:', text);
-            throw new Error('Server returned invalid response');
-        }
-        return data;
-    })
-    .then(data => {
+    try {
+        const response = await api.post(`/api/chat/${documentId}`, { message: message });
+        
         hideTypingIndicator();
-        if (data.error) {
-            addMessage('Sorry, I encountered an error: ' + data.error, false);
+        
+        if (response.data && response.data.ai_response) {
+            addMessage(response.data.ai_response, false);
         } else {
-            addMessage(data.ai_response, false);
+            addMessage('Sorry, I didn\'t receive a proper response. Please try again.', false);
         }
-    })
-    .catch(error => {
+    } catch (error) {
         hideTypingIndicator();
-        addMessage('Sorry, I encountered an error: ' + error, false);
-    });
+        
+        if (error instanceof APIError) {
+            let errorMessage = 'Sorry, I encountered an error: ' + error.message;
+            
+            if (error.code === 'RATE_LIMIT_EXCEEDED') {
+                errorMessage = 'Too many requests. Please wait a moment before trying again.';
+            } else if (error.code === 'TOKEN_LIMIT_EXCEEDED') {
+                errorMessage = 'This document is too large to process. Please try with a shorter question.';
+            } else if (error.code === 'DOCUMENT_NOT_READY') {
+                errorMessage = 'The document is still being processed. Please wait a moment.';
+            }
+            
+            addMessage(errorMessage, false);
+        } else {
+            addMessage('Sorry, something went wrong. Please try again.', false);
+        }
+    }
 }
 
 function addMessage(content, isUser) {
