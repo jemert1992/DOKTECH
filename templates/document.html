@@ -274,11 +274,11 @@ async function extractLenderRequirementPages() {
             });
         });
         
-        if (response.data) {
+        if (response.ok && response.data) {
             let message = `Successfully extracted ${response.data.pages_extracted} pages containing lender requirements!`;
             
             if (response.data.pdf_filename) {
-                message += '\n\nA PDF file has been generated with the requirement pages.';
+                message += ' A PDF file has been generated with the requirement pages.';
                 
                 // Show download option
                 const downloadBtn = document.createElement('button');
@@ -295,20 +295,33 @@ async function extractLenderRequirementPages() {
                 }
             }
             
-            api.showSuccess('Extraction Complete', message);
+            api.showSuccess(message);
             
             // Close modal and refresh page to show new sections
             setTimeout(() => {
                 bootstrap.Modal.getInstance(document.getElementById('lenderRequirementsModal')).hide();
                 location.reload();
             }, 2000);
+        } else {
+            // Handle unsuccessful response
+            const errorMessage = response.error?.message || 'Extraction failed';
+            api.showError('Extraction Failed', errorMessage);
         }
     } catch (error) {
+        console.error('Extraction error:', error);
+        
+        // Handle different error types properly
+        let errorMessage = 'Something went wrong. Please try again.';
+        
         if (error instanceof APIError) {
-            api.showError('Extraction Failed', error.message);
-        } else {
-            api.showError('Extraction Failed', 'Something went wrong. Please try again.');
+            errorMessage = error.message;
+        } else if (error.message) {
+            errorMessage = error.message;
+        } else if (typeof error === 'string') {
+            errorMessage = error;
         }
+        
+        api.showError('Extraction Failed', errorMessage);
     }
 }
 

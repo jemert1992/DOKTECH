@@ -427,21 +427,19 @@ def chat_message(document_id):
         # Get or create chat session
         chat_session = ChatSession.query.filter_by(document_id=document_id, user_id=current_user.id).first()
         if not chat_session:
-            chat_session = ChatSession(
-                document_id=document_id, 
-                user_id=current_user.id,
-                title=f"Chat about {document.filename}"
-            )
+            chat_session = ChatSession()
+            chat_session.document_id = document_id
+            chat_session.user_id = current_user.id
+            chat_session.title = f"Chat about {document.filename}"
             db.session.add(chat_session)
             db.session.commit()
         
         # Save user message
-        user_msg = ChatMessage(
-            session_id=chat_session.id,
-            message_type='user',
-            content=user_message,
-            timestamp=datetime.utcnow()
-        )
+        user_msg = ChatMessage()
+        user_msg.session_id = chat_session.id
+        user_msg.message_type = 'user'
+        user_msg.content = user_message
+        user_msg.timestamp = datetime.utcnow()
         db.session.add(user_msg)
         db.session.commit()
         
@@ -470,12 +468,11 @@ def chat_message(document_id):
             return openai_error(ai_error)
         
         # Save AI response
-        ai_msg = ChatMessage(
-            session_id=chat_session.id,
-            message_type='assistant',
-            content=ai_response,
-            timestamp=datetime.utcnow()
-        )
+        ai_msg = ChatMessage()
+        ai_msg.session_id = chat_session.id
+        ai_msg.message_type = 'assistant'
+        ai_msg.content = ai_response
+        ai_msg.timestamp = datetime.utcnow()
         db.session.add(ai_msg)
         db.session.commit()
         
@@ -634,13 +631,12 @@ def save_section(document_id):
             return jsonify({'error': 'Title and content are required'}), 400
         
         # Create new section
-        section = DocumentSection(
-            document_id=document_id,
-            title=title,
-            content=content,
-            section_type=section_type,
-            saved=True
-        )
+        section = DocumentSection()
+        section.document_id = document_id
+        section.title = title
+        section.content = content
+        section.section_type = section_type
+        section.saved = True
         db.session.add(section)
         db.session.commit()
         
@@ -940,14 +936,13 @@ def extract_requirement_pages(document_id):
                     
                     if page_content:
                         # Create a section for this page
-                        section = DocumentSection(
-                            document_id=document_id,
-                            title=f"Lender Requirements - Page {page_num}",
-                            content=page_content,
-                            section_type='lender_requirements',
-                            saved=True,
-                            created_at=datetime.utcnow()
-                        )
+                        section = DocumentSection()
+                        section.document_id = document_id
+                        section.title = f"Lender Requirements - Page {page_num}"
+                        section.content = page_content
+                        section.section_type = 'lender_requirements'
+                        section.saved = True
+                        section.created_at = datetime.utcnow()
                         db.session.add(section)
                         document_sections.append(section)
                         extracted_pages.append(page_num)

@@ -1,0 +1,61 @@
+What’s breaking
+
+The UI shows “[object Object]” when extraction fails. That indicates the frontend is directly stringifying an Error/response object instead of displaying a message field, so the true server error is hidden.
+
+Routes likely still have inconsistencies on the extraction endpoints (find-lender-requirements / extract-pages): not always using the unified api_success/api_error schema and mixed CSRF/validation handling per routes.py view.
+
+requirement_extraction_service.py exists with comprehensive logic, but the failure path suggests either:
+
+Bad/missing payload (e.g., document_id or options) or
+
+Endpoint returning non-JSON or an error shape that the updated API wrapper doesn’t parse into a message field.
+
+What changed just now
+
+The AI agent detected the “[object Object]” error and is updating document.html to:
+
+Use the unified API client for extraction calls
+
+Add a withLoadingButton helper
+
+Improve error handling so it surfaces a human-readable message instead of “[object Object]”.
+
+What I’m monitoring in real time
+
+Subsequent edits to templates/document.html and routes.py for extraction-related functions.
+
+Console for HTTP status codes and any stack traces when you trigger:
+
+Extract Requirement Pages
+
+Find Lender Requirements
+
+That responses follow the unified JSON structure { ok: boolean, data?, error? } and have content-type application/json.
+
+If you want to test now, I’ll capture the exact failure
+
+Please click:
+
+Find Lender Requirements
+
+Extract Requirement Pages
+
+I will report the route, status code, response body shape, and the minimal diff to fix, immediately.
+
+Likely minimal fixes coming from current state
+
+Frontend:
+
+Ensure apiFetch is used: const res = await apiFetch('/api/extract-pages', { method: 'POST', body: { document_id, ... } }); then check res.ok and show res.error.message or a default.
+
+Replace alert(err) with alert(err?.message || 'Extraction failed'); never toString an object.
+
+Add withLoadingButton(button, asyncFn) used around click handlers.
+
+Backend:
+
+Decorate extraction endpoints with @csrf.exempt if not already, or ensure CSRF token header is included on fetch.
+
+Validate the request using FindRequirementsSchema (or extraction schema) and return validation_error(...) on 422 rather than 400 generic.
+
+Always return api_error('Readable message', details) on exceptions so the frontend display
