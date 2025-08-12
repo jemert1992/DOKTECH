@@ -903,8 +903,60 @@ def download_package(package_id):
 @login_required
 @validate_document_access
 @json_required
-def extract_requirement_pages(document_id):
-    """Extract pages containing lender requirements."""
+def confirm_extraction_plan(document_id):
+    """Show user what lender requirements were found and what pages will be extracted."""
+    log_request()
+    
+    try:
+        document = g.document
+        
+        if not document.processed:
+            return api_error("DOCUMENT_NOT_READY", "Document is still being processed", 400)
+        
+        data = request.get_json() or {}
+        requirements = data.get('requirements', [])
+        
+        if not requirements:
+            return validation_error("No requirements provided")
+        
+        # Prepare extraction plan summary
+        total_pages = set()
+        requirement_summary = []
+        
+        for req in requirements:
+            requirement_text = req.get('requirement', '')
+            page_numbers = req.get('pages', [])
+            
+            total_pages.update(page_numbers)
+            requirement_summary.append({
+                'requirement': requirement_text[:100] + '...' if len(requirement_text) > 100 else requirement_text,
+                'pages': page_numbers,
+                'page_count': len(page_numbers)
+            })
+        
+        return api_success({
+            'extraction_plan': {
+                'total_requirements': len(requirements),
+                'total_pages': len(total_pages),
+                'page_numbers': sorted(total_pages),
+                'requirements': requirement_summary,
+                'document_name': document.original_filename
+            }
+        })
+        
+    except Exception as e:
+        logging.error(f"Extraction plan error: {e}")
+        return server_error(f'Failed to create extraction plan: {str(e)}')
+
+
+@app.route('/api/execute-extraction/<int:document_id>', methods=['POST'])
+@csrf.exempt
+@limiter.limit("10 per minute")
+@login_required
+@validate_document_access
+@json_required
+def execute_extraction(document_id):
+    """Execute the extraction after user confirmation."""
     log_request()
     
     try:
@@ -983,8 +1035,8 @@ def extract_requirement_pages(document_id):
         
     except Exception as e:
         db.session.rollback()
-        logging.error(f"Extract requirement pages error: {e}")
-        return server_error(f'Extract requirement pages error: {str(e)}')
+        logging.error(f"Execute extraction error: {e}")
+        return server_error(f'Execute extraction error: {str(e)}')
 
 def parse_lender_requirements(document_text, ai_response):
     """Parse AI response to extract structured lender requirements with flexible pattern matching."""

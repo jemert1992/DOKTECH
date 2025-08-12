@@ -92,7 +92,7 @@ class PDFGenerator:
             # Add each requirement section
             for section in document_sections:
                 # Add page title
-                story.append(Paragraph(section.title, self.page_title_style))
+                story.append(Paragraph(section.section_title, self.page_title_style))
                 
                 # Add content
                 content_lines = section.content.split('\n')

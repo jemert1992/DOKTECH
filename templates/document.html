@@ -149,8 +149,6 @@
 {% endblock %}
 
 {% block scripts %}
-<!-- Include unified API client -->
-<script src="{{ url_for('static', filename='js/api.js') }}"></script>
 <script>
 const documentId = {{ document.id }};
 
@@ -274,65 +272,139 @@ async function extractLenderRequirementPages() {
     const button = event.target;
     
     try {
-        const response = await withLoadingButton(button, async () => {
-            try {
-                return await api.post(`/api/extract-requirement-pages/${documentId}`, { 
+        // Step 1: Get the extraction plan
+        const planResponse = await withLoadingButton(button, async () => {
+            return await fetch(`/api/extract-requirement-pages/${documentId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ 
                     requirements: window.lenderRequirementsData.requirements 
-                });
-            } catch (error) {
-                console.error('API call failed:', error);
-                throw error;
-            }
+                })
+            }).then(response => response.json());
+        });
+        
+        if (planResponse.ok && planResponse.data) {
+            // Show confirmation dialog with extraction plan
+            showExtractionConfirmation(planResponse.data.extraction_plan);
+        } else {
+            throw new Error(planResponse.error || 'Failed to create extraction plan');
+        }
+        
+    } catch (error) {
+        console.error('Extraction planning error:', error);
+        alert('Failed to analyze extraction requirements. Please try again.');
+    }
+}
+
+function showExtractionConfirmation(plan) {
+    // Close current modal
+    bootstrap.Modal.getInstance(document.getElementById('lenderRequirementsModal')).hide();
+    
+    // Create confirmation modal content
+    const modalHtml = `
+        <div class="modal fade" id="extractionConfirmModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            Confirm Extraction Plan
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <h6 class="mb-2">Found ${plan.total_requirements} lender requirements across ${plan.total_pages} pages</h6>
+                            <p class="mb-0">Document: <strong>${plan.document_name}</strong></p>
+                        </div>
+                        
+                        <h6 class="mt-3 mb-2">Requirements Summary:</h6>
+                        <div class="list-group mb-3">
+                            ${plan.requirements.map(req => `
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="me-auto">
+                                            <p class="mb-1">${req.requirement}</p>
+                                            <small class="text-muted">Pages: ${req.pages.join(', ')}</small>
+                                        </div>
+                                        <span class="badge bg-primary rounded-pill">${req.page_count} pages</span>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        <div class="alert alert-warning">
+                            <h6 class="mb-2">This will create a new document with:</h6>
+                            <ul class="mb-0">
+                                <li><strong>Pages ${plan.page_numbers.join(', ')}</strong> extracted from the original document</li>
+                                <li>Organized requirements sections for easy review</li>
+                                <li>PDF download available after extraction</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-success" onclick="executeExtraction()">
+                            <i class="fas fa-download me-1"></i>Extract Pages
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Remove existing modal if any
+    const existingModal = document.getElementById('extractionConfirmModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+    
+    // Add new modal to DOM
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // Show the modal
+    const modal = new bootstrap.Modal(document.getElementById('extractionConfirmModal'));
+    modal.show();
+}
+
+async function executeExtraction() {
+    const button = event.target;
+    
+    try {
+        const response = await withLoadingButton(button, async () => {
+            return await fetch(`/api/execute-extraction/${documentId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ 
+                    requirements: window.lenderRequirementsData.requirements 
+                })
+            }).then(response => response.json());
         });
         
         if (response.ok && response.data) {
-            let message = `Successfully extracted ${response.data.pages_extracted} pages containing lender requirements!`;
+            // Close modal
+            bootstrap.Modal.getInstance(document.getElementById('extractionConfirmModal')).hide();
             
-            if (response.data.pdf_filename) {
-                message += ' A PDF file has been generated with the requirement pages.';
-                
-                // Show download option
-                const downloadBtn = document.createElement('button');
-                downloadBtn.className = 'btn btn-primary me-2';
-                downloadBtn.innerHTML = '<i class="fas fa-download me-1"></i>Download PDF';
-                downloadBtn.onclick = () => {
-                    window.open(`/download-pdf/${response.data.pdf_filename}`, '_blank');
-                };
-                
-                // Add download button to modal footer
-                const modalFooter = document.querySelector('#lenderRequirementsModal .modal-footer');
-                if (modalFooter) {
-                    modalFooter.insertBefore(downloadBtn, modalFooter.firstChild);
-                }
-            }
+            // Show success message
+            alert(`Successfully extracted ${response.data.pages_extracted} pages containing lender requirements!`);
             
-            api.showSuccess(message);
-            
-            // Close modal and refresh page to show new sections
-            setTimeout(() => {
-                bootstrap.Modal.getInstance(document.getElementById('lenderRequirementsModal')).hide();
-                location.reload();
-            }, 2000);
+            // Refresh the page to show new sections
+            window.location.reload();
         } else {
-            // Handle unsuccessful response
-            const errorMessage = response.error?.message || 'Extraction failed';
-            api.showError('Extraction Failed', errorMessage);
+            throw new Error(response.error || 'Extraction failed');
         }
+        
     } catch (error) {
-        console.error('Extraction error:', error);
-        
-        // Handle different error types properly
-        let errorMessage = 'Something went wrong. Please try again.';
-        
-        if (error instanceof APIError) {
-            errorMessage = error.message;
-        } else if (error.message) {
-            errorMessage = error.message;
-        } else if (typeof error === 'string') {
-            errorMessage = error;
-        }
-        
-        api.showError('Extraction Failed', errorMessage);
+        console.error('Extraction execution error:', error);
+        alert('Failed to extract pages. Please try again.');
     }
 }
 
