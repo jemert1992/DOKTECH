@@ -30,7 +30,7 @@
                             </p>
                         </div>
                         <div class="card-footer">
-                            <a href="{{ url_for('chat', document_id=session.document_id) }}" class="btn btn-primary btn-sm">
+                            <a href="{{ url_for('chat_interface', document_id=session.document_id) }}" class="btn btn-primary btn-sm">
                                 <i class="fas fa-comments me-1"></i>Continue Chat
                             </a>
                             <a href="{{ url_for('document_detail', document_id=session.document_id) }}" class="btn btn-outline-secondary btn-sm">

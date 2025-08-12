@@ -374,6 +374,7 @@ def document_detail(document_id):
     return render_template('document.html', document=document, sections=sections)
 
 @app.route('/chat/<int:document_id>')
+@login_required
 def chat_interface(document_id):
     """Chat interface for document interaction."""
     document = Document.query.get_or_404(document_id)
