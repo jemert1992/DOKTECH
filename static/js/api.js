@@ -170,6 +170,7 @@ class APIClient {
     async post(url, data = null, options = {}) {
         const fetchOptions = {
             method: 'POST',
+            credentials: 'same-origin',
             ...options
         };
 

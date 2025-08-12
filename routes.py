@@ -633,10 +633,10 @@ def save_section(document_id):
         # Create new section
         section = DocumentSection()
         section.document_id = document_id
-        section.title = title
+        section.section_title = title
         section.content = content
         section.section_type = section_type
-        section.saved = True
+        section.extracted = True
         db.session.add(section)
         db.session.commit()
         
@@ -938,11 +938,11 @@ def extract_requirement_pages(document_id):
                         # Create a section for this page
                         section = DocumentSection()
                         section.document_id = document_id
-                        section.title = f"Lender Requirements - Page {page_num}"
+                        section.section_title = f"Lender Requirements - Page {page_num}"
                         section.content = page_content
                         section.section_type = 'lender_requirements'
-                        section.saved = True
-                        section.created_at = datetime.utcnow()
+                        section.extracted = True
+                        section.created_date = datetime.utcnow()
                         db.session.add(section)
                         document_sections.append(section)
                         extracted_pages.append(page_num)
@@ -950,7 +950,12 @@ def extract_requirement_pages(document_id):
                     logger.warning(f"Failed to extract page {page_num}: {page_error}")
                     continue
         
-        db.session.commit()
+        try:
+            db.session.commit()
+        except Exception as db_error:
+            db.session.rollback()
+            logging.error(f"Database error during extraction: {db_error}")
+            return server_error("Failed to save extracted sections. Please try again.")
         
         # Generate PDF from extracted pages
         pdf_filename = None
@@ -963,10 +968,10 @@ def extract_requirement_pages(document_id):
                 pdf_filename = f"requirements_{document.original_filename}_{int(time.time())}.pdf"
                 pdf_path = save_pdf_file(pdf_bytes, pdf_filename)
                 
-                logger.info(f"Generated requirements PDF: {pdf_filename}")
+                logging.info(f"Generated requirements PDF: {pdf_filename}")
                 
             except Exception as pdf_error:
-                logger.error(f"Failed to generate PDF: {pdf_error}")
+                logging.error(f"Failed to generate PDF: {pdf_error}")
                 # Continue without PDF generation
         
         return api_success({
@@ -977,6 +982,7 @@ def extract_requirement_pages(document_id):
         })
         
     except Exception as e:
+        db.session.rollback()
         logging.error(f"Extract requirement pages error: {e}")
         return server_error(f'Extract requirement pages error: {str(e)}')
 
