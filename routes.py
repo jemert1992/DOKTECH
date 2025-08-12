@@ -817,11 +817,17 @@ def get_page_previews(document_id):
         return jsonify({'error': f'Page preview error: {str(e)}'}), 500
 
 @app.route('/api/create-loan-package/<int:document_id>', methods=['POST'])
+@csrf.exempt
+@limiter.limit("10 per minute")
 @login_required
+@validate_document_access
+@json_required
 def create_loan_package(document_id):
     """Create a new loan package from selected pages."""
+    log_request()
+    
     try:
-        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first_or_404()
+        document = g.document
         
         data = request.get_json()
         selected_pages = data.get('selected_pages', [])
@@ -830,7 +836,7 @@ def create_loan_package(document_id):
         buyer_name = data.get('buyer_name', 'Unknown Buyer')
         
         if not selected_pages:
-            return jsonify({'error': 'No pages selected'}), 400
+            return validation_error("No pages selected")
         
         from loan_package_service import LoanPackageService
         service = LoanPackageService()
@@ -840,7 +846,7 @@ def create_loan_package(document_id):
         )
         
         if result['success']:
-            return jsonify({
+            return api_success({
                 'message': 'Loan package created successfully',
                 'package_id': result['package_id'],
                 'filename': result['filename'],
@@ -849,11 +855,11 @@ def create_loan_package(document_id):
                 'pages_included': result['pages_included']
             })
         else:
-            return jsonify({'error': result['error']}), 500
+            return api_error("PACKAGE_CREATION_FAILED", result['error'], 500)
         
     except Exception as e:
-        logger.error(f"Create loan package error: {e}")
-        return jsonify({'error': f'Create loan package error: {str(e)}'}), 500
+        logging.error(f"Create loan package error: {e}")
+        return server_error(f'Create loan package error: {str(e)}')
 
 @app.route('/completed-packages')
 @login_required
@@ -896,20 +902,26 @@ def download_package(package_id):
         return redirect(url_for('completed_packages_page'))
 
 @app.route('/api/extract-requirement-pages/<int:document_id>', methods=['POST'])
+@csrf.exempt
 @limiter.limit("10 per minute")
+@login_required
+@validate_document_access
+@json_required
 def extract_requirement_pages(document_id):
     """Extract pages containing lender requirements."""
+    log_request()
+    
     try:
-        document = Document.query.get_or_404(document_id)
+        document = g.document
         
         if not document.processed:
-            return jsonify({'error': 'Document is still being processed'}), 400
+            return api_error("DOCUMENT_NOT_READY", "Document is still being processed", 400)
         
-        data = request.get_json()
+        data = request.get_json() or {}
         requirements = data.get('requirements', [])
         
         if not requirements:
-            return jsonify({'error': 'No requirements provided'}), 400
+            return validation_error("No requirements provided")
         
         # Extract pages containing the requirements
         extracted_pages = []
@@ -933,7 +945,8 @@ def extract_requirement_pages(document_id):
                             title=f"Lender Requirements - Page {page_num}",
                             content=page_content,
                             section_type='lender_requirements',
-                            saved=True
+                            saved=True,
+                            created_at=datetime.utcnow()
                         )
                         db.session.add(section)
                         document_sections.append(section)
@@ -961,7 +974,7 @@ def extract_requirement_pages(document_id):
                 logger.error(f"Failed to generate PDF: {pdf_error}")
                 # Continue without PDF generation
         
-        return jsonify({
+        return api_success({
             'message': 'Pages extracted successfully',
             'pages_extracted': len(set(extracted_pages)),
             'page_numbers': sorted(set(extracted_pages)),
@@ -969,8 +982,8 @@ def extract_requirement_pages(document_id):
         })
         
     except Exception as e:
-        logger.error(f"Extract requirement pages error: {e}")
-        return jsonify({'error': f'Extract requirement pages error: {str(e)}'}), 500
+        logging.error(f"Extract requirement pages error: {e}")
+        return server_error(f'Extract requirement pages error: {str(e)}')
 
 def parse_lender_requirements(document_text, ai_response):
     """Parse AI response to extract structured lender requirements with flexible pattern matching."""

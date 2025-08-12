@@ -259,39 +259,25 @@ function displayLenderRequirements(data) {
     bootstrapModal.show();
 }
 
-function extractLenderRequirementPages() {
+async function extractLenderRequirementPages() {
     if (!window.lenderRequirementsData) {
-        alert('No requirements data available');
+        api.showError('No Data', 'No requirements data available');
         return;
     }
     
-    // Show loading state
     const button = event.target;
-    const originalText = button.innerHTML;
-    button.disabled = true;
-    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Extracting Pages...';
     
-    // Extract pages containing lender requirements
-    fetch(`/api/extract-requirement-pages/${documentId}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-            requirements: window.lenderRequirementsData.requirements 
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        button.disabled = false;
-        button.innerHTML = originalText;
+    try {
+        const response = await withLoadingButton(button, async () => {
+            return await api.post(`/api/extract-requirement-pages/${documentId}`, { 
+                requirements: window.lenderRequirementsData.requirements 
+            });
+        });
         
-        if (data.error) {
-            alert('Error: ' + data.error);
-        } else {
-            let message = `Successfully extracted ${data.pages_extracted} pages containing lender requirements!`;
+        if (response.data) {
+            let message = `Successfully extracted ${response.data.pages_extracted} pages containing lender requirements!`;
             
-            if (data.pdf_filename) {
+            if (response.data.pdf_filename) {
                 message += '\n\nA PDF file has been generated with the requirement pages.';
                 
                 // Show download option
@@ -299,7 +285,7 @@ function extractLenderRequirementPages() {
                 downloadBtn.className = 'btn btn-primary me-2';
                 downloadBtn.innerHTML = '<i class="fas fa-download me-1"></i>Download PDF';
                 downloadBtn.onclick = () => {
-                    window.open(`/download-pdf/${data.pdf_filename}`, '_blank');
+                    window.open(`/download-pdf/${response.data.pdf_filename}`, '_blank');
                 };
                 
                 // Add download button to modal footer
@@ -309,16 +295,34 @@ function extractLenderRequirementPages() {
                 }
             }
             
-            alert(message);
+            api.showSuccess('Extraction Complete', message);
+            
             // Close modal and refresh page to show new sections
-            bootstrap.Modal.getInstance(document.getElementById('lenderRequirementsModal')).hide();
-            location.reload();
+            setTimeout(() => {
+                bootstrap.Modal.getInstance(document.getElementById('lenderRequirementsModal')).hide();
+                location.reload();
+            }, 2000);
         }
-    })
-    .catch(error => {
+    } catch (error) {
+        if (error instanceof APIError) {
+            api.showError('Extraction Failed', error.message);
+        } else {
+            api.showError('Extraction Failed', 'Something went wrong. Please try again.');
+        }
+    }
+}
+
+// Helper function for loading states
+function withLoadingButton(button, asyncFunction) {
+    const originalText = button.innerHTML;
+    const loadingText = button.dataset.loadingText || '<span class="spinner-border spinner-border-sm me-1"></span>Processing...';
+    
+    button.disabled = true;
+    button.innerHTML = loadingText;
+    
+    return asyncFunction().finally(() => {
         button.disabled = false;
         button.innerHTML = originalText;
-        alert('Error: ' + error);
     });
 }
 
