@@ -6,9 +6,225 @@ logger = logging.getLogger(__name__)
 
 def extract_comprehensive_requirements(document_text):
     """
-    Extract all types of requirements and next steps from a document using multiple approaches.
-    This is designed for title companies to understand what needs to be done.
+    Extract lender requirements using a two-phase approach:
+    Phase 1: Find requirements checklist from pages 1-3
+    Phase 2: Search entire document for pages containing those requirements
     """
+    try:
+        # Phase 1: Extract requirement list from first few pages
+        logger.info("Phase 1: Extracting requirements list from first few pages")
+        requirements_list = extract_requirements_checklist(document_text, num_pages=3)
+        
+        if not requirements_list:
+            logger.warning("No requirements found in checklist - falling back to comprehensive analysis")
+            return extract_comprehensive_requirements_fallback(document_text)
+        
+        # Phase 2: Search entire document for pages containing these requirements
+        logger.info(f"Phase 2: Searching document for {len(requirements_list)} requirements")
+        requirements_with_pages = find_requirements_in_document(requirements_list, document_text)
+        
+        return {
+            'found_requirements': len(requirements_with_pages) > 0,
+            'requirements': requirements_with_pages,
+            'total_count': len(requirements_with_pages),
+            'analysis_method': 'two_phase_extraction'
+        }
+        
+    except Exception as e:
+        logger.error(f"Two-phase requirement extraction failed: {e}")
+        return {
+            'found_requirements': False,
+            'requirements': [],
+            'total_count': 0,
+            'error': str(e)
+        }
+
+def extract_requirements_checklist(document_text, num_pages=3):
+    """Phase 1: Extract the list of requirements from the first few pages."""
+    try:
+        # Focus on first few pages where requirements typically appear
+        first_pages = extract_first_pages(document_text, num_pages)
+        
+        if not first_pages.strip():
+            logger.warning("No text found in first pages for requirement extraction")
+            return []
+        
+        # Prepare AI prompt focused on extracting the checklist
+        prompt = f"""
+        You are analyzing a loan document to identify the specific lender requirements checklist. 
+        Focus ONLY on extracting the list of what is required - not where it's fulfilled.
+        
+        Look for sections like:
+        - "LENDER REQUIREMENTS"
+        - "PRIOR TO DOCS" or "PRIOR TO CLOSING"
+        - "CONDITIONS" or "CONDITIONS TO CLOSE"
+        - "REQUIRED DOCUMENTS"
+        - "HOW TO CLOSE A LOAN"
+        - "NEXT STEPS" or "TO DO"
+        
+        Extract each requirement as a separate item. Focus on concrete items like:
+        - Specific documents needed (deed, insurance, etc.)
+        - Actions to be completed
+        - Conditions to be met
+        
+        Document text (first {num_pages} pages):
+        {first_pages[:5000]}
+        
+        Respond with a simple numbered list:
+        1. [First requirement]
+        2. [Second requirement]
+        3. [Third requirement]
+        etc.
+        
+        Only include clear, specific requirements. Do not include general statements.
+        """
+        
+        # Get AI analysis
+        response = answer_document_question(prompt, max_tokens=600)
+        
+        if not response:
+            logger.warning("No AI response received for requirements checklist extraction")
+            return []
+        
+        # Parse the numbered list response
+        requirements = []
+        lines = response.strip().split('\n')
+        for line in lines:
+            line = line.strip()
+            if line and (line[0].isdigit() or line.startswith('•') or line.startswith('-')):
+                # Clean up the requirement text
+                requirement = line.split('.', 1)[-1].strip() if '.' in line else line
+                requirement = requirement.lstrip('•-').strip()
+                if requirement and len(requirement) > 10:  # Filter out very short items
+                    requirements.append(requirement)
+        
+        logger.info(f"Extracted {len(requirements)} requirements from checklist")
+        return requirements
+        
+    except Exception as e:
+        logger.error(f"Error extracting requirements checklist: {e}")
+        return []
+
+def find_requirements_in_document(requirements_list, document_text):
+    """Phase 2: Search the entire document to find pages containing each requirement."""
+    try:
+        # Split document into pages
+        pages = document_text.split('--- Page ')
+        page_texts = {}
+        
+        # Build a map of page numbers to their content
+        for page in pages[1:]:  # Skip first empty split
+            if page.strip():
+                page_lines = page.strip().split('\n')
+                if page_lines:
+                    try:
+                        page_num = int(page_lines[0].split('---')[0].strip())
+                        page_content = '\n'.join(page_lines[1:])
+                        page_texts[page_num] = page_content.lower()  # Lowercase for matching
+                    except (ValueError, IndexError):
+                        continue
+        
+        requirements_with_pages = []
+        
+        # For each requirement, find which pages contain related content
+        for req_idx, requirement in enumerate(requirements_list):
+            matching_pages = []
+            
+            # Extract key terms from the requirement for searching
+            key_terms = extract_key_terms(requirement)
+            
+            # Search through all pages for these terms
+            for page_num, page_content in page_texts.items():
+                # Check if this page contains content related to this requirement
+                relevance_score = calculate_page_relevance(key_terms, page_content)
+                
+                if relevance_score > 0.2:  # Lower threshold for better matching
+                    matching_pages.append(page_num)
+            
+            if matching_pages:
+                requirements_with_pages.append({
+                    'requirement': requirement,
+                    'type': classify_requirement_type(requirement),
+                    'pages': sorted(matching_pages[:15]),  # Limit to top 15 pages
+                    'items': [requirement]  # Keep original format for compatibility
+                })
+                logger.info(f"Requirement '{requirement[:50]}...' found on pages: {matching_pages[:10]}")
+            else:
+                # If no matches found, include the original requirement pages (1-3)
+                requirements_with_pages.append({
+                    'requirement': requirement,
+                    'type': classify_requirement_type(requirement),
+                    'pages': list(range(1, min(4, len(page_texts) + 1))),
+                    'items': [requirement]
+                })
+                logger.warning(f"No matching pages found for requirement: {requirement[:50]}...")
+        
+        return requirements_with_pages
+        
+    except Exception as e:
+        logger.error(f"Error finding requirements in document: {e}")
+        return []
+
+def extract_key_terms(requirement):
+    """Extract key searchable terms from a requirement."""
+    import re
+    
+    # Remove common words and focus on key terms
+    stop_words = {'the', 'and', 'or', 'of', 'to', 'in', 'for', 'with', 'by', 'from', 'as', 'is', 'are', 'be', 'been', 'being', 'have', 'has', 'had', 'will', 'would', 'could', 'should', 'may', 'might', 'must', 'shall', 'that', 'this', 'these', 'those'}
+    
+    # Extract words and important phrases
+    words = re.findall(r'\b[a-zA-Z]{3,}\b', requirement.lower())
+    key_terms = [word for word in words if word not in stop_words]
+    
+    # Also look for specific document types and important phrases
+    important_patterns = [
+        r'\b(?:deed|title|insurance|policy|survey|appraisal|inspection|loan|mortgage|closing|settlement|notary|notarized|executed|signed|original|copy|certified)\b',
+        r'\b(?:prior to|before|after|within|by)\b',
+        r'\b(?:hud|settlement|statement|disclosure|commitment|binder|endorsement)\b'
+    ]
+    
+    for pattern in important_patterns:
+        matches = re.findall(pattern, requirement.lower())
+        key_terms.extend(matches)
+    
+    return list(set(key_terms))  # Remove duplicates
+
+def calculate_page_relevance(key_terms, page_content):
+    """Calculate how relevant a page is to a requirement based on key terms."""
+    if not key_terms or not page_content:
+        return 0.0
+    
+    matches = 0
+    total_terms = len(key_terms)
+    
+    for term in key_terms:
+        if term in page_content:
+            matches += 1
+            # Give extra weight to exact phrase matches
+            if len(term) > 5:  # Longer terms are more significant
+                matches += 0.5
+    
+    # Calculate relevance score (percentage of terms found)
+    relevance = matches / total_terms if total_terms > 0 else 0.0
+    return relevance
+
+def classify_requirement_type(requirement):
+    """Classify the type of requirement based on its content."""
+    req_lower = requirement.lower()
+    
+    if any(word in req_lower for word in ['deed', 'title', 'policy', 'insurance', 'commitment']):
+        return 'documentation'
+    elif any(word in req_lower for word in ['inspection', 'survey', 'appraisal']):
+        return 'inspection'
+    elif any(word in req_lower for word in ['sign', 'execute', 'notarize', 'closing']):
+        return 'procedure'
+    elif any(word in req_lower for word in ['prior to', 'before', 'deadline', 'condition']):
+        return 'condition'
+    else:
+        return 'general'
+
+def extract_comprehensive_requirements_fallback(document_text):
+    """Fallback to original comprehensive analysis if checklist approach fails."""
     try:
         # Focus on first few pages where requirements typically appear
         first_pages = extract_first_pages(document_text, num_pages=5)
@@ -26,11 +242,11 @@ def extract_comprehensive_requirements(document_text):
             'found_requirements': len(all_requirements) > 0,
             'requirements': all_requirements,
             'total_count': len(all_requirements),
-            'analysis_method': 'comprehensive_extraction'
+            'analysis_method': 'comprehensive_extraction_fallback'
         }
         
     except Exception as e:
-        logger.error(f"Comprehensive requirement extraction failed: {e}")
+        logger.error(f"Fallback comprehensive requirement extraction failed: {e}")
         return {
             'found_requirements': False,
             'requirements': [],

@@ -8,6 +8,14 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### 2025-08-18: Two-Phase Lender Requirements Extraction Implemented
+- **New Workflow Design**: Implemented user-requested two-phase extraction approach
+  - Phase 1: Extract requirements checklist from pages 1-3
+  - Phase 2: Search entire document to find pages containing those requirements
+- **Enhanced AI Analysis**: Updated requirement extraction to focus on finding specific requirements throughout document rather than just listing them
+- **Improved Page Matching**: Added key term extraction and relevance scoring to find where requirements are actually fulfilled
+- **Better User Experience**: Confirmation dialog now shows what requirements were found and where they appear in the document
+
 ### 2025-08-12: Complete Production Readiness Achievement
 - **Template and Route Fixes**:
   - Fixed 'chat' route naming issue (changed to 'chat_interface')
