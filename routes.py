@@ -918,7 +918,7 @@ def confirm_extraction_plan(document_id):
         # Use the new two-phase extraction to find requirements throughout the document
         from requirement_extraction_service import extract_comprehensive_requirements
         
-        requirements_result = extract_comprehensive_requirements(document.text)
+        requirements_result = extract_comprehensive_requirements(document.extracted_text)
         
         if not requirements_result.get('found_requirements'):
             return api_error("NO_REQUIREMENTS_FOUND", 
