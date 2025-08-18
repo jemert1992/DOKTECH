@@ -264,15 +264,10 @@ function displayLenderRequirements(data) {
 }
 
 async function extractLenderRequirementPages() {
-    if (!window.lenderRequirementsData) {
-        api.showError('No Data', 'No requirements data available');
-        return;
-    }
-    
     const button = event.target;
     
     try {
-        // Step 1: Get the extraction plan
+        // Step 1: Get the extraction plan (now analyzes document automatically)
         const planResponse = await withLoadingButton(button, async () => {
             return await fetch(`/api/extract-requirement-pages/${documentId}`, {
                 method: 'POST',
@@ -280,10 +275,7 @@ async function extractLenderRequirementPages() {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                 },
-                credentials: 'same-origin',
-                body: JSON.stringify({ 
-                    requirements: window.lenderRequirementsData.requirements 
-                })
+                credentials: 'same-origin'
             }).then(response => response.json());
         });
         
@@ -382,10 +374,7 @@ async function executeExtraction() {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                 },
-                credentials: 'same-origin',
-                body: JSON.stringify({ 
-                    requirements: window.lenderRequirementsData.requirements 
-                })
+                credentials: 'same-origin'
             }).then(response => response.json());
         });
         

@@ -24,6 +24,9 @@ from flask_login import current_user, login_required
 
 logger = logging.getLogger(__name__)
 
+# Global cache for lender requirements during extraction process
+lender_requirements_cache = {}
+
 # Make session permanent
 @app.before_request
 def make_session_permanent():
@@ -902,9 +905,8 @@ def download_package(package_id):
 @limiter.limit("10 per minute")
 @login_required
 @validate_document_access
-@json_required
 def confirm_extraction_plan(document_id):
-    """Show user what lender requirements were found and what pages will be extracted."""
+    """Analyze document to find lender requirements and show what pages will be extracted."""
     log_request()
     
     try:
@@ -913,18 +915,23 @@ def confirm_extraction_plan(document_id):
         if not document.processed:
             return api_error("DOCUMENT_NOT_READY", "Document is still being processed", 400)
         
-        data = request.get_json() or {}
-        requirements = data.get('requirements', [])
+        # Use the new two-phase extraction to find requirements throughout the document
+        from requirement_extraction_service import extract_comprehensive_requirements
         
-        if not requirements:
-            return validation_error("No requirements provided")
+        requirements_result = extract_comprehensive_requirements(document.text)
+        
+        if not requirements_result.get('found_requirements'):
+            return api_error("NO_REQUIREMENTS_FOUND", 
+                           "No lender requirements found in this document", 404)
+        
+        requirements = requirements_result.get('requirements', [])
         
         # Prepare extraction plan summary
         total_pages = set()
         requirement_summary = []
         
         for req in requirements:
-            requirement_text = req.get('requirement', '')
+            requirement_text = req.get('requirement', req.get('requirement_text', ''))
             page_numbers = req.get('pages', [])
             
             total_pages.update(page_numbers)
@@ -933,6 +940,12 @@ def confirm_extraction_plan(document_id):
                 'pages': page_numbers,
                 'page_count': len(page_numbers)
             })
+        
+        # Store the requirements data globally for the next step
+        global lender_requirements_cache
+        lender_requirements_cache = {
+            document_id: requirements
+        }
         
         return api_success({
             'extraction_plan': {
@@ -954,7 +967,6 @@ def confirm_extraction_plan(document_id):
 @limiter.limit("10 per minute")
 @login_required
 @validate_document_access
-@json_required
 def execute_extraction(document_id):
     """Execute the extraction after user confirmation."""
     log_request()
@@ -965,11 +977,12 @@ def execute_extraction(document_id):
         if not document.processed:
             return api_error("DOCUMENT_NOT_READY", "Document is still being processed", 400)
         
-        data = request.get_json() or {}
-        requirements = data.get('requirements', [])
+        # Get requirements from cache (set in the previous step)
+        global lender_requirements_cache
+        requirements = lender_requirements_cache.get(document_id, [])
         
         if not requirements:
-            return validation_error("No requirements provided")
+            return validation_error("No requirements data available - please restart the process")
         
         # Extract pages containing the requirements
         extracted_pages = []
@@ -1025,6 +1038,10 @@ def execute_extraction(document_id):
             except Exception as pdf_error:
                 logging.error(f"Failed to generate PDF: {pdf_error}")
                 # Continue without PDF generation
+        
+        # Clear cache after successful extraction
+        if document_id in lender_requirements_cache:
+            del lender_requirements_cache[document_id]
         
         return api_success({
             'message': 'Pages extracted successfully',
