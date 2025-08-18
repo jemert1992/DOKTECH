@@ -98,7 +98,7 @@ def extract_requirements_checklist(document_text, num_pages=3):
                 if requirement and len(requirement) > 10:  # Filter out very short items
                     requirements.append(requirement)
         
-        logger.info(f"Extracted {len(requirements)} requirements from checklist")
+        logger.info(f"Extracted {len(requirements)} requirements from checklist: {[r[:30] + '...' for r in requirements[:3]]}")
         return requirements
         
     except Exception as e:
@@ -112,17 +112,30 @@ def find_requirements_in_document(requirements_list, document_text):
         pages = document_text.split('--- Page ')
         page_texts = {}
         
+        logger.info(f"Document contains {len(pages)} page sections to analyze")
+        
         # Build a map of page numbers to their content
         for page in pages[1:]:  # Skip first empty split
             if page.strip():
                 page_lines = page.strip().split('\n')
                 if page_lines:
                     try:
-                        page_num = int(page_lines[0].split('---')[0].strip())
+                        # Parse page number from format like "1 ---" or "1---"
+                        page_header = page_lines[0].strip()
+                        page_num_str = page_header.split('---')[0].strip()
+                        page_num = int(page_num_str)
                         page_content = '\n'.join(page_lines[1:])
                         page_texts[page_num] = page_content.lower()  # Lowercase for matching
-                    except (ValueError, IndexError):
+                        logger.debug(f"Parsed page {page_num} with {len(page_content)} characters")
+                    except (ValueError, IndexError) as e:
+                        logger.warning(f"Failed to parse page number from: {page_lines[0][:50]} - {e}")
                         continue
+        
+        logger.info(f"Successfully parsed {len(page_texts)} pages: {sorted(page_texts.keys())}")
+        
+        if not page_texts:
+            logger.warning("No pages found in document - may have parsing issue")
+            return []
         
         requirements_with_pages = []
         
@@ -142,22 +155,29 @@ def find_requirements_in_document(requirements_list, document_text):
                     matching_pages.append(page_num)
             
             if matching_pages:
+                sorted_pages = sorted(matching_pages[:15])  # Limit to top 15 pages
                 requirements_with_pages.append({
                     'requirement': requirement,
+                    'requirement_text': requirement,  # Add both for compatibility
                     'type': classify_requirement_type(requirement),
-                    'pages': sorted(matching_pages[:15]),  # Limit to top 15 pages
+                    'pages': sorted_pages,
                     'items': [requirement]  # Keep original format for compatibility
                 })
-                logger.info(f"Requirement '{requirement[:50]}...' found on pages: {matching_pages[:10]}")
+                logger.info(f"Requirement '{requirement[:50]}...' found on pages: {sorted_pages}")
             else:
-                # If no matches found, include the original requirement pages (1-3)
+                # If no matches found, try with broader search or use first few pages
+                fallback_pages = [p for p in range(1, min(6, max(page_texts.keys()) + 1)) if p in page_texts]
+                if not fallback_pages:
+                    fallback_pages = [1, 2, 3]  # Default fallback
+                    
                 requirements_with_pages.append({
                     'requirement': requirement,
+                    'requirement_text': requirement,
                     'type': classify_requirement_type(requirement),
-                    'pages': list(range(1, min(4, len(page_texts) + 1))),
+                    'pages': fallback_pages,
                     'items': [requirement]
                 })
-                logger.warning(f"No matching pages found for requirement: {requirement[:50]}...")
+                logger.warning(f"No specific pages found for requirement: {requirement[:50]}... Using fallback: {fallback_pages}")
         
         return requirements_with_pages
         
