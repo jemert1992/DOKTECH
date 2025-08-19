@@ -108,34 +108,64 @@ def extract_requirements_checklist(document_text, num_pages=3):
 def find_requirements_in_document(requirements_list, document_text):
     """Phase 2: Search the entire document to find pages containing each requirement."""
     try:
-        # Split document into pages
-        pages = document_text.split('--- Page ')
+        # Try multiple page splitting patterns
         page_texts = {}
         
-        logger.info(f"Document contains {len(pages)} page sections to analyze")
+        # Pattern 1: "--- Page N ---"
+        if '--- Page ' in document_text:
+            pages = document_text.split('--- Page ')
+            logger.info(f"Found {len(pages)} sections using '--- Page ' pattern")
+            
+            for page in pages[1:]:  # Skip first empty split
+                if page.strip():
+                    page_lines = page.strip().split('\n')
+                    if page_lines:
+                        try:
+                            # Parse page number from format like "1 ---" or "1---"
+                            page_header = page_lines[0].strip()
+                            page_num_str = page_header.split('---')[0].strip()
+                            page_num = int(page_num_str)
+                            page_content = '\n'.join(page_lines[1:])
+                            page_texts[page_num] = page_content.lower()  # Lowercase for matching
+                            logger.info(f"Parsed page {page_num} with {len(page_content)} characters")
+                        except (ValueError, IndexError) as e:
+                            logger.warning(f"Failed to parse page number from: {page_lines[0][:50]} - {e}")
+                            continue
         
-        # Build a map of page numbers to their content
-        for page in pages[1:]:  # Skip first empty split
-            if page.strip():
-                page_lines = page.strip().split('\n')
-                if page_lines:
-                    try:
-                        # Parse page number from format like "1 ---" or "1---"
-                        page_header = page_lines[0].strip()
-                        page_num_str = page_header.split('---')[0].strip()
-                        page_num = int(page_num_str)
-                        page_content = '\n'.join(page_lines[1:])
-                        page_texts[page_num] = page_content.lower()  # Lowercase for matching
-                        logger.debug(f"Parsed page {page_num} with {len(page_content)} characters")
-                    except (ValueError, IndexError) as e:
-                        logger.warning(f"Failed to parse page number from: {page_lines[0][:50]} - {e}")
-                        continue
+        # Pattern 2: "Page N" at start of lines
+        elif '\nPage ' in document_text or document_text.startswith('Page '):
+            import re
+            page_matches = list(re.finditer(r'\n(?:Page (\d+))', document_text))
+            logger.info(f"Found {len(page_matches)} page markers using 'Page N' pattern")
+            
+            for i, match in enumerate(page_matches):
+                page_num = int(match.group(1))
+                start_pos = match.end()
+                end_pos = page_matches[i + 1].start() if i + 1 < len(page_matches) else len(document_text)
+                page_content = document_text[start_pos:end_pos].strip().lower()
+                page_texts[page_num] = page_content
+                logger.info(f"Parsed page {page_num} with {len(page_content)} characters")
+        
+        # Pattern 3: No clear page markers - divide into chunks
+        else:
+            logger.warning("No clear page markers found - dividing document into chunks")
+            words = document_text.split()
+            chunk_size = len(words) // 10  # Divide into roughly 10 sections
+            if chunk_size < 100:
+                chunk_size = 100  # Minimum chunk size
+            
+            for i in range(0, len(words), chunk_size):
+                page_num = (i // chunk_size) + 1
+                chunk_words = words[i:i + chunk_size]
+                page_content = ' '.join(chunk_words).lower()
+                page_texts[page_num] = page_content
+                logger.info(f"Created chunk {page_num} with {len(page_content)} characters")
         
         logger.info(f"Successfully parsed {len(page_texts)} pages: {sorted(page_texts.keys())}")
         
         if not page_texts:
-            logger.warning("No pages found in document - may have parsing issue")
-            return []
+            logger.warning("No pages found in document - creating single page")
+            page_texts[1] = document_text.lower()  # Treat entire document as page 1
         
         requirements_with_pages = []
         
