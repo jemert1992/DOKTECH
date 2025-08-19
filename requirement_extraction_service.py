@@ -80,7 +80,7 @@ def extract_requirements_checklist(document_text, num_pages=3):
         """
         
         # Get AI analysis
-        response = answer_document_question(prompt, max_tokens=600)
+        response = answer_document_question(prompt)
         
         if not response:
             logger.warning("No AI response received for requirements checklist extraction")

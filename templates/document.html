@@ -383,7 +383,8 @@ async function executeExtraction() {
             bootstrap.Modal.getInstance(document.getElementById('extractionConfirmModal')).hide();
             
             // Show success message
-            alert(`Successfully extracted ${response.data.pages_extracted} pages containing lender requirements!`);
+            const pageCount = response.data.pages_extracted || response.data.page_numbers?.length || 0;
+            alert(`Successfully extracted ${pageCount} pages containing lender requirements!`);
             
             // Refresh the page to show new sections
             window.location.reload();
