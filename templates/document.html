@@ -56,10 +56,28 @@
     
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header">
+            <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="card-title mb-0">
                     <i class="fas fa-list me-2"></i>Document Sections
                 </h5>
+                {% if sections %}
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-download me-1"></i>Export
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="exportContent('sections', 'pdf')">
+                            <i class="fas fa-file-pdf me-2"></i>PDF Report
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportContent('sections', 'csv')">
+                            <i class="fas fa-file-csv me-2"></i>CSV Data
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportContent('sections', 'json')">
+                            <i class="fas fa-file-code me-2"></i>JSON Export
+                        </a></li>
+                    </ul>
+                </div>
+                {% endif %}
             </div>
             <div class="card-body">
                 {% if sections %}
@@ -86,10 +104,32 @@
         </div>
         
         <div class="card mt-3">
-            <div class="card-header">
+            <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="card-title mb-0">
                     <i class="fas fa-info-circle me-2"></i>Document Info
                 </h5>
+                {% if document.processed %}
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-success dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-download me-1"></i>Export All
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="exportContent('combined', 'pdf')">
+                            <i class="fas fa-file-pdf me-2"></i>Complete Report (PDF)
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportContent('combined', 'json')">
+                            <i class="fas fa-file-code me-2"></i>Full Data (JSON)
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportContent('requirements', 'pdf')">
+                            <i class="fas fa-clipboard-list me-2"></i>Requirements Only (PDF)
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportContent('requirements', 'csv')">
+                            <i class="fas fa-clipboard-list me-2"></i>Requirements (CSV)
+                        </a></li>
+                    </ul>
+                </div>
+                {% endif %}
             </div>
             <div class="card-body">
                 <p><strong>Uploaded:</strong> {{ document.upload_date.strftime('%Y-%m-%d %H:%M') }}</p>
@@ -280,6 +320,8 @@ async function extractLenderRequirementPages() {
         });
         
         if (planResponse.ok && planResponse.data) {
+            // Store plan for export functionality
+            currentExtractionPlan = planResponse.data.extraction_plan;
             // Show confirmation dialog with extraction plan
             showExtractionConfirmation(planResponse.data.extraction_plan);
         } else {
@@ -339,6 +381,21 @@ function showExtractionConfirmation(plan) {
                         </div>
                     </div>
                     <div class="modal-footer">
+                        <div class="me-auto">
+                            <div class="dropdown">
+                                <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    <i class="fas fa-file-export me-1"></i>Export Plan
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" href="#" onclick="exportExtractionPlan('pdf')">
+                                        <i class="fas fa-file-pdf me-2"></i>Export as PDF
+                                    </a></li>
+                                    <li><a class="dropdown-item" href="#" onclick="exportExtractionPlan('json')">
+                                        <i class="fas fa-file-code me-2"></i>Export as JSON
+                                    </a></li>
+                                </ul>
+                            </div>
+                        </div>
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                         <button type="button" class="btn btn-success" onclick="executeExtraction()">
                             <i class="fas fa-download me-1"></i>Extract Pages
@@ -508,6 +565,108 @@ function displayExtractResults(data) {
         resultsDiv.innerHTML = html;
     } else {
         resultsDiv.innerHTML = '<div class="alert alert-warning">No sections found for this query.</div>';
+    }
+}
+
+async function exportContent(exportType, format) {
+    try {
+        // Show loading state
+        const loadingToast = document.createElement('div');
+        loadingToast.className = 'toast position-fixed top-0 end-0 m-3';
+        loadingToast.innerHTML = `
+            <div class="toast-header">
+                <i class="fas fa-download me-2"></i>
+                <strong class="me-auto">Export</strong>
+            </div>
+            <div class="toast-body">
+                <div class="spinner-border spinner-border-sm me-2"></div>
+                Generating ${format.toUpperCase()} export...
+            </div>
+        `;
+        document.body.appendChild(loadingToast);
+        const toast = new bootstrap.Toast(loadingToast);
+        toast.show();
+        
+        // Create download link and trigger download
+        const downloadUrl = `/api/export-${exportType}/${documentId}/${format}`;
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        // Show success message
+        setTimeout(() => {
+            toast.hide();
+            loadingToast.remove();
+            
+            const successToast = document.createElement('div');
+            successToast.className = 'toast position-fixed top-0 end-0 m-3';
+            successToast.innerHTML = `
+                <div class="toast-header">
+                    <i class="fas fa-check-circle text-success me-2"></i>
+                    <strong class="me-auto">Export Complete</strong>
+                </div>
+                <div class="toast-body">
+                    ${exportType.charAt(0).toUpperCase() + exportType.slice(1)} export downloaded successfully!
+                </div>
+            `;
+            document.body.appendChild(successToast);
+            const successBootstrapToast = new bootstrap.Toast(successToast);
+            successBootstrapToast.show();
+            
+            setTimeout(() => {
+                successToast.remove();
+            }, 5000);
+        }, 1000);
+        
+    } catch (error) {
+        console.error('Export error:', error);
+        showErrorAlert('Export Failed', 'Failed to generate export. Please try again.');
+    }
+}
+
+// Global variable to store current extraction plan for export
+let currentExtractionPlan = null;
+
+function exportExtractionPlan(format) {
+    if (!currentExtractionPlan) {
+        showErrorAlert('Export Error', 'No extraction plan available to export');
+        return;
+    }
+    
+    try {
+        const planData = {
+            export_metadata: {
+                export_type: 'extraction_plan',
+                generated_at: new Date().toISOString(),
+                document_name: currentExtractionPlan.document_name,
+                total_requirements: currentExtractionPlan.total_requirements,
+                total_pages: currentExtractionPlan.total_pages
+            },
+            extraction_plan: currentExtractionPlan
+        };
+        
+        if (format === 'json') {
+            // Download as JSON
+            const blob = new Blob([JSON.stringify(planData, null, 2)], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `extraction_plan_${currentExtractionPlan.document_name.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.json`;
+            link.click();
+            window.URL.revokeObjectURL(url);
+            
+        } else if (format === 'pdf') {
+            // For PDF, we'd need to send to backend - for now show as JSON
+            showInfoAlert('PDF Export', 'PDF export functionality will be available soon. Using JSON export for now.');
+            exportExtractionPlan('json');
+        }
+        
+    } catch (error) {
+        console.error('Export plan error:', error);
+        showErrorAlert('Export Failed', 'Failed to export extraction plan');
     }
 }
 

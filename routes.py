@@ -2,6 +2,9 @@ import os
 import time
 import json
 import logging
+import io
+import csv
+from datetime import datetime
 from datetime import datetime
 from flask import render_template, request, jsonify, redirect, url_for, flash, session, send_file
 from werkzeug.utils import secure_filename
@@ -17,6 +20,7 @@ from models import Document, DocumentSection, ChatSession, ChatMessage, User, Le
 from ocr_service import extract_text_from_pdf
 from google_vision_service import vision_service
 from ai_service import analyze_document_structure, extract_section_by_query, answer_document_question, categorize_document
+from export_service import exporter
 from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
 from requirement_extraction_service import extract_comprehensive_requirements
 # Import auth blueprint is handled in auth.py
@@ -1055,6 +1059,345 @@ def execute_extraction(document_id):
         logging.error(f"Execute extraction error: {e}")
         return server_error(f'Execute extraction error: {str(e)}')
 
+
+@app.route('/api/export-sections/<int:document_id>/<export_format>')
+@csrf.exempt
+@limiter.limit("20 per hour")
+@login_required
+@validate_document_access
+def export_document_sections(document_id, export_format):
+    """Export document sections in various formats (pdf, csv, json)."""
+    log_request()
+    
+    try:
+        document = g.document
+        
+        # Get all sections for this document
+        sections = DocumentSection.query.filter_by(document_id=document_id).all()
+        
+        if not sections:
+            return validation_error("No sections available to export")
+        
+        # Validate export format
+        if export_format not in ['pdf', 'csv', 'json']:
+            return validation_error("Invalid export format. Use pdf, csv, or json")
+        
+        document_info = {
+            'name': document.original_filename,
+            'id': document_id
+        }
+        
+        # Generate export content based on format
+        if export_format == 'pdf':
+            content = exporter.export_sections_to_pdf(sections, document.original_filename, "sections")
+            mimetype = 'application/pdf'
+        elif export_format == 'csv':
+            content = exporter.export_sections_to_csv(sections, "sections")
+            mimetype = 'text/csv'
+        else:  # json
+            content = exporter.export_sections_to_json(sections, document_info, "sections")
+            mimetype = 'application/json'
+        
+        filename = exporter.get_export_filename(document.original_filename, "sections", export_format)
+        
+        # Create BytesIO buffer
+        buffer = io.BytesIO(content.encode() if isinstance(content, str) else content)
+        
+        return send_file(
+            buffer,
+            as_attachment=True,
+            download_name=filename,
+            mimetype=mimetype
+        )
+        
+    except Exception as e:
+        logging.error(f"Export sections error: {e}")
+        return server_error(f'Failed to export sections: {str(e)}')
+
+
+@app.route('/api/export-requirements/<int:document_id>/<export_format>')
+@csrf.exempt
+@limiter.limit("20 per hour")
+@login_required
+@validate_document_access
+def export_document_requirements(document_id, export_format):
+    """Export lender requirements in various formats (pdf, csv, json)."""
+    log_request()
+    
+    try:
+        document = g.document
+        
+        # Get all requirements for this document
+        requirements = LenderRequirement.query.filter_by(document_id=document_id).all()
+        
+        if not requirements:
+            return validation_error("No requirements available to export")
+        
+        # Validate export format
+        if export_format not in ['pdf', 'csv', 'json']:
+            return validation_error("Invalid export format. Use pdf, csv, or json")
+        
+        document_info = {
+            'name': document.original_filename,
+            'id': document_id
+        }
+        
+        # Generate export content based on format
+        if export_format == 'pdf':
+            content = exporter.export_sections_to_pdf(requirements, document.original_filename, "requirements")
+            mimetype = 'application/pdf'
+        elif export_format == 'csv':
+            content = exporter.export_sections_to_csv(requirements, "requirements")
+            mimetype = 'text/csv'
+        else:  # json
+            content = exporter.export_sections_to_json(requirements, document_info, "requirements")
+            mimetype = 'application/json'
+        
+        filename = exporter.get_export_filename(document.original_filename, "requirements", export_format)
+        
+        # Create BytesIO buffer
+        buffer = io.BytesIO(content.encode() if isinstance(content, str) else content)
+        
+        return send_file(
+            buffer,
+            as_attachment=True,
+            download_name=filename,
+            mimetype=mimetype
+        )
+        
+    except Exception as e:
+        logging.error(f"Export requirements error: {e}")
+        return server_error(f'Failed to export requirements: {str(e)}')
+
+
+@app.route('/api/export-combined/<int:document_id>/<export_format>')
+@csrf.exempt
+@limiter.limit("15 per hour")
+@login_required
+@validate_document_access
+def export_combined(document_id, export_format):
+    """Export both sections and requirements in a combined format."""
+    log_request()
+    
+    try:
+        document = g.document
+        
+        # Get both sections and requirements
+        sections = DocumentSection.query.filter_by(document_id=document_id).all()
+        requirements = LenderRequirement.query.filter_by(document_id=document_id).all()
+        
+        if not sections and not requirements:
+            return validation_error("No content available to export")
+        
+        # Validate export format
+        if export_format not in ['pdf', 'json']:
+            return validation_error("Combined export only supports pdf and json formats")
+        
+        document_info = {
+            'name': document.original_filename,
+            'id': document_id
+        }
+        
+        combined_data = {
+            'sections': sections,
+            'requirements': requirements
+        }
+        
+        # Generate export content based on format
+        if export_format == 'pdf':
+            content = exporter.export_sections_to_pdf(combined_data, document.original_filename, "combined")
+            mimetype = 'application/pdf'
+        else:  # json
+            export_data = {
+                'export_metadata': {
+                    'export_type': 'combined',
+                    'generated_at': datetime.now().isoformat(),
+                    'document_name': document.original_filename,
+                    'document_id': document_id,
+                    'sections_count': len(sections),
+                    'requirements_count': len(requirements)
+                },
+                'sections': [
+                    {
+                        'title': s.title,
+                        'content': s.content,
+                        'type': s.section_type,
+                        'created_at': s.created_date.isoformat()
+                    } for s in sections
+                ],
+                'requirements': [
+                    {
+                        'id': r.id,
+                        'content': r.requirement_text,
+                        'pages': r.pages_found,
+                        'type': r.requirement_type,
+                        'created_at': r.created_date.isoformat()
+                    } for r in requirements
+                ]
+            }
+            content = json.dumps(export_data, indent=2)
+            mimetype = 'application/json'
+        
+        filename = exporter.get_export_filename(document.original_filename, "combined", export_format)
+        
+        # Create BytesIO buffer
+        buffer = io.BytesIO(content.encode() if isinstance(content, str) else content)
+        
+        return send_file(
+            buffer,
+            as_attachment=True,
+            download_name=filename,
+            mimetype=mimetype
+        )
+        
+    except Exception as e:
+        logging.error(f"Export combined error: {e}")
+        return server_error(f'Failed to export combined data: {str(e)}')
+
+
+@app.route('/api/bulk-export/<export_type>/<export_format>', methods=['POST'])
+@csrf.exempt
+@limiter.limit("10 per hour")  
+@login_required
+def bulk_export_user_data(export_type, export_format):
+    """Export all user's documents data in bulk."""
+    log_request()
+    
+    try:
+        user_id = current_user.id
+        
+        # Validate export type and format
+        valid_types = ['all', 'sections', 'requirements']
+        valid_formats = ['pdf', 'json', 'csv']
+        
+        if export_type not in valid_types:
+            return validation_error(f"Invalid export type. Use: {', '.join(valid_types)}")
+        
+        if export_format not in valid_formats:
+            return validation_error(f"Invalid format. Use: {', '.join(valid_formats)}")
+        
+        # Get all user's documents
+        documents = Document.query.filter_by(user_id=user_id, processed=True).all()
+        
+        if not documents:
+            return validation_error("No processed documents available for export")
+        
+        # Collect data based on export type
+        bulk_data = {
+            'export_metadata': {
+                'export_type': f'bulk_{export_type}',
+                'generated_at': datetime.now().isoformat(),
+                'user_id': user_id,
+                'total_documents': len(documents),
+                'document_names': [doc.original_filename for doc in documents]
+            }
+        }
+        
+        if export_type == 'all' or export_type == 'sections':
+            # Get all sections from all documents
+            sections = []
+            for doc in documents:
+                doc_sections = DocumentSection.query.filter_by(document_id=doc.id).all()
+                sections.extend(doc_sections)
+            
+            bulk_data['sections'] = [
+                {
+                    'document_name': next(d.original_filename for d in documents if d.id == s.document_id),
+                    'title': s.title,
+                    'content': s.content,
+                    'type': s.section_type,
+                    'created_at': s.created_date.isoformat()
+                } for s in sections
+            ]
+        
+        if export_type == 'all' or export_type == 'requirements':
+            # Get all requirements from all documents
+            requirements = []
+            for doc in documents:
+                doc_requirements = LenderRequirement.query.filter_by(document_id=doc.id).all()
+                requirements.extend(doc_requirements)
+            
+            bulk_data['requirements'] = [
+                {
+                    'document_name': next(d.original_filename for d in documents if d.id == r.document_id),
+                    'id': r.id,
+                    'content': r.requirement_text,
+                    'pages': r.pages_found,
+                    'type': r.requirement_type,
+                    'created_at': r.created_date.isoformat()
+                } for r in requirements
+            ]
+        
+        # Generate content based on format
+        if export_format == 'json':
+            content = json.dumps(bulk_data, indent=2)
+            mimetype = 'application/json'
+        elif export_format == 'csv':
+            # Generate CSV for the requested type
+            output = io.StringIO()
+            writer = csv.writer(output)
+            
+            if export_type == 'sections' or (export_type == 'all' and 'sections' in bulk_data):
+                writer.writerow(['Document', 'Section Title', 'Content', 'Type', 'Created Date'])
+                for section in bulk_data.get('sections', []):
+                    writer.writerow([
+                        section['document_name'],
+                        section['title'],
+                        section['content'],
+                        section['type'],
+                        section['created_at']
+                    ])
+            elif export_type == 'requirements' or (export_type == 'all' and 'requirements' in bulk_data):
+                writer.writerow(['Document', 'Requirement ID', 'Content', 'Pages', 'Type', 'Created Date'])
+                for req in bulk_data.get('requirements', []):
+                    writer.writerow([
+                        req['document_name'],
+                        req['id'],
+                        req['content'],
+                        req['pages'],
+                        req['type'],
+                        req['created_at']
+                    ])
+            
+            content = output.getvalue()
+            output.close()
+            mimetype = 'text/csv'
+        else:  # pdf
+            # For PDF, create a comprehensive report
+            all_sections = bulk_data.get('sections', [])
+            all_requirements = bulk_data.get('requirements', [])
+            
+            combined_data = {
+                'sections': all_sections,
+                'requirements': all_requirements
+            }
+            
+            content = exporter.export_sections_to_pdf(
+                combined_data, 
+                f"Bulk Export - {len(documents)} Documents", 
+                "combined"
+            )
+            mimetype = 'application/pdf'
+        
+        # Generate filename
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"bulk_{export_type}_export_{timestamp}.{export_format}"
+        
+        # Create BytesIO buffer
+        buffer = io.BytesIO(content.encode() if isinstance(content, str) else content)
+        
+        return send_file(
+            buffer,
+            as_attachment=True,
+            download_name=filename,
+            mimetype=mimetype
+        )
+        
+    except Exception as e:
+        logging.error(f"Bulk export error: {e}")
+        return server_error(f'Failed to generate bulk export: {str(e)}')
+
+
 def parse_lender_requirements(document_text, ai_response):
     """Parse AI response to extract structured lender requirements with flexible pattern matching."""
     import re
@@ -1145,8 +1488,6 @@ def parse_lender_requirements(document_text, ai_response):
                     'section': 'Document Scan',
                     'page': 'Early Pages'
                 })
-    
-    return requirements
     
     return requirements
     

@@ -103,15 +103,32 @@
                     </button>
                 </div>
                 <div class="col-lg-3 col-md-6">
-                    <button class="btn w-100 h-100 py-3 border-0" 
-                            style="background: linear-gradient(135deg, var(--info), #0891b2); color: white; border-radius: 12px; transition: all 0.3s ease;"
-                            onclick="exportData()"
-                            onmouseover="this.style.transform='translateY(-2px)'"
-                            onmouseout="this.style.transform='translateY(0)'">
-                        <i class="fas fa-download fa-lg mb-2 d-block"></i>
-                        <strong>Export Data</strong>
-                        <small class="d-block mt-1 opacity-75">Download analysis results</small>
-                    </button>
+                    <div class="dropdown w-100">
+                        <button class="btn w-100 h-100 py-3 border-0 dropdown-toggle" 
+                                style="background: linear-gradient(135deg, var(--info), #0891b2); color: white; border-radius: 12px; transition: all 0.3s ease;"
+                                data-bs-toggle="dropdown"
+                                onmouseover="this.style.transform='translateY(-2px)'"
+                                onmouseout="this.style.transform='translateY(0)'">
+                            <i class="fas fa-download fa-lg mb-2 d-block"></i>
+                            <strong>Export Data</strong>
+                            <small class="d-block mt-1 opacity-75">Download analysis results</small>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#" onclick="bulkExport('all', 'pdf')">
+                                <i class="fas fa-file-pdf me-2"></i>All Documents (PDF)
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="bulkExport('all', 'json')">
+                                <i class="fas fa-file-code me-2"></i>All Documents (JSON)
+                            </a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" onclick="bulkExport('sections', 'csv')">
+                                <i class="fas fa-table me-2"></i>All Sections (CSV)
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="bulkExport('requirements', 'csv')">
+                                <i class="fas fa-clipboard-list me-2"></i>All Requirements (CSV)
+                            </a></li>
+                        </ul>
+                    </div>
                 </div>
                 <div class="col-lg-3 col-md-6">
                     <button class="btn w-100 h-100 py-3 border-0" 
@@ -833,7 +850,109 @@ function bulkAnalyze() {
 }
 
 function exportData() {
-    alert('Export feature coming soon!');
+    // This is handled by the dropdown in the Export Data button
+    console.log('Export triggered via dropdown');
+}
+
+async function bulkExport(exportType, format) {
+    try {
+        // Show loading notification
+        const loadingToast = document.createElement('div');
+        loadingToast.className = 'toast position-fixed top-0 end-0 m-3';
+        loadingToast.innerHTML = `
+            <div class="toast-header">
+                <i class="fas fa-download me-2"></i>
+                <strong class="me-auto">Bulk Export</strong>
+            </div>
+            <div class="toast-body">
+                <div class="spinner-border spinner-border-sm me-2"></div>
+                Preparing ${exportType} export in ${format.toUpperCase()} format...
+            </div>
+        `;
+        document.body.appendChild(loadingToast);
+        const toast = new bootstrap.Toast(loadingToast);
+        toast.show();
+        
+        // Call the bulk export API endpoint
+        const response = await fetch(`/api/bulk-export/${exportType}/${format}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            },
+            credentials: 'same-origin'
+        });
+        
+        if (response.ok) {
+            // Get filename from headers or generate one
+            const contentDisposition = response.headers.get('content-disposition');
+            let filename = `bulk_export_${exportType}_${Date.now()}.${format}`;
+            if (contentDisposition) {
+                const filenameMatch = contentDisposition.match(/filename="(.+)"/);
+                if (filenameMatch) {
+                    filename = filenameMatch[1];
+                }
+            }
+            
+            // Download the file
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.click();
+            window.URL.revokeObjectURL(url);
+            
+            // Show success message
+            toast.hide();
+            loadingToast.remove();
+            
+            const successToast = document.createElement('div');
+            successToast.className = 'toast position-fixed top-0 end-0 m-3';
+            successToast.innerHTML = `
+                <div class="toast-header">
+                    <i class="fas fa-check-circle text-success me-2"></i>
+                    <strong class="me-auto">Export Complete</strong>
+                </div>
+                <div class="toast-body">
+                    Bulk ${exportType} export downloaded successfully!
+                </div>
+            `;
+            document.body.appendChild(successToast);
+            const successBootstrapToast = new bootstrap.Toast(successToast);
+            successBootstrapToast.show();
+            
+            setTimeout(() => {
+                successToast.remove();
+            }, 5000);
+            
+        } else {
+            throw new Error('Export failed');
+        }
+        
+    } catch (error) {
+        console.error('Bulk export error:', error);
+        
+        // Show error message
+        const errorToast = document.createElement('div');
+        errorToast.className = 'toast position-fixed top-0 end-0 m-3';
+        errorToast.innerHTML = `
+            <div class="toast-header">
+                <i class="fas fa-exclamation-triangle text-danger me-2"></i>
+                <strong class="me-auto">Export Failed</strong>
+            </div>
+            <div class="toast-body">
+                Failed to generate bulk export. Please try again.
+            </div>
+        `;
+        document.body.appendChild(errorToast);
+        const errorBootstrapToast = new bootstrap.Toast(errorToast);
+        errorBootstrapToast.show();
+        
+        setTimeout(() => {
+            errorToast.remove();
+        }, 5000);
+    }
 }
 
 function showInsights() {
