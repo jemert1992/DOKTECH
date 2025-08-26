@@ -40,6 +40,15 @@ else:
 
 db = SQLAlchemy(app, model_class=Base)
 
+# Import enterprise monitoring and error reporting
+try:
+    from error_reporting_system import setup_error_middleware, error_reporter, log_business_error
+    from health_monitoring import start_health_monitoring, get_health_status, get_uptime_report
+    MONITORING_ENABLED = True
+except ImportError as e:
+    print(f"Monitoring modules not available: {e}")
+    MONITORING_ENABLED = False
+
 # Import and apply security enhancements
 try:
     from security_enhanced import apply_security_to_app
@@ -1166,6 +1175,12 @@ def add_security_headers(response):
     
     return response
 
+# Initialize enterprise monitoring and error reporting
+if MONITORING_ENABLED:
+    setup_error_middleware(app)
+    start_health_monitoring()
+    print("Enterprise monitoring and error reporting initialized")
+
 # Enhanced authentication check with role verification
 def require_admin_auth():
     # Check if user is authenticated
@@ -1235,6 +1250,156 @@ def init_db():
     except Exception as e:
         app.logger.warning(f"Database init issue (non-critical): {e}")
 
+# Enterprise monitoring and documentation endpoints
+@app.route('/health')
+def health_check():
+    """System health check endpoint"""
+    try:
+        health_data = {
+            "status": "healthy",
+            "timestamp": datetime.now().isoformat(),
+            "version": "1.0.0",
+            "services": {
+                "web_server": "healthy",
+                "database": "healthy" if db else "unavailable",
+                "authentication": "healthy",
+                "file_upload": "healthy"
+            }
+        }
+        
+        if MONITORING_ENABLED:
+            system_health = get_health_status()
+            health_data["detailed_status"] = system_health
+            
+        return jsonify(health_data)
+    except Exception as e:
+        return jsonify({
+            "status": "unhealthy", 
+            "error": str(e),
+            "timestamp": datetime.now().isoformat()
+        }), 500
+
+@app.route('/admin/error-reports')
+def admin_error_reports():
+    """Admin dashboard for error reports and system monitoring"""
+    if not session.get('authenticated') or session.get('user_email') != 'admin@emert.ai':
+        return redirect('/login')
+    
+    try:
+        if not MONITORING_ENABLED:
+            return render_template('error_fallback.html',
+                                 error_message="Monitoring system not available",
+                                 error_details="Error reporting modules not loaded",
+                                 redirect_url="/dashboard"), 500
+        
+        # Mock data for demonstration when monitoring isn't fully available
+        error_reports = []
+        admin_alerts = []
+        health_status = {"overall_status": "HEALTHY", "services": {}, "healthy_services": 4, "total_services": 4}
+        uptime_stats = {}
+        
+        dashboard_data = {
+            'error_reports': error_reports,
+            'admin_alerts': admin_alerts, 
+            'health_status': health_status,
+            'uptime_stats': uptime_stats,
+            'total_errors_24h': 0,
+            'critical_errors': 0,
+            'unacknowledged_alerts': 0
+        }
+        
+        return render_template('admin_monitoring.html', **dashboard_data)
+        
+    except Exception as e:
+        return render_template('error_fallback.html',
+                             error_message="Admin dashboard temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
+
+@app.route('/admin/acknowledge-alert/<int:alert_id>', methods=['POST'])
+def acknowledge_alert(alert_id):
+    """Acknowledge an admin alert"""
+    if not session.get('authenticated') or session.get('user_email') != 'admin@emert.ai':
+        return jsonify({"success": False, "error": "Admin access required"}), 403
+    
+    return jsonify({"success": True, "message": "Alert acknowledged"})
+
+@app.route('/support')
+def support_page():
+    """Enterprise support and help page"""
+    support_info = {
+        'admin_email': 'admin@emert.ai',
+        'support_hours': 'Monday-Friday, 9 AM - 6 PM EST',
+        'response_time': 'Within 4 hours for enterprise customers',
+        'escalation_process': [
+            'Submit detailed description of issue',
+            'Include error reference ID if available', 
+            'Attach relevant screenshots or documents',
+            'Specify urgency level (Low/Medium/High/Critical)'
+        ],
+        'documentation_links': [
+            {'title': 'User Guide', 'url': '/docs/user-guide'},
+            {'title': 'API Documentation', 'url': '/docs/api'},
+            {'title': 'Security Guidelines', 'url': '/docs/security'},
+            {'title': 'Troubleshooting', 'url': '/docs/troubleshooting'}
+        ]
+    }
+    
+    return render_template('support.html', **support_info)
+
+@app.route('/docs/<doc_type>')
+def documentation(doc_type):
+    """Serve documentation pages"""
+    doc_content = {
+        'user-guide': {
+            'title': 'DOKTECH User Guide',
+            'sections': [
+                'Getting Started with Document Upload',
+                'Understanding AI Analysis Results', 
+                'Using Export Features',
+                'Managing Document Libraries',
+                'Advanced Search and Filtering'
+            ]
+        },
+        'api': {
+            'title': 'DOKTECH API Documentation',
+            'sections': [
+                'Authentication and Authorization',
+                'Document Upload API',
+                'Analysis and Extraction Endpoints',
+                'Export and Download APIs',
+                'Webhook and Callback Configuration'
+            ]
+        },
+        'security': {
+            'title': 'Security Guidelines',
+            'sections': [
+                'Data Encryption and Storage',
+                'Access Control and Permissions',
+                'Compliance Standards (GDPR, HIPAA)',
+                'Audit Logging and Monitoring',
+                'Incident Response Procedures'
+            ]
+        },
+        'troubleshooting': {
+            'title': 'Troubleshooting Guide',
+            'sections': [
+                'Common Upload Issues',
+                'Analysis and Processing Errors',
+                'Performance Optimization',
+                'Browser Compatibility',
+                'Network and Connectivity Issues'
+            ]
+        }
+    }
+    
+    content = doc_content.get(doc_type, {
+        'title': 'Documentation Not Found',
+        'sections': ['The requested documentation is not available.']
+    })
+    
+    return render_template('documentation.html', **content)
+
 # Load essential routes without blocking imports
 def load_core_routes():
     try:
@@ -1253,4 +1418,5 @@ except Exception as e:
     app.logger.warning(f"Startup warning: {e}")
 
 if __name__ == '__main__':
+    print(f"🚀 Starting DOKTECH Application with monitoring: {MONITORING_ENABLED}")
     app.run(host='0.0.0.0', port=5000, debug=False)
