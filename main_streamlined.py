@@ -736,41 +736,203 @@ def feedback_page():
     # Check authentication
     if not session.get('authenticated'):
         return redirect('/login')
-        
-    # Sample feedback data for demonstration
-    feedback_data = [
-        {
-            "id": 1,
-            "document_id": 1,
-            "feedback_type": "OCR Error",
-            "description": "Misread loan amount as $450,000 instead of $460,000",
-            "severity": "Medium",
-            "status": "Under Review",
-            "created_at": "2025-08-26T10:45:00Z"
-        },
-        {
-            "id": 2,
-            "document_id": 2,
-            "feedback_type": "Extraction Accuracy",
-            "description": "Correctly identified all borrower information fields",
-            "severity": "Low",
-            "status": "Acknowledged",
-            "created_at": "2025-08-26T09:30:00Z"
-        }
-    ]
     
-    analytics = {
-        "total_feedback": len(feedback_data),
-        "accuracy_improvements": 15,
-        "user_satisfaction": 4.2,
-        "common_issues": ["OCR confidence", "Field boundaries", "Multi-page documents"]
+    # Get feedback from session storage (simulating database)
+    feedback_data = session.get('feedback_items', [])
+    
+    # Initialize with sample feedback if none exists
+    if not feedback_data:
+        feedback_data = [
+            {
+                'id': 'FB_001',
+                'feedback_type': 'OCR Accuracy',
+                'description': 'Some handwritten text was not recognized correctly in loan documents',
+                'severity': 'Medium',
+                'status': 'Under Review',
+                'created_at': '2025-08-26T10:15:00Z',
+                'user_email': 'user@example.com',
+                'responses': []
+            },
+            {
+                'id': 'FB_002', 
+                'feedback_type': 'Processing Speed',
+                'description': 'Document processing took longer than expected for large PDF files',
+                'severity': 'Low',
+                'status': 'Completed',
+                'created_at': '2025-08-26T09:30:00Z',
+                'user_email': 'admin@example.com',
+                'responses': [
+                    {
+                        'message': 'Thank you for your feedback. We have optimized our processing pipeline and expect 30% faster processing times.',
+                        'timestamp': '2025-08-26T14:30:00Z',
+                        'admin_user': 'admin@emert.ai'
+                    }
+                ]
+            },
+            {
+                'id': 'FB_003',
+                'feedback_type': 'Feature Request',
+                'description': 'Would like batch processing capability for multiple documents',
+                'severity': 'High',
+                'status': 'Open',
+                'created_at': '2025-08-26T11:45:00Z',
+                'user_email': 'business@example.com',
+                'responses': []
+            },
+            {
+                'id': 'FB_004',
+                'feedback_type': 'Bug Report',
+                'description': 'Chat interface sometimes loses connection during long conversations',
+                'severity': 'High',
+                'status': 'In Progress',
+                'created_at': '2025-08-26T13:20:00Z',
+                'user_email': 'tech@company.com',
+                'responses': [
+                    {
+                        'message': 'We have identified the issue and are implementing a fix. Expected resolution within 48 hours.',
+                        'timestamp': '2025-08-26T15:45:00Z',
+                        'admin_user': 'admin@emert.ai'
+                    }
+                ]
+            }
+        ]
+        session['feedback_items'] = feedback_data
+        session.modified = True
+    
+    # Analytics data for the feedback dashboard
+    analytics_data = {
+        'total_feedback': len(feedback_data),
+        'open_items': len([f for f in feedback_data if f['status'] == 'Open']),
+        'in_progress': len([f for f in feedback_data if f['status'] == 'In Progress']),
+        'completed': len([f for f in feedback_data if f['status'] == 'Completed']),
+        'accuracy_improvements': len([f for f in feedback_data if f['feedback_type'] == 'OCR Accuracy']),
+        'user_satisfaction': '4.2/5.0',
+        'common_issues': [
+            'OCR accuracy on handwritten text',
+            'Processing time for large files',
+            'Batch upload functionality',
+            'Export format options'
+        ]
     }
     
-    return render_template('feedback.html', feedback_data=feedback_data, analytics=analytics)
+    try:
+        return render_template('feedback.html', 
+                             feedback_data=feedback_data,
+                             analytics=analytics_data)
+    except Exception as e:
+        return render_template('error_fallback.html',
+                             error_message="Feedback dashboard temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
 @app.route('/feedback-dashboard')
 def feedback_dashboard():
     return feedback_page()  # Use same data as feedback page
+
+# Interactive feedback management routes
+@app.route('/feedback/reply/<feedback_id>', methods=['POST'])
+def reply_to_feedback(feedback_id):
+    # Check authentication
+    if not session.get('authenticated'):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    
+    try:
+        reply_message = request.json.get('message', '').strip()
+        if not reply_message:
+            return jsonify({"success": False, "error": "Reply message is required"}), 400
+        
+        # Get current feedback items
+        feedback_items = session.get('feedback_items', [])
+        
+        # Find the feedback item
+        for item in feedback_items:
+            if item['id'] == feedback_id:
+                # Add reply to responses
+                if 'responses' not in item:
+                    item['responses'] = []
+                
+                from datetime import datetime
+                new_response = {
+                    'message': reply_message,
+                    'timestamp': datetime.now().isoformat(),
+                    'admin_user': session.get('user_email', 'admin@emert.ai')
+                }
+                item['responses'].append(new_response)
+                
+                # Update status if it was Open
+                if item['status'] == 'Open':
+                    item['status'] = 'In Progress'
+                
+                session.modified = True
+                return jsonify({
+                    "success": True, 
+                    "message": "Reply sent successfully",
+                    "response": new_response
+                })
+        
+        return jsonify({"success": False, "error": "Feedback item not found"}), 404
+        
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/feedback/status/<feedback_id>', methods=['POST'])
+def update_feedback_status(feedback_id):
+    # Check authentication
+    if not session.get('authenticated'):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    
+    try:
+        new_status = request.json.get('status', '').strip()
+        valid_statuses = ['Open', 'In Progress', 'Under Review', 'Completed', 'Closed']
+        
+        if new_status not in valid_statuses:
+            return jsonify({"success": False, "error": "Invalid status"}), 400
+        
+        # Get current feedback items
+        feedback_items = session.get('feedback_items', [])
+        
+        # Find and update the feedback item
+        for item in feedback_items:
+            if item['id'] == feedback_id:
+                item['status'] = new_status
+                session.modified = True
+                return jsonify({
+                    "success": True,
+                    "message": f"Status updated to {new_status}",
+                    "new_status": new_status
+                })
+        
+        return jsonify({"success": False, "error": "Feedback item not found"}), 404
+        
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/feedback/delete/<feedback_id>', methods=['POST'])
+def delete_feedback(feedback_id):
+    # Check authentication
+    if not session.get('authenticated'):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    
+    try:
+        # Get current feedback items
+        feedback_items = session.get('feedback_items', [])
+        
+        # Find and remove the feedback item
+        original_count = len(feedback_items)
+        feedback_items = [item for item in feedback_items if item['id'] != feedback_id]
+        
+        if len(feedback_items) < original_count:
+            session['feedback_items'] = feedback_items
+            session.modified = True
+            return jsonify({
+                "success": True,
+                "message": "Feedback item deleted successfully"
+            })
+        else:
+            return jsonify({"success": False, "error": "Feedback item not found"}), 404
+            
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/settings')
 def settings_page():
