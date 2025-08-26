@@ -40,8 +40,14 @@ else:
 
 db = SQLAlchemy(app, model_class=Base)
 
-# Disable CSRF for now to fix template loading
-# csrf = CSRFProtect(app)
+# Import and apply security enhancements
+try:
+    from security_enhanced import apply_security_to_app
+    security_manager = apply_security_to_app(app)
+    app.logger.info("Security enhancements applied")
+except ImportError:
+    app.logger.warning("Security enhancements not available")
+    security_manager = None
 
 # Add template context variables
 @app.context_processor
@@ -1129,18 +1135,95 @@ def update_api_keys():
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
-# API routes
-@app.route('/api/documents')
-def api_documents():
-    try:
-        from models import Document
-        documents = Document.query.limit(20).all()
-        return jsonify({
-            "success": True,
-            "documents": [{"id": d.id, "filename": d.filename, "processed": d.processed} for d in documents]
-        })
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)})
+# Security headers implementation
+@app.after_request
+def add_security_headers(response):
+    # Content Security Policy
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' cdn.jsdelivr.net cdnjs.cloudflare.com; "
+        "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; "
+        "font-src 'self' fonts.gstatic.com cdnjs.cloudflare.com; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self';"
+    )
+    
+    # Security headers
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['X-XSS-Protection'] = '1; mode=block'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    
+    # HSTS for production (only add if HTTPS)
+    if request.is_secure:
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    
+    # Remove server information
+    response.headers.pop('Server', None)
+    
+    return response
+
+# Enhanced authentication check with role verification
+def require_admin_auth():
+    # Check if user is authenticated
+    if not session.get('authenticated'):
+        return False
+    
+    # Verify admin role - only admin@emert.ai allowed
+    user_email = session.get('user_email', '')
+    if user_email != 'admin@emert.ai':
+        app.logger.warning(f"Unauthorized access attempt from {user_email}")
+        return False
+        
+    return True
+
+# Enhanced error handling to prevent information disclosure
+@app.errorhandler(404)
+def not_found(error):
+    return render_template('error_fallback.html',
+                         error_message="Page Not Found",
+                         error_details="The requested resource could not be found.",
+                         redirect_url="/dashboard"), 404
+
+@app.errorhandler(403)
+def forbidden(error):
+    return render_template('error_fallback.html',
+                         error_message="Access Forbidden",
+                         error_details="You don't have permission to access this resource.",
+                         redirect_url="/dashboard"), 403
+
+@app.errorhandler(500)
+def internal_error(error):
+    # Log error without exposing sensitive details
+    app.logger.error(f"Internal error on {request.url}: {str(error)}")
+    return render_template('error_fallback.html',
+                         error_message="Internal Server Error",
+                         error_details="A server error occurred. Please try again later.",
+                         redirect_url="/dashboard"), 500
+
+# Essential security controls
+@app.before_request
+def basic_security():
+    # Admin-only access enforcement
+    if request.endpoint and request.endpoint not in ['login', 'static']:
+        if request.endpoint in ['settings', 'dashboard', 'documents', 'chat', 'analytics']:
+            if not session.get('authenticated') or session.get('user_email') != 'admin@emert.ai':
+                return redirect('/login')
+
+@app.context_processor
+def inject_csrf_token():
+    import secrets
+    if 'csrf_token' not in session:
+        session['csrf_token'] = secrets.token_hex(16)
+    return dict(csrf_token=session['csrf_token'])
+
+# Security function for admin authentication
+def check_admin_auth():
+    return (session.get('authenticated') and 
+            session.get('user_email') == 'admin@emert.ai')
 
 # Initialize database tables safely
 def init_db():
