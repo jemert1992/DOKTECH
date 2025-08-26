@@ -549,21 +549,109 @@ def chat_interface():
     # Check authentication
     if not session.get('authenticated'):
         return redirect('/login')
-    return render_template('chat_sessions.html')
+    
+    # Get available documents for chat
+    uploaded_docs = session.get('uploaded_documents', [])
+    processed_docs = [doc for doc in uploaded_docs if doc.get('processed', False)]
+    
+    # Sample chat sessions for demonstration
+    sample_chat_sessions = [
+        {
+            'id': 'chat_1001',
+            'document_id': 1001,
+            'document_name': 'Loan_Package_Smith.pdf',
+            'last_message': 'What is the loan amount mentioned in this document?',
+            'last_response': 'Based on my analysis, the loan amount is $350,000 as specified in the loan application section.',
+            'created_at': '2025-08-26T10:45:00Z',
+            'message_count': 12,
+            'status': 'active'
+        },
+        {
+            'id': 'chat_1002', 
+            'document_id': 1002,
+            'document_name': 'Appraisal_Report_123Main.pdf',
+            'last_message': 'What is the appraised value of the property?',
+            'last_response': 'The property has been appraised at $420,000, which represents the fair market value as of the inspection date.',
+            'created_at': '2025-08-26T09:30:00Z',
+            'message_count': 8,
+            'status': 'active'
+        }
+    ]
+    
+    # Combine processed uploaded docs with sample sessions
+    all_available_docs = processed_docs + [
+        {'id': 1001, 'filename': 'Loan_Package_Smith.pdf', 'processed': True, 'document_type': 'Loan Package'},
+        {'id': 1002, 'filename': 'Appraisal_Report_123Main.pdf', 'processed': True, 'document_type': 'Appraisal Report'}
+    ]
+    
+    try:
+        return render_template('chat_sessions.html', 
+                             chat_sessions=sample_chat_sessions,
+                             available_documents=all_available_docs,
+                             total_sessions=len(sample_chat_sessions),
+                             has_processed_docs=len(all_available_docs) > 0)
+    except Exception as e:
+        return render_template('error_fallback.html',
+                             error_message="Chat sessions temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
 @app.route('/chat/<int:document_id>')
 def chat_with_document(document_id):
     # Check authentication
     if not session.get('authenticated'):
         return redirect('/login')
-    return render_template('chat_sessions.html', document_id=document_id)
+    
+    # Sample conversation for demo
+    sample_conversation = [
+        {
+            'type': 'user',
+            'message': 'What are the key details in this document?',
+            'timestamp': '2025-08-26T10:30:00Z'
+        },
+        {
+            'type': 'assistant',
+            'message': 'I\'ve analyzed your document and found several key sections:\n\n• **Borrower Information**: John Smith, SSN ending in 1234\n• **Loan Details**: $350,000 conventional loan at 6.5% interest\n• **Property Information**: 123 Main Street, valued at $420,000\n• **Income Verification**: Annual income of $85,000\n\nWould you like me to elaborate on any specific section?',
+            'timestamp': '2025-08-26T10:30:15Z'
+        },
+        {
+            'type': 'user', 
+            'message': 'What is the debt-to-income ratio?',
+            'timestamp': '2025-08-26T10:32:00Z'
+        },
+        {
+            'type': 'assistant',
+            'message': 'Based on the loan amount of $350,000 and the borrower\'s annual income of $85,000, the debt-to-income ratio is approximately 28%. This is well within acceptable lending standards, which typically require ratios below 43%.\n\nThe calculation: Monthly loan payment (~$2,212) ÷ Monthly gross income ($7,083) = 31.2% DTI ratio.',
+            'timestamp': '2025-08-26T10:32:20Z'
+        }
+    ]
+    
+    # Mock document info
+    document_info = {
+        'id': document_id,
+        'filename': f'Document_{document_id}.pdf',
+        'document_type': 'Loan Package',
+        'processed': True,
+        'confidence_score': 0.94
+    }
+    
+    try:
+        return render_template('chat_interface.html',
+                             document=document_info,
+                             conversation=sample_conversation,
+                             document_id=document_id)
+    except Exception as e:
+        return render_template('error_fallback.html',
+                             error_message="Chat interface temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/chat"), 500
 
 @app.route('/chat-sessions')
 def chat_sessions_page():
     # Check authentication
     if not session.get('authenticated'):
         return redirect('/login')
-    return render_template('chat_sessions.html')
+    return chat_interface()  # Use same functionality as main chat route
 
 @app.route('/extractions')
 def extractions_page():
