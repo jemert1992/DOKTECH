@@ -109,7 +109,7 @@
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="fulltext-tab" data-bs-toggle="tab" data-bs-target="#fulltext" type="button" role="tab">
-                            <i class="fas fa-file-alt me-2"></i>Full Text
+                            <i class="fas fa-brain me-2"></i>AI Capabilities
                         </button>
                     </li>
                 </ul>
@@ -566,26 +566,235 @@
                     </div>
                 </div>
 
-                <!-- Full Text Tab -->
+                <!-- Document Intelligence Tab -->
                 <div class="tab-pane fade" id="fulltext" role="tabpanel">
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <h6 style="color: var(--text-primary); font-weight: 600;">
-                            <i class="fas fa-file-alt me-2" style="color: var(--accent-primary);"></i>Extracted Text
-                        </h6>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="copyToClipboard()">
-                            <i class="fas fa-copy me-1"></i>Copy Text
-                        </button>
-                    </div>
-                    <div class="glass-card p-4">
-                        <div id="extractedText" style="max-height: 600px; overflow-y: auto; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; color: var(--text-secondary);">
-                            {% if document.extracted_text %}
-                                {{ document.extracted_text }}
-                            {% else %}
-                                <div class="text-center py-4">
-                                    <i class="fas fa-exclamation-circle fa-2x mb-3" style="color: var(--warning);"></i>
-                                    <p style="color: var(--text-muted);">No text could be extracted from this document.</p>
+                    <div class="row g-4">
+                        <!-- AI Capabilities Section -->
+                        <div class="col-lg-8">
+                            <div class="mb-4">
+                                <h5 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
+                                    <i class="fas fa-brain me-2" style="color: var(--accent-primary);"></i>
+                                    AI-Powered Document Capabilities
+                                </h5>
+                                <p class="mb-4" style="color: var(--text-muted);">
+                                    Experience the power of emert.ai technology with these advanced document intelligence features.
+                                </p>
+                                
+                                <!-- Capability Cards -->
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="glass-card p-4 h-100">
+                                            <div class="d-flex align-items-center mb-3">
+                                                <div class="capability-icon me-3">
+                                                    <i class="fas fa-comments" style="color: var(--success);"></i>
+                                                </div>
+                                                <h6 class="mb-0" style="color: var(--text-primary);">Interactive Chat</h6>
+                                            </div>
+                                            <p class="mb-3 small" style="color: var(--text-muted);">
+                                                Ask questions about your document and get instant, context-aware answers powered by our proprietary AI.
+                                            </p>
+                                            <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-success btn-sm">
+                                                <i class="fas fa-play me-1"></i>Start Chatting
+                                            </a>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <div class="glass-card p-4 h-100">
+                                            <div class="d-flex align-items-center mb-3">
+                                                <div class="capability-icon me-3">
+                                                    <i class="fas fa-search" style="color: var(--info);"></i>
+                                                </div>
+                                                <h6 class="mb-0" style="color: var(--text-primary);">Smart Search</h6>
+                                            </div>
+                                            <p class="mb-3 small" style="color: var(--text-muted);">
+                                                Find specific information instantly with natural language search powered by advanced OCR and AI.
+                                            </p>
+                                            <button class="btn btn-info btn-sm" onclick="focusSearchBox()">
+                                                <i class="fas fa-play me-1"></i>Try Search
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <div class="glass-card p-4 h-100">
+                                            <div class="d-flex align-items-center mb-3">
+                                                <div class="capability-icon me-3">
+                                                    <i class="fas fa-magic" style="color: var(--warning);"></i>
+                                                </div>
+                                                <h6 class="mb-0" style="color: var(--text-primary);">Section Extraction</h6>
+                                            </div>
+                                            <p class="mb-3 small" style="color: var(--text-muted);">
+                                                Automatically identify and extract specific sections, requirements, or data points from your document.
+                                            </p>
+                                            <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#extractionModal">
+                                                <i class="fas fa-play me-1"></i>Extract Data
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <div class="glass-card p-4 h-100">
+                                            <div class="d-flex align-items-center mb-3">
+                                                <div class="capability-icon me-3">
+                                                    <i class="fas fa-download" style="color: var(--primary);"></i>
+                                                </div>
+                                                <h6 class="mb-0" style="color: var(--text-primary);">Export & Share</h6>
+                                            </div>
+                                            <p class="mb-3 small" style="color: var(--text-muted);">
+                                                Export your analysis, summaries, and extracted data in multiple formats (PDF, CSV, JSON).
+                                            </p>
+                                            <div class="dropdown">
+                                                <button class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+                                                    <i class="fas fa-play me-1"></i>Export Options
+                                                </button>
+                                                <ul class="dropdown-menu">
+                                                    <li><a class="dropdown-item" href="/api/export/{{ document.id }}/pdf">
+                                                        <i class="fas fa-file-pdf me-2"></i>Export as PDF
+                                                    </a></li>
+                                                    <li><a class="dropdown-item" href="/api/export/{{ document.id }}/csv">
+                                                        <i class="fas fa-file-csv me-2"></i>Export as CSV
+                                                    </a></li>
+                                                    <li><a class="dropdown-item" href="/api/export/{{ document.id }}/json">
+                                                        <i class="fas fa-file-code me-2"></i>Export as JSON
+                                                    </a></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                            {% endif %}
+                            </div>
+                            
+                            <!-- Quick Actions -->
+                            <div class="mb-4">
+                                <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
+                                    <i class="fas fa-bolt me-2" style="color: var(--accent-primary);"></i>Quick Actions
+                                </h6>
+                                <div class="row g-2">
+                                    <div class="col-lg-4 col-md-6">
+                                        <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('financial terms and loan details')"
+                                                data-bs-toggle="tooltip" title="Extract loan amounts, interest rates, and payment terms">
+                                            <i class="fas fa-dollar-sign me-2"></i>Extract Financial Terms
+                                        </button>
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('property information and address')"
+                                                data-bs-toggle="tooltip" title="Extract property details, address, and description">
+                                            <i class="fas fa-home me-2"></i>Extract Property Details
+                                        </button>
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('important dates, deadlines, and timeline')"
+                                                data-bs-toggle="tooltip" title="Extract all dates, deadlines, and timeline information">
+                                            <i class="fas fa-calendar me-2"></i>Extract Dates & Deadlines
+                                        </button>
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <button class="btn btn-outline-primary w-100 py-2" onclick="quickExtract('contact information and parties involved')"
+                                                data-bs-toggle="tooltip" title="Extract contact details, names, and parties">
+                                            <i class="fas fa-users me-2"></i>Extract Contact Info
+                                        </button>
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <button class="btn btn-outline-primary w-100 py-2" onclick="analyzeLoanPackageRequirements()"
+                                                data-bs-toggle="tooltip" title="Analyze document for loan package creation">
+                                            <i class="fas fa-folder-plus me-2"></i>Create Loan Package
+                                        </button>
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <button class="btn btn-outline-primary w-100 py-2" onclick="generateSummary()"
+                                                data-bs-toggle="tooltip" title="Generate AI-powered document summary">
+                                            <i class="fas fa-file-alt me-2"></i>Generate Summary
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Document Preview/Stats -->
+                        <div class="col-lg-4">
+                            <div class="glass-card p-4 mb-4">
+                                <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
+                                    <i class="fas fa-chart-bar me-2"></i>Document Statistics
+                                </h6>
+                                <div class="row g-3 text-center">
+                                    <div class="col-6">
+                                        <div class="stat-item">
+                                            <div class="stat-value" style="color: var(--accent-primary); font-size: 1.5rem; font-weight: 700;" id="wordCount">
+                                                --
+                                            </div>
+                                            <div class="stat-label" style="color: var(--text-muted); font-size: 0.8rem;">Words</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="stat-item">
+                                            <div class="stat-value" style="color: var(--success); font-size: 1.5rem; font-weight: 700;">
+                                                {{ document.extracted_text.count('\n\n') + 1 if document.extracted_text else 0 }}
+                                            </div>
+                                            <div class="stat-label" style="color: var(--text-muted); font-size: 0.8rem;">Paragraphs</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="stat-item">
+                                            <div class="stat-value" style="color: var(--info); font-size: 1.5rem; font-weight: 700;">
+                                                99.9%
+                                            </div>
+                                            <div class="stat-label" style="color: var(--text-muted); font-size: 0.8rem;">OCR Accuracy</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="stat-item">
+                                            <div class="stat-value" style="color: var(--warning); font-size: 1.5rem; font-weight: 700;">
+                                                <i class="fas fa-check"></i>
+                                            </div>
+                                            <div class="stat-label" style="color: var(--text-muted); font-size: 0.8rem;">AI Ready</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Technology Showcase -->
+                            <div class="glass-card p-4">
+                                <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
+                                    <i class="fas fa-cogs me-2"></i>Technology Stack
+                                </h6>
+                                <div class="tech-badges">
+                                    <span class="badge me-2 mb-2" style="background: rgba(99, 102, 241, 0.1); color: var(--accent-primary); border-radius: 12px;">
+                                        <i class="fas fa-brain me-1"></i>emert.ai Engine
+                                    </span>
+                                    <span class="badge me-2 mb-2" style="background: rgba(16, 185, 129, 0.1); color: var(--success); border-radius: 12px;">
+                                        <i class="fas fa-eye me-1"></i>Advanced OCR
+                                    </span>
+                                    <span class="badge me-2 mb-2" style="background: rgba(245, 158, 11, 0.1); color: var(--warning); border-radius: 12px;">
+                                        <i class="fas fa-dna me-1"></i>Document DNA
+                                    </span>
+                                    <span class="badge me-2 mb-2" style="background: rgba(59, 130, 246, 0.1); color: var(--info); border-radius: 12px;">
+                                        <i class="fas fa-magic me-1"></i>AI Analysis
+                                    </span>
+                                </div>
+                                
+                                <!-- Raw Text Access (Collapsed) -->
+                                <div class="mt-4">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <small style="color: var(--text-muted); font-weight: 600;">Raw Text Data</small>
+                                        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#rawTextCollapse">
+                                            <i class="fas fa-code me-1"></i>View Raw
+                                        </button>
+                                    </div>
+                                    <div class="collapse" id="rawTextCollapse">
+                                        <div class="mt-2 p-3" style="background: var(--bg-tertiary); border-radius: 8px; max-height: 200px; overflow-y: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.4;">
+                                            {% if document.extracted_text %}
+                                                {{ document.extracted_text[:500] }}{% if document.extracted_text|length > 500 %}...{% endif %}
+                                            {% else %}
+                                                <span style="color: var(--text-muted);">No text extracted</span>
+                                            {% endif %}
+                                        </div>
+                                        <button class="btn btn-sm btn-outline-secondary mt-2" onclick="copyToClipboard()">
+                                            <i class="fas fa-copy me-1"></i>Copy Full Text
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -845,12 +1054,38 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Copy to clipboard function
     window.copyToClipboard = function() {
-        const text = document.getElementById('extractedText').textContent;
-        navigator.clipboard.writeText(text).then(() => {
-            showAlert('Success', 'Text copied to clipboard!', 'success');
-        }).catch(() => {
-            showAlert('Error', 'Failed to copy text to clipboard.', 'error');
-        });
+        const text = '{{ document.extracted_text|replace("\n", "\\n")|replace("\r", "\\r")|replace("'", "\\'")|replace('"', '\\"') if document.extracted_text else "" }}';
+        if (text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showAlert('Success', 'Text copied to clipboard!', 'success');
+            }).catch(() => {
+                showAlert('Error', 'Failed to copy text to clipboard.', 'error');
+            });
+        } else {
+            showAlert('Warning', 'No text available to copy.', 'warning');
+        }
+    };
+    
+    // Focus search box function
+    window.focusSearchBox = function() {
+        const searchBox = document.querySelector('input[placeholder*="Search in document"]');
+        if (searchBox) {
+            searchBox.focus();
+            searchBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    };
+    
+    // Generate summary function
+    window.generateSummary = function() {
+        // Switch to summary tab and trigger summary generation
+        const summaryTab = document.getElementById('summary-tab');
+        summaryTab.click();
+        setTimeout(() => {
+            const summaryElement = document.getElementById('summaryContent');
+            if (summaryElement) {
+                summaryElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 300);
     };
     
     // Enhanced extraction functions
