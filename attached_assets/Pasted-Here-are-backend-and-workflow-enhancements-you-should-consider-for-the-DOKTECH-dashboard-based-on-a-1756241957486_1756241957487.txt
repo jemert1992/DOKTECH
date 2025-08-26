@@ -1,0 +1,52 @@
+Here are backend and workflow enhancements you should consider for the DOKTECH dashboard, based on a detailed review and live interaction:
+
+Backend/API & Workflow Issues Noted:
+
+No extractions detected: The "Extractions" interface says "No Extractions Yet" despite multiple processed documents. The backend should auto-extract key data points (especially for popular types like lender packages or legal docs) and persist them to this section.
+
+No identified sections: Even for lengthy documents (e.g., Fidelity sample statement), the system reports "No sections identified yet." Implement or improve backend logic for automatic document sectioning, including headings, tables, major content breaks, and summarize results per section.
+
+Feedback dashboard error: Persistent errors loading the feedback dashboard point to missing or broken API endpoints. Ensure a robust feedback collection, retrieval, and analytics system for user and system-generated feedback.
+
+Inconsistent analytics/metrics: The analytics display works but often lacks actionable, per-user, and per-document insights. Provide breakdowns such as most common errors, slowest batches, extraction success/failure rates, and actionable tips for each.
+
+Bulk export edge cases: Bulk export sometimes fails ("Failed to generate bulk export. Please try again.") despite small batches and normal usage patterns. Improve error messaging, logging, and support for retry/resume.
+
+Document filtering and state: Filters (document type, status, date, sort) sometimes reset or show zero results. Ensure backend APIs accurately and efficiently support complex filtering, especially for large uploads.
+
+Extraction package creation: While the UI mentions creating extraction packages, none are found. Expose backend endpoints to create, persist, and view these packages for selected documents.
+
+AI Chat session persistence: Although previous chats are shown, it’s unclear if chat context/history is fully maintained per document over time. Store chat history per document and make APIs for retrieval and semantic search in conversations.
+
+Enhancements to Implement:
+
+Auto extraction API: After processing, documents should be parsed for relevant entities/fields based on type/industry, with results saved for fast retrieval and analytics.
+
+Sectional and contextual analytics: Provide endpoints for identifying and returning document "sections," aggregating errors, summarizing content, and correlating extractions to analytics and chat results.
+
+Comprehensive logging/reporting: All backend actions (uploads, extractions, exports, errors) should be logged and queryable by user and admin endpoints.
+
+Advanced feedback engine: Develop endpoints to collect structured (ratings, error reports) and unstructured (textual) feedback at multiple workflow points (upload, extraction, export, chat).
+
+Robust state management APIs: Fix any point-in-time inconsistencies across dashboard, document, and analytics states, and ensure UI properly reflects backend state transitions at all times.
+
+Bulk API operations: Make all core actions (analysis, export, deletion, feedback submission) available as bulk/batchable operations.
+
+Quick Wins:
+
+Patch dashboard feedback-loader error.
+
+Surface "Extraction Package" API; auto-create for all processed docs.
+
+Ensure chat and analysis results from existing docs appear instantly in Extraction and Analytics views.
+
+Major Feature Opportunities:
+
+API for scheduled/cyclic re-processing of documents as AI models improve.
+
+Real-time analytics WebSocket endpoint for monitoring AI extraction/conversation activity.
+
+Smart notifications about processing success/failure, required user actions, and document insights.
+
+Summary
+The frontend is advanced and mostly fluid, but key value features (structured extraction, package creation, feedback pipeline, bulk operations, and analytics-actionability loop) are bottlenecked on backend completion or reliability. Improving these will dramatically lift user experience, insight generation, and product stickiness.
