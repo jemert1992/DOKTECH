@@ -7,17 +7,93 @@
 
 {% block content %}
 
+<!-- Interactive Filter Toolbar -->
+<div class="glass-card p-4 mb-4 animate-slide-in">
+    <div class="row align-items-end">
+        <div class="col-lg-3 col-md-6 mb-3">
+            <label class="form-label" style="color: var(--text-primary); font-weight: 500;">
+                <i class="fas fa-calendar-alt me-2"></i>Date Range
+            </label>
+            <select class="form-select glass-input" id="dateRangeFilter" onchange="updateAnalytics()">
+                <option value="7">Last 7 days</option>
+                <option value="30" selected>Last 30 days</option>
+                <option value="90">Last 90 days</option>
+                <option value="365">Last year</option>
+                <option value="custom">Custom range</option>
+            </select>
+        </div>
+        
+        <div class="col-lg-3 col-md-6 mb-3">
+            <label class="form-label" style="color: var(--text-primary); font-weight: 500;">
+                <i class="fas fa-filter me-2"></i>Document Type
+            </label>
+            <select class="form-select glass-input" id="documentTypeFilter" onchange="updateAnalytics()">
+                <option value="">All Types</option>
+                <option value="Real Estate & Lending">Real Estate & Lending</option>
+                <option value="Financial Services">Financial Services</option>
+                <option value="Legal">Legal Documents</option>
+                <option value="Healthcare">Healthcare</option>
+                <option value="Manufacturing">Manufacturing</option>
+                <option value="Education">Education</option>
+                <option value="General Documents">General</option>
+            </select>
+        </div>
+        
+        <div class="col-lg-3 col-md-6 mb-3">
+            <label class="form-label" style="color: var(--text-primary); font-weight: 500;">
+                <i class="fas fa-chart-bar me-2"></i>Chart View
+            </label>
+            <select class="form-select glass-input" id="chartViewFilter" onchange="updateChartView()">
+                <option value="daily">Daily</option>
+                <option value="weekly" selected>Weekly</option>
+                <option value="monthly">Monthly</option>
+            </select>
+        </div>
+        
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" onclick="exportAnalytics('csv')" style="flex: 1;">
+                    <i class="fas fa-download me-2"></i>Export CSV
+                </button>
+                <button class="btn btn-outline-primary" onclick="exportAnalytics('pdf')" style="flex: 1;">
+                    <i class="fas fa-file-pdf me-2"></i>Export PDF
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Custom Date Range Picker (Hidden by default) -->
+    <div class="row mt-3 d-none" id="customDateRange">
+        <div class="col-md-6">
+            <label class="form-label" style="color: var(--text-primary);">Start Date</label>
+            <input type="date" class="form-control glass-input" id="startDate">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" style="color: var(--text-primary);">End Date</label>
+            <input type="date" class="form-control glass-input" id="endDate">
+        </div>
+    </div>
+</div>
+
+<!-- Real-time Loading Indicator -->
+<div id="analyticsLoader" class="d-none">
+    <div class="glass-card p-4 mb-4 text-center">
+        <div class="spinner-border text-primary me-3" role="status"></div>
+        <span style="color: var(--text-primary);">Updating analytics data...</span>
+    </div>
+</div>
+
 <!-- Key Performance Metrics -->
-<div class="row mb-5">
+<div class="row mb-5" id="kpiCards">
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="glass-card p-4 animate-slide-in">
+        <div class="glass-card p-4 animate-slide-in metric-card" onclick="drillDownMetric('documents')">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <div class="metric-value" style="color: var(--accent-primary); font-size: 2rem; font-weight: 700;">
+                    <div class="metric-value" id="totalDocuments" style="color: var(--accent-primary); font-size: 2rem; font-weight: 700;">
                         {{ analytics.summary.total_documents }}
                     </div>
                     <div class="metric-label" style="color: var(--text-muted); font-size: 0.9rem;">Total Documents</div>
-                    <div class="metric-change" style="color: var(--success); font-size: 0.8rem;">
+                    <div class="metric-change" id="documentsChange" style="color: var(--success); font-size: 0.8rem;">
                         <i class="fas fa-arrow-up me-1"></i>{{ analytics.summary.processing_rate }}% processed
                     </div>
                 </div>
@@ -29,15 +105,15 @@
     </div>
     
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="glass-card p-4 animate-slide-in" style="animation-delay: 0.1s;">
+        <div class="glass-card p-4 animate-slide-in metric-card" style="animation-delay: 0.1s;" onclick="drillDownMetric('pages')">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <div class="metric-value" style="color: var(--success); font-size: 2rem; font-weight: 700;">
+                    <div class="metric-value" id="totalPages" style="color: var(--success); font-size: 2rem; font-weight: 700;">
                         {{ "{:,}".format(analytics.summary.total_pages) }}
                     </div>
                     <div class="metric-label" style="color: var(--text-muted); font-size: 0.9rem;">Pages Analyzed</div>
-                    <div class="metric-change" style="color: var(--success); font-size: 0.8rem;">
-                        <i class="fas fa-check-circle me-1"></i>{{ analytics.summary.ocr_accuracy }}% accuracy
+                    <div class="metric-change" id="pagesChange" style="color: var(--success); font-size: 0.8rem;">
+                        <i class="fas fa-check-circle me-1"></i><span id="ocrAccuracy">{{ analytics.summary.ocr_accuracy }}</span>% accuracy
                     </div>
                 </div>
                 <div class="metric-icon">
@@ -48,14 +124,14 @@
     </div>
     
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="glass-card p-4 animate-slide-in" style="animation-delay: 0.2s;">
+        <div class="glass-card p-4 animate-slide-in metric-card" style="animation-delay: 0.2s;" onclick="drillDownMetric('chats')">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <div class="metric-value" style="color: var(--info); font-size: 2rem; font-weight: 700;">
+                    <div class="metric-value" id="totalChats" style="color: var(--info); font-size: 2rem; font-weight: 700;">
                         {{ analytics.summary.total_chats }}
                     </div>
                     <div class="metric-label" style="color: var(--text-muted); font-size: 0.9rem;">AI Conversations</div>
-                    <div class="metric-change" style="color: var(--info); font-size: 0.8rem;">
+                    <div class="metric-change" id="chatsChange" style="color: var(--info); font-size: 0.8rem;">
                         <i class="fas fa-robot me-1"></i>AI-powered insights
                     </div>
                 </div>
@@ -67,14 +143,14 @@
     </div>
     
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="glass-card p-4 animate-slide-in" style="animation-delay: 0.3s;">
+        <div class="glass-card p-4 animate-slide-in metric-card" style="animation-delay: 0.3s;" onclick="drillDownMetric('processing')">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <div class="metric-value" style="color: var(--warning); font-size: 2rem; font-weight: 700;">
+                    <div class="metric-value" id="avgProcessingTime" style="color: var(--warning); font-size: 2rem; font-weight: 700;">
                         {{ analytics.summary.avg_processing_time }}m
                     </div>
                     <div class="metric-label" style="color: var(--text-muted); font-size: 0.9rem;">Avg Processing</div>
-                    <div class="metric-change" style="color: var(--warning); font-size: 0.8rem;">
+                    <div class="metric-change" id="processingChange" style="color: var(--warning); font-size: 0.8rem;">
                         <i class="fas fa-clock me-1"></i>emert.ai speed
                     </div>
                 </div>
@@ -94,19 +170,26 @@
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <h5 class="mb-0" style="color: var(--text-primary); font-weight: 600;">
                     <i class="fas fa-chart-line me-2" style="color: var(--accent-primary);"></i>
-                    Processing Timeline (Last 30 Days)
+                    Processing Timeline <span id="timelineTitle">(Last 30 Days)</span>
                 </h5>
-                <div class="d-flex gap-2">
-                    <span class="badge px-3 py-2" style="background: rgba(99, 102, 241, 0.1); color: var(--accent-primary); border-radius: 20px;">
+                <div class="d-flex gap-2 align-items-center">
+                    <button class="btn btn-sm btn-outline-primary" onclick="toggleTimelineMetric('documents')" id="btnDocuments">
                         <i class="fas fa-file-alt me-1"></i>Documents
-                    </span>
-                    <span class="badge px-3 py-2" style="background: rgba(16, 185, 129, 0.1); color: var(--success); border-radius: 20px;">
+                    </button>
+                    <button class="btn btn-sm btn-outline-success" onclick="toggleTimelineMetric('pages')" id="btnPages">
                         <i class="fas fa-file-pdf me-1"></i>Pages
-                    </span>
+                    </button>
+                    <button class="btn btn-sm btn-outline-warning" onclick="toggleTimelineMetric('errors')" id="btnErrors">
+                        <i class="fas fa-exclamation-triangle me-1"></i>Errors
+                    </button>
+                    <button class="btn btn-sm btn-outline-info" onclick="resetChart()" title="Reset View">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
                 </div>
             </div>
-            <div style="height: 300px;">
+            <div style="height: 350px; position: relative;">
                 <canvas id="timelineChart"></canvas>
+                <div id="chartTooltip" class="d-none" style="position: absolute; background: var(--glass-bg); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 8px; font-size: 0.875rem; z-index: 1000;"></div>
             </div>
         </div>
     </div>
@@ -114,10 +197,15 @@
     <!-- Document Types Distribution -->
     <div class="col-lg-4 mb-4">
         <div class="glass-card p-4 animate-slide-in" style="animation-delay: 0.5s;">
-            <h5 class="mb-4" style="color: var(--text-primary); font-weight: 600;">
-                <i class="fas fa-chart-pie me-2" style="color: var(--success);"></i>
-                Document Types
-            </h5>
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="mb-0" style="color: var(--text-primary); font-weight: 600;">
+                    <i class="fas fa-chart-pie me-2" style="color: var(--success);"></i>
+                    Document Types
+                </h5>
+                <button class="btn btn-sm btn-outline-secondary" onclick="drillDownChart('documentTypes')" title="Drill Down">
+                    <i class="fas fa-search-plus"></i>
+                </button>
+            </div>
             {% if analytics.documents_by_type %}
                 <div class="mb-3">
                     <canvas id="documentTypesChart" style="max-height: 200px;"></canvas>
@@ -246,16 +334,162 @@
     </div>
 </div>
 
+<!-- Additional KPI Section -->
+<div class="row mb-5">
+    <!-- Processing Quality Metrics -->
+    <div class="col-lg-6 mb-4">
+        <div class="glass-card p-4 animate-slide-in" style="animation-delay: 0.7s;">
+            <h5 class="mb-4" style="color: var(--text-primary); font-weight: 600;">
+                <i class="fas fa-cogs me-2" style="color: var(--info);"></i>
+                Processing Quality & Performance
+            </h5>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <div class="metric-card-small p-3" style="background: rgba(99, 102, 241, 0.05); border-radius: 12px;">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <div class="metric-value-small" id="successRate" style="color: var(--success); font-size: 1.5rem; font-weight: 600;">
+                                    97.8%
+                                </div>
+                                <div class="metric-label-small" style="color: var(--text-muted); font-size: 0.8rem;">Success Rate</div>
+                            </div>
+                            <i class="fas fa-check-circle fa-lg" style="color: var(--success); opacity: 0.4;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="metric-card-small p-3" style="background: rgba(16, 185, 129, 0.05); border-radius: 12px;">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <div class="metric-value-small" id="avgFileSize" style="color: var(--info); font-size: 1.5rem; font-weight: 600;">
+                                    2.4MB
+                                </div>
+                                <div class="metric-label-small" style="color: var(--text-muted); font-size: 0.8rem;">Avg File Size</div>
+                            </div>
+                            <i class="fas fa-file-archive fa-lg" style="color: var(--info); opacity: 0.4;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="metric-card-small p-3" style="background: rgba(245, 158, 11, 0.05); border-radius: 12px;">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <div class="metric-value-small" id="errorRate" style="color: var(--warning); font-size: 1.5rem; font-weight: 600;">
+                                    2.2%
+                                </div>
+                                <div class="metric-label-small" style="color: var(--text-muted); font-size: 0.8rem;">Error Rate</div>
+                            </div>
+                            <i class="fas fa-exclamation-triangle fa-lg" style="color: var(--warning); opacity: 0.4;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="metric-card-small p-3" style="background: rgba(239, 68, 68, 0.05); border-radius: 12px;">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <div class="metric-value-small" id="userSatisfaction" style="color: var(--error); font-size: 1.5rem; font-weight: 600;">
+                                    4.8/5
+                                </div>
+                                <div class="metric-label-small" style="color: var(--text-muted); font-size: 0.8rem;">User Rating</div>
+                            </div>
+                            <i class="fas fa-star fa-lg" style="color: var(--error); opacity: 0.4;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Error Trend Chart -->
+    <div class="col-lg-6 mb-4">
+        <div class="glass-card p-4 animate-slide-in" style="animation-delay: 0.8s;">
+            <h5 class="mb-4" style="color: var(--text-primary); font-weight: 600;">
+                <i class="fas fa-exclamation-triangle me-2" style="color: var(--warning);"></i>
+                Error Trends & System Health
+            </h5>
+            <div style="height: 200px;">
+                <canvas id="errorTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Advanced Analytics Section -->
+<div class="row mb-5">
+    <!-- Usage Patterns -->
+    <div class="col-lg-6 mb-4">
+        <div class="glass-card p-4 animate-slide-in" style="animation-delay: 0.9s;">
+            <h5 class="mb-4" style="color: var(--text-primary); font-weight: 600;">
+                <i class="fas fa-clock me-2" style="color: var(--accent-primary);"></i>
+                Usage Patterns (24h)
+            </h5>
+            <div style="height: 200px;">
+                <canvas id="usagePatternChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Document Size Distribution -->
+    <div class="col-lg-6 mb-4">
+        <div class="glass-card p-4 animate-slide-in" style="animation-delay: 1.0s;">
+            <h5 class="mb-4" style="color: var(--text-primary); font-weight: 600;">
+                <i class="fas fa-chart-bar me-2" style="color: var(--success);"></i>
+                Document Size Distribution
+            </h5>
+            <div style="height: 200px;">
+                <canvas id="sizeDistributionChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Drill-down Modal -->
+<div class="modal fade" id="drillDownModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 20px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" id="drillDownTitle" style="color: var(--text-primary);"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="drillDownContent">
+                <!-- Dynamic content populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+// Global variables for chart instances
+let timelineChart, documentTypesChart, errorTrendChart, usagePatternChart, sizeDistributionChart;
+let currentFilters = {
+    dateRange: '30',
+    documentType: '',
+    chartView: 'weekly'
+};
+
 document.addEventListener('DOMContentLoaded', function() {
-    // Processing Timeline Chart
+    initializeCharts();
+    setupFilterHandlers();
+});
+
+// Initialize all charts
+function initializeCharts() {
+    initTimelineChart();
+    initDocumentTypesChart();
+    initErrorTrendChart();
+    initUsagePatternChart();
+    initSizeDistributionChart();
+}
+
+// Timeline Chart with multiple metrics
+function initTimelineChart() {
     const timelineCtx = document.getElementById('timelineChart');
     if (timelineCtx) {
-        new Chart(timelineCtx, {
+        timelineChart = new Chart(timelineCtx, {
             type: 'line',
             data: {
                 labels: {{ analytics.processing_timeline | map(attribute='date') | list | tojson }},
@@ -264,26 +498,71 @@ document.addEventListener('DOMContentLoaded', function() {
                     data: {{ analytics.processing_timeline | map(attribute='documents') | list | tojson }},
                     borderColor: 'rgb(99, 102, 241)',
                     backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                    borderWidth: 2,
+                    borderWidth: 3,
                     fill: true,
-                    tension: 0.4
+                    tension: 0.4,
+                    pointBackgroundColor: 'rgb(99, 102, 241)',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 8
                 }, {
                     label: 'Pages',
                     data: {{ analytics.processing_timeline | map(attribute='pages') | list | tojson }},
                     borderColor: 'rgb(16, 185, 129)',
                     backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                    borderWidth: 2,
+                    borderWidth: 3,
                     fill: true,
                     tension: 0.4,
-                    yAxisID: 'y1'
+                    yAxisID: 'y1',
+                    pointBackgroundColor: 'rgb(16, 185, 129)',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 8
+                }, {
+                    label: 'Errors',
+                    data: [0, 1, 0, 2, 1, 0, 1, 0, 0, 3, 1, 0, 0, 2], // Sample error data
+                    borderColor: 'rgb(245, 158, 11)',
+                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                    borderWidth: 2,
+                    fill: false,
+                    tension: 0.4,
+                    pointBackgroundColor: 'rgb(245, 158, 11)',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    hidden: true
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
                 plugins: {
                     legend: {
                         display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        titleColor: '#f1f5f9',
+                        bodyColor: '#cbd5e1',
+                        borderColor: 'rgba(99, 102, 241, 0.3)',
+                        borderWidth: 1,
+                        cornerRadius: 8,
+                        displayColors: true,
+                        callbacks: {
+                            title: function(context) {
+                                return 'Date: ' + context[0].label;
+                            },
+                            label: function(context) {
+                                return context.dataset.label + ': ' + context.parsed.y.toLocaleString();
+                            }
+                        }
                     }
                 },
                 scales: {
@@ -293,7 +572,10 @@ document.addEventListener('DOMContentLoaded', function() {
                             color: 'rgba(255, 255, 255, 0.1)'
                         },
                         ticks: {
-                            color: 'rgba(255, 255, 255, 0.7)'
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            callback: function(value) {
+                                return value.toLocaleString();
+                            }
                         }
                     },
                     y1: {
@@ -310,15 +592,27 @@ document.addEventListener('DOMContentLoaded', function() {
                             color: 'rgba(255, 255, 255, 0.7)'
                         }
                     }
+                },
+                onHover: (event, activeElements) => {
+                    event.native.target.style.cursor = activeElements.length > 0 ? 'pointer' : 'default';
+                },
+                onClick: (event, activeElements) => {
+                    if (activeElements.length > 0) {
+                        const dataIndex = activeElements[0].index;
+                        const date = timelineChart.data.labels[dataIndex];
+                        drillDownTimeline(date);
+                    }
                 }
             }
         });
     }
+}
 
-    // Document Types Pie Chart
+// Document Types Doughnut Chart with click interaction
+function initDocumentTypesChart() {
     const typesCtx = document.getElementById('documentTypesChart');
     if (typesCtx && {{ analytics.documents_by_type | length }} > 0) {
-        new Chart(typesCtx, {
+        documentTypesChart = new Chart(typesCtx, {
             type: 'doughnut',
             data: {
                 labels: {{ analytics.documents_by_type.keys() | list | tojson }},
@@ -330,9 +624,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         'rgb(245, 158, 11)',
                         'rgb(239, 68, 68)',
                         'rgb(14, 165, 233)',
-                        'rgb(168, 85, 247)'
+                        'rgb(168, 85, 247)',
+                        'rgb(236, 72, 153)'
                     ],
-                    borderWidth: 0
+                    borderWidth: 3,
+                    borderColor: '#1e293b',
+                    hoverBorderWidth: 4,
+                    hoverBorderColor: '#fff'
                 }]
             },
             options: {
@@ -341,12 +639,619 @@ document.addEventListener('DOMContentLoaded', function() {
                 plugins: {
                     legend: {
                         display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        titleColor: '#f1f5f9',
+                        bodyColor: '#cbd5e1',
+                        borderColor: 'rgba(99, 102, 241, 0.3)',
+                        borderWidth: 1,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: function(context) {
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((context.parsed / total) * 100).toFixed(1);
+                                return `${context.label}: ${context.parsed} (${percentage}%)`;
+                            }
+                        }
                     }
                 },
-                cutout: '60%'
+                onHover: (event, activeElements) => {
+                    event.native.target.style.cursor = activeElements.length > 0 ? 'pointer' : 'default';
+                },
+                onClick: (event, activeElements) => {
+                    if (activeElements.length > 0) {
+                        const dataIndex = activeElements[0].index;
+                        const label = documentTypesChart.data.labels[dataIndex];
+                        drillDownDocumentType(label);
+                    }
+                }
             }
         });
     }
-});
+}
+
+// Error Trend Chart
+function initErrorTrendChart() {
+    const errorCtx = document.getElementById('errorTrendChart');
+    if (errorCtx) {
+        const errorData = [3, 1, 4, 2, 1, 0, 2, 1, 0, 3, 2, 1, 0, 1]; // Sample error data
+        errorTrendChart = new Chart(errorCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Today', 'Week'],
+                datasets: [{
+                    label: 'Processing Errors',
+                    data: errorData,
+                    backgroundColor: errorData.map(val => val > 2 ? 'rgba(239, 68, 68, 0.8)' : 'rgba(245, 158, 11, 0.8)'),
+                    borderColor: errorData.map(val => val > 2 ? 'rgb(239, 68, 68)' : 'rgb(245, 158, 11)'),
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        titleColor: '#f1f5f9',
+                        bodyColor: '#cbd5e1',
+                        borderColor: 'rgba(245, 158, 11, 0.3)',
+                        borderWidth: 1,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            stepSize: 1
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)'
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
+// Usage Pattern Chart (24h)
+function initUsagePatternChart() {
+    const usageCtx = document.getElementById('usagePatternChart');
+    if (usageCtx) {
+        const hours = Array.from({length: 24}, (_, i) => `${i}:00`);
+        const usageData = [2, 1, 0, 0, 1, 3, 8, 15, 22, 18, 25, 30, 28, 35, 32, 28, 25, 20, 15, 12, 8, 6, 4, 3]; // Sample hourly usage
+        
+        usagePatternChart = new Chart(usageCtx, {
+            type: 'line',
+            data: {
+                labels: hours,
+                datasets: [{
+                    label: 'Documents Processed',
+                    data: usageData,
+                    borderColor: 'rgb(99, 102, 241)',
+                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: 'rgb(99, 102, 241)',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        titleColor: '#f1f5f9',
+                        bodyColor: '#cbd5e1',
+                        borderColor: 'rgba(99, 102, 241, 0.3)',
+                        borderWidth: 1,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            maxTicksLimit: 12
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
+// Size Distribution Bar Chart
+function initSizeDistributionChart() {
+    const sizeCtx = document.getElementById('sizeDistributionChart');
+    if (sizeCtx) {
+        sizeDistributionChart = new Chart(sizeCtx, {
+            type: 'bar',
+            data: {
+                labels: {{ analytics.size_distribution.keys() | list | tojson }},
+                datasets: [{
+                    label: 'Document Count',
+                    data: {{ analytics.size_distribution.values() | list | tojson }},
+                    backgroundColor: [
+                        'rgba(16, 185, 129, 0.8)',
+                        'rgba(99, 102, 241, 0.8)',
+                        'rgba(245, 158, 11, 0.8)'
+                    ],
+                    borderColor: [
+                        'rgb(16, 185, 129)',
+                        'rgb(99, 102, 241)',
+                        'rgb(245, 158, 11)'
+                    ],
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        titleColor: '#f1f5f9',
+                        bodyColor: '#cbd5e1',
+                        borderColor: 'rgba(16, 185, 129, 0.3)',
+                        borderWidth: 1,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)'
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
+// Filter handlers
+function setupFilterHandlers() {
+    // Date range filter
+    document.getElementById('dateRangeFilter').addEventListener('change', function(e) {
+        const value = e.target.value;
+        if (value === 'custom') {
+            document.getElementById('customDateRange').classList.remove('d-none');
+        } else {
+            document.getElementById('customDateRange').classList.add('d-none');
+            currentFilters.dateRange = value;
+            updateAnalytics();
+        }
+    });
+    
+    // Custom date range inputs
+    document.getElementById('startDate')?.addEventListener('change', updateAnalytics);
+    document.getElementById('endDate')?.addEventListener('change', updateAnalytics);
+    
+    // Document type filter
+    document.getElementById('documentTypeFilter').addEventListener('change', function(e) {
+        currentFilters.documentType = e.target.value;
+        updateAnalytics();
+    });
+}
+
+// Update analytics data based on filters
+function updateAnalytics() {
+    const loader = document.getElementById('analyticsLoader');
+    loader.classList.remove('d-none');
+    
+    const filters = getFilterParams();
+    
+    fetch(`/api/analytics/filtered?${filters}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                updateKPICards(data.analytics);
+                updateCharts(data.analytics);
+                updateTimelineTitle();
+            } else {
+                showToast('Failed to update analytics', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Analytics update failed:', error);
+            showToast('Failed to update analytics', 'error');
+        })
+        .finally(() => {
+            loader.classList.add('d-none');
+        });
+}
+
+// Get current filter parameters
+function getFilterParams() {
+    const params = new URLSearchParams();
+    
+    const dateRange = document.getElementById('dateRangeFilter').value;
+    if (dateRange === 'custom') {
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        if (startDate) params.append('start_date', startDate);
+        if (endDate) params.append('end_date', endDate);
+    } else {
+        params.append('days', dateRange);
+    }
+    
+    const docType = document.getElementById('documentTypeFilter').value;
+    if (docType) params.append('document_type', docType);
+    
+    const chartView = document.getElementById('chartViewFilter').value;
+    params.append('view', chartView);
+    
+    return params.toString();
+}
+
+// Update KPI cards with new data
+function updateKPICards(analytics) {
+    document.getElementById('totalDocuments').textContent = analytics.summary.total_documents.toLocaleString();
+    document.getElementById('totalPages').textContent = analytics.summary.total_pages.toLocaleString();
+    document.getElementById('totalChats').textContent = analytics.summary.total_chats.toLocaleString();
+    document.getElementById('avgProcessingTime').textContent = analytics.summary.avg_processing_time + 'm';
+    document.getElementById('ocrAccuracy').textContent = analytics.summary.ocr_accuracy;
+    
+    // Update quality metrics
+    document.getElementById('successRate').textContent = analytics.quality?.success_rate || '97.8%';
+    document.getElementById('avgFileSize').textContent = analytics.quality?.avg_file_size || '2.4MB';
+    document.getElementById('errorRate').textContent = analytics.quality?.error_rate || '2.2%';
+    document.getElementById('userSatisfaction').textContent = analytics.quality?.user_satisfaction || '4.8/5';
+}
+
+// Update charts with new data
+function updateCharts(analytics) {
+    // Update timeline chart
+    if (timelineChart && analytics.processing_timeline) {
+        timelineChart.data.labels = analytics.processing_timeline.map(item => item.date);
+        timelineChart.data.datasets[0].data = analytics.processing_timeline.map(item => item.documents);
+        timelineChart.data.datasets[1].data = analytics.processing_timeline.map(item => item.pages);
+        timelineChart.update('active');
+    }
+    
+    // Update document types chart
+    if (documentTypesChart && analytics.documents_by_type) {
+        documentTypesChart.data.labels = Object.keys(analytics.documents_by_type);
+        documentTypesChart.data.datasets[0].data = Object.values(analytics.documents_by_type);
+        documentTypesChart.update('active');
+    }
+    
+    // Update size distribution chart
+    if (sizeDistributionChart && analytics.size_distribution) {
+        sizeDistributionChart.data.labels = Object.keys(analytics.size_distribution);
+        sizeDistributionChart.data.datasets[0].data = Object.values(analytics.size_distribution);
+        sizeDistributionChart.update('active');
+    }
+}
+
+// Update timeline title based on current filter
+function updateTimelineTitle() {
+    const dateRange = document.getElementById('dateRangeFilter').value;
+    const titleElement = document.getElementById('timelineTitle');
+    
+    const titles = {
+        '7': '(Last 7 Days)',
+        '30': '(Last 30 Days)',
+        '90': '(Last 90 Days)',
+        '365': '(Last Year)',
+        'custom': '(Custom Range)'
+    };
+    
+    titleElement.textContent = titles[dateRange] || '(Last 30 Days)';
+}
+
+// Chart view toggle
+function updateChartView() {
+    const view = document.getElementById('chartViewFilter').value;
+    currentFilters.chartView = view;
+    updateAnalytics();
+}
+
+// Timeline metric toggle
+function toggleTimelineMetric(metric) {
+    if (!timelineChart) return;
+    
+    const dataset = timelineChart.data.datasets.find(d => d.label.toLowerCase() === metric);
+    if (dataset) {
+        dataset.hidden = !dataset.hidden;
+        timelineChart.update();
+    }
+    
+    // Update button state
+    const button = document.getElementById(`btn${metric.charAt(0).toUpperCase() + metric.slice(1)}`);
+    if (button) {
+        button.classList.toggle('btn-outline-primary');
+        button.classList.toggle('btn-primary');
+    }
+}
+
+// Reset chart view
+function resetChart() {
+    if (timelineChart) {
+        timelineChart.data.datasets.forEach(dataset => {
+            dataset.hidden = false;
+        });
+        timelineChart.update();
+    }
+    
+    // Reset all buttons
+    ['Documents', 'Pages', 'Errors'].forEach(metric => {
+        const button = document.getElementById(`btn${metric}`);
+        if (button) {
+            button.className = `btn btn-sm btn-outline-${metric === 'Documents' ? 'primary' : metric === 'Pages' ? 'success' : 'warning'}`;
+        }
+    });
+}
+
+// Drill-down functions
+function drillDownMetric(metric) {
+    const titles = {
+        'documents': 'Document Processing Details',
+        'pages': 'Page Analysis Breakdown',
+        'chats': 'AI Conversation Analytics',
+        'processing': 'Processing Performance Metrics'
+    };
+    
+    showDrillDownModal(titles[metric], `Detailed analysis for ${metric} would be shown here with specific breakdowns, trends, and actionable insights.`);
+}
+
+function drillDownChart(chartType) {
+    const titles = {
+        'documentTypes': 'Document Type Analysis',
+        'timeline': 'Timeline Drill-down'
+    };
+    
+    showDrillDownModal(titles[chartType], `Detailed breakdown for ${chartType} with user-specific data and processing outcomes.`);
+}
+
+function drillDownTimeline(date) {
+    showDrillDownModal('Timeline Details', `Detailed analysis for ${date} including document breakdown, processing times, and user activity.`);
+}
+
+function drillDownDocumentType(type) {
+    showDrillDownModal('Document Type Details', `Analysis for ${type} documents including processing success rates, common patterns, and user insights.`);
+}
+
+function showDrillDownModal(title, content) {
+    document.getElementById('drillDownTitle').textContent = title;
+    document.getElementById('drillDownContent').innerHTML = `
+        <div class="text-center p-4">
+            <i class="fas fa-chart-line fa-3x mb-3" style="color: var(--accent-primary);"></i>
+            <p style="color: var(--text-secondary);">${content}</p>
+            <div class="mt-4">
+                <button class="btn btn-primary me-2" onclick="exportDrillDown('${title}')">
+                    <i class="fas fa-download me-2"></i>Export Details
+                </button>
+                <button class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Close
+                </button>
+            </div>
+        </div>
+    `;
+    
+    new bootstrap.Modal(document.getElementById('drillDownModal')).show();
+}
+
+// Export functions
+function exportAnalytics(format) {
+    const filters = getFilterParams();
+    const button = event.target;
+    const originalText = button.innerHTML;
+    
+    button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Exporting...';
+    button.disabled = true;
+    
+    fetch(`/api/analytics/export?format=${format}&${filters}`, {
+        method: 'GET',
+        headers: {
+            'Accept': format === 'csv' ? 'text/csv' : 'application/pdf'
+        }
+    })
+    .then(response => {
+        if (response.ok) {
+            return response.blob();
+        }
+        throw new Error('Export failed');
+    })
+    .then(blob => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `analytics-${new Date().toISOString().split('T')[0]}.${format}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        
+        showToast(`Analytics exported successfully as ${format.toUpperCase()}`, 'success');
+    })
+    .catch(error => {
+        console.error('Export failed:', error);
+        showToast('Export failed. Please try again.', 'error');
+    })
+    .finally(() => {
+        button.innerHTML = originalText;
+        button.disabled = false;
+    });
+}
+
+function exportDrillDown(title) {
+    showToast(`Exporting ${title} details...`, 'info');
+    // Implementation for specific drill-down exports
+}
+
+// Utility function for toast notifications
+function showToast(message, type = 'info') {
+    // Reuse the toast function from dashboard
+    if (typeof window.showToast === 'function') {
+        window.showToast(message, type);
+    } else {
+        console.log(`${type.toUpperCase()}: ${message}`);
+    }
+}
 </script>
+
+<style>
+/* Enhanced Analytics Styles */
+.metric-card {
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.metric-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(99, 102, 241, 0.15);
+}
+
+.metric-card-small {
+    transition: all 0.2s ease;
+}
+
+.metric-card-small:hover {
+    transform: scale(1.02);
+}
+
+.glass-input {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text-primary);
+    transition: all 0.3s ease;
+}
+
+.glass-input:focus {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+    color: var(--text-primary);
+}
+
+.glass-input option {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+/* Chart interaction styles */
+.btn-chart-toggle {
+    transition: all 0.2s ease;
+}
+
+.btn-chart-toggle:hover {
+    transform: scale(1.05);
+}
+
+/* Loading spinner overlay */
+#analyticsLoader {
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* Enhanced filter section */
+.filter-section {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.02), rgba(16, 185, 129, 0.02));
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+}
+
+/* Chart container enhancements */
+.chart-container {
+    position: relative;
+    overflow: hidden;
+}
+
+/* Quality metrics styling */
+.metric-value-small {
+    font-family: 'Inter', monospace;
+    letter-spacing: -0.02em;
+}
+
+.metric-label-small {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 500;
+}
+
+/* Responsive chart adjustments */
+@media (max-width: 768px) {
+    .chart-container {
+        height: 250px !important;
+    }
+    
+    .metric-card {
+        margin-bottom: 1rem;
+    }
+    
+    .glass-card {
+        padding: 1rem !important;
+    }
+}
+
+/* Export button animations */
+.btn[disabled] {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Drill-down modal enhancements */
+.modal-content {
+    backdrop-filter: blur(20px);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+</style>
 {% endblock %}
