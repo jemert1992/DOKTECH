@@ -1790,6 +1790,321 @@ def get_performance_metrics():
         logger.error(f"Error getting performance metrics: {e}")
         return server_error('Failed to get performance metrics')
 
+# ===============================
+# FEEDBACK & ACTIVE LEARNING ROUTES  
+# ===============================
+
+@app.route('/api/feedback/ocr', methods=['POST'])
+@login_required
+@limiter.limit("50 per hour")
+def submit_ocr_feedback():
+    """Submit OCR correction feedback."""
+    try:
+        data = request.get_json()
+        if not data:
+            return validation_error('No feedback data provided')
+        
+        required_fields = ['document_id', 'original_text', 'corrected_text']
+        for field in required_fields:
+            if field not in data:
+                return validation_error(f'Missing required field: {field}')
+        
+        from feedback_service import feedback_service
+        result = feedback_service.submit_ocr_feedback(
+            document_id=data['document_id'],
+            user_id=current_user.id,
+            feedback_data=data
+        )
+        
+        if result['success']:
+            return api_success({
+                'message': result['message'],
+                'feedback_id': result['feedback_id']
+            })
+        else:
+            return validation_error(result['error'])
+            
+    except Exception as e:
+        logger.error(f"OCR feedback submission error: {e}")
+        return server_error('Failed to submit OCR feedback')
+
+@app.route('/api/feedback/extraction', methods=['POST'])
+@login_required
+@limiter.limit("50 per hour")
+def submit_extraction_feedback():
+    """Submit extraction field correction feedback."""
+    try:
+        data = request.get_json()
+        if not data:
+            return validation_error('No feedback data provided')
+        
+        required_fields = ['document_id', 'field_name', 'corrected_value']
+        for field in required_fields:
+            if field not in data:
+                return validation_error(f'Missing required field: {field}')
+        
+        from feedback_service import feedback_service
+        result = feedback_service.submit_extraction_feedback(
+            document_id=data['document_id'],
+            user_id=current_user.id,
+            feedback_data=data
+        )
+        
+        if result['success']:
+            return api_success({
+                'message': result['message'],
+                'feedback_id': result['feedback_id']
+            })
+        else:
+            return validation_error(result['error'])
+            
+    except Exception as e:
+        logger.error(f"Extraction feedback submission error: {e}")
+        return server_error('Failed to submit extraction feedback')
+
+@app.route('/api/feedback/document/<int:document_id>', methods=['GET'])
+@login_required
+def get_document_feedback(document_id):
+    """Get all feedback for a specific document."""
+    try:
+        from feedback_service import feedback_service
+        result = feedback_service.get_document_feedback(document_id, current_user.id)
+        
+        if result['success']:
+            return api_success(result)
+        else:
+            return validation_error(result['error'])
+            
+    except Exception as e:
+        logger.error(f"Get document feedback error: {e}")
+        return server_error('Failed to get document feedback')
+
+@app.route('/api/feedback/analytics', methods=['GET'])
+@login_required
+def get_feedback_analytics():
+    """Get feedback analytics for the user."""
+    try:
+        days = request.args.get('days', 30, type=int)
+        
+        from feedback_service import feedback_service
+        result = feedback_service.get_feedback_analytics(current_user.id, days)
+        
+        if result['success']:
+            return api_success(result['analytics'])
+        else:
+            return validation_error(result['error'])
+            
+    except Exception as e:
+        logger.error(f"Feedback analytics error: {e}")
+        return server_error('Failed to get feedback analytics')
+
+@app.route('/api/feedback/export', methods=['POST'])
+@login_required
+@limiter.limit("10 per hour")
+def export_feedback_data():
+    """Export feedback data for analysis."""
+    try:
+        data = request.get_json()
+        export_format = data.get('format', 'csv').lower()
+        days = data.get('days', 30)
+        
+        if export_format not in ['csv', 'json']:
+            return validation_error('Invalid export format. Use csv or json.')
+        
+        from feedback_service import feedback_service
+        from models import OCRFeedback, ExtractionFeedback, Document
+        from datetime import datetime, timedelta
+        
+        # Get user's feedback data
+        end_date = datetime.utcnow()
+        start_date = end_date - timedelta(days=days)
+        
+        user_docs = Document.query.filter(
+            Document.user_id == current_user.id,
+            Document.upload_date >= start_date
+        ).all()
+        doc_ids = [doc.id for doc in user_docs]
+        
+        if not doc_ids:
+            return api_success({
+                'message': 'No feedback data found for export',
+                'export_url': None
+            })
+        
+        # Get feedback data
+        ocr_feedback = OCRFeedback.query.filter(
+            OCRFeedback.document_id.in_(doc_ids)
+        ).all()
+        
+        extraction_feedback = ExtractionFeedback.query.filter(
+            ExtractionFeedback.document_id.in_(doc_ids)
+        ).all()
+        
+        if export_format == 'csv':
+            import csv
+            import io
+            
+            output = io.StringIO()
+            writer = csv.writer(output)
+            
+            # Write headers
+            writer.writerow([
+                'Type', 'Document ID', 'Document Name', 'Field/Page', 'Original Value', 
+                'Corrected Value', 'Reason', 'Severity/Impact', 'Status', 'Created At'
+            ])
+            
+            # Write OCR feedback
+            for fb in ocr_feedback:
+                document = Document.query.get(fb.document_id)
+                writer.writerow([
+                    'OCR',
+                    fb.document_id,
+                    document.original_filename if document else 'Unknown',
+                    f"Page {fb.page_number}" if fb.page_number else 'Unknown',
+                    fb.original_text[:100] + '...' if len(fb.original_text) > 100 else fb.original_text,
+                    fb.corrected_text[:100] + '...' if len(fb.corrected_text) > 100 else fb.corrected_text,
+                    fb.correction_reason,
+                    fb.severity,
+                    fb.status,
+                    fb.created_at.isoformat()
+                ])
+            
+            # Write extraction feedback
+            for fb in extraction_feedback:
+                document = Document.query.get(fb.document_id)
+                writer.writerow([
+                    'Extraction',
+                    fb.document_id,
+                    document.original_filename if document else 'Unknown',
+                    fb.field_name,
+                    fb.original_value,
+                    fb.corrected_value,
+                    fb.correction_reason,
+                    fb.business_impact,
+                    fb.status,
+                    fb.created_at.isoformat()
+                ])
+            
+            csv_content = output.getvalue()
+            output.close()
+            
+            # Return CSV as response
+            response = make_response(csv_content)
+            response.headers['Content-Type'] = 'text/csv'
+            response.headers['Content-Disposition'] = f'attachment; filename=feedback_export_{current_user.id}_{datetime.now().strftime("%Y%m%d")}.csv'
+            return response
+            
+        elif export_format == 'json':
+            # Prepare JSON export
+            export_data = {
+                'export_info': {
+                    'user_id': current_user.id,
+                    'export_date': datetime.utcnow().isoformat(),
+                    'date_range': {
+                        'start': start_date.isoformat(),
+                        'end': end_date.isoformat(),
+                        'days': days
+                    }
+                },
+                'ocr_feedback': [{
+                    'id': fb.id,
+                    'document_id': fb.document_id,
+                    'page_number': fb.page_number,
+                    'text_region': fb.text_region,
+                    'original_text': fb.original_text,
+                    'corrected_text': fb.corrected_text,
+                    'correction_reason': fb.correction_reason,
+                    'confidence_score': fb.confidence_score,
+                    'feedback_type': fb.feedback_type,
+                    'severity': fb.severity,
+                    'status': fb.status,
+                    'created_at': fb.created_at.isoformat()
+                } for fb in ocr_feedback],
+                'extraction_feedback': [{
+                    'id': fb.id,
+                    'document_id': fb.document_id,
+                    'field_name': fb.field_name,
+                    'field_type': fb.field_type,
+                    'original_value': fb.original_value,
+                    'corrected_value': fb.corrected_value,
+                    'extraction_method': fb.extraction_method,
+                    'correction_reason': fb.correction_reason,
+                    'confidence_score': fb.confidence_score,
+                    'context_notes': fb.context_notes,
+                    'accuracy_impact': fb.accuracy_impact,
+                    'business_impact': fb.business_impact,
+                    'status': fb.status,
+                    'created_at': fb.created_at.isoformat()
+                } for fb in extraction_feedback]
+            }
+            
+            response = make_response(json.dumps(export_data, indent=2))
+            response.headers['Content-Type'] = 'application/json'
+            response.headers['Content-Disposition'] = f'attachment; filename=feedback_export_{current_user.id}_{datetime.now().strftime("%Y%m%d")}.json'
+            return response
+        
+    except Exception as e:
+        logger.error(f"Feedback export error: {e}")
+        return server_error('Failed to export feedback data')
+
+@app.route('/feedback', methods=['GET'])
+@login_required
+def feedback_dashboard():
+    """Feedback management dashboard."""
+    try:
+        from feedback_service import feedback_service
+        
+        # Get user's feedback analytics
+        analytics_result = feedback_service.get_feedback_analytics(current_user.id, 30)
+        analytics = analytics_result.get('analytics', {}) if analytics_result['success'] else {}
+        
+        # Get recent feedback for display
+        from models import OCRFeedback, ExtractionFeedback, Document
+        from datetime import datetime, timedelta
+        
+        recent_docs = Document.query.filter(
+            Document.user_id == current_user.id,
+            Document.upload_date >= datetime.utcnow() - timedelta(days=7)
+        ).limit(10).all()
+        
+        recent_feedback = []
+        for doc in recent_docs:
+            doc_feedback = feedback_service.get_document_feedback(doc.id, current_user.id)
+            if doc_feedback['success'] and doc_feedback['total_feedback'] > 0:
+                recent_feedback.append({
+                    'document': doc,
+                    'feedback_count': doc_feedback['total_feedback'],
+                    'ocr_count': len(doc_feedback['ocr_feedback']),
+                    'extraction_count': len(doc_feedback['extraction_feedback'])
+                })
+        
+        return render_template('feedback_dashboard.html', 
+                             user=current_user,
+                             analytics=analytics,
+                             recent_feedback=recent_feedback)
+                             
+    except Exception as e:
+        logger.error(f"Feedback dashboard error: {e}")
+        flash('Error loading feedback dashboard', 'error')
+        return redirect(url_for('dashboard'))
+
+@app.route('/api/feedback/system-summary', methods=['GET'])
+@login_required  # Note: In production, add admin role check
+def get_system_feedback_summary():
+    """Get system-wide feedback summary for monitoring."""
+    try:
+        from feedback_service import feedback_service
+        result = feedback_service.get_system_feedback_summary()
+        
+        if result['success']:
+            return api_success(result['summary'])
+        else:
+            return validation_error(result['error'])
+            
+    except Exception as e:
+        logger.error(f"System feedback summary error: {e}")
+        return server_error('Failed to get system feedback summary')
+
 def calculate_analytics_data(documents, start_date, end_date, view='weekly'):
     """Calculate analytics data for filtered documents."""
     total_documents = len(documents)

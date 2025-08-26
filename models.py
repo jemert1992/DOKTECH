@@ -152,3 +152,117 @@ class ExtractionPackage(db.Model):
     
     # Relationships
     document = db.relationship('Document', backref='extraction_packages')
+    
+    def __repr__(self):
+        return f'<ExtractionPackage {self.package_name}>'
+
+
+class OCRFeedback(db.Model):
+    __tablename__ = 'ocr_feedback'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    document_id = db.Column(db.Integer, db.ForeignKey('documents.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    
+    # Feedback details
+    page_number = db.Column(db.Integer, nullable=True)
+    text_region = db.Column(db.Text, nullable=True)  # Coordinates or description of region
+    original_text = db.Column(db.Text, nullable=False)
+    corrected_text = db.Column(db.Text, nullable=False)
+    correction_reason = db.Column(db.String(100), nullable=True)  # misread, missing, formatting, etc.
+    confidence_score = db.Column(db.Float, nullable=True)  # User confidence in correction
+    
+    # Metadata
+    feedback_type = db.Column(db.String(50), default='text_correction')  # text_correction, missing_text, wrong_formatting
+    severity = db.Column(db.String(20), default='medium')  # low, medium, high, critical
+    status = db.Column(db.String(20), default='pending')  # pending, reviewed, incorporated, rejected
+    reviewer_notes = db.Column(db.Text, nullable=True)
+    
+    # Timestamps
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    
+    # Relationships
+    document = db.relationship('Document', backref=db.backref('ocr_feedback', lazy=True))
+    user = db.relationship('User', backref=db.backref('ocr_feedback', lazy=True))
+    
+    def __repr__(self):
+        return f'<OCRFeedback {self.id} - {self.feedback_type}>'
+
+
+class ExtractionFeedback(db.Model):
+    __tablename__ = 'extraction_feedback'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    document_id = db.Column(db.Integer, db.ForeignKey('documents.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    
+    # Field-specific feedback
+    field_name = db.Column(db.String(200), nullable=False)  # loan_amount, property_address, etc.
+    field_type = db.Column(db.String(50), nullable=True)  # text, number, date, address, etc.
+    original_value = db.Column(db.Text, nullable=True)
+    corrected_value = db.Column(db.Text, nullable=False)
+    extraction_method = db.Column(db.String(50), nullable=True)  # ai_analysis, manual_entry, etc.
+    
+    # Feedback details
+    correction_reason = db.Column(db.String(100), nullable=True)  # misclassified, incomplete, wrong_field, etc.
+    confidence_score = db.Column(db.Float, nullable=True)  # User confidence in correction
+    context_notes = db.Column(db.Text, nullable=True)  # Additional context from user
+    
+    # Quality metrics
+    accuracy_impact = db.Column(db.String(20), default='medium')  # low, medium, high
+    business_impact = db.Column(db.String(20), default='medium')  # low, medium, high, critical
+    
+    # Processing status
+    status = db.Column(db.String(20), default='pending')  # pending, reviewed, incorporated, rejected
+    reviewer_notes = db.Column(db.Text, nullable=True)
+    
+    # Timestamps
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    incorporated_at = db.Column(db.DateTime, nullable=True)
+    
+    # Relationships
+    document = db.relationship('Document', backref=db.backref('extraction_feedback', lazy=True))
+    user = db.relationship('User', backref=db.backref('extraction_feedback', lazy=True))
+    
+    def __repr__(self):
+        return f'<ExtractionFeedback {self.field_name}: {self.original_value} -> {self.corrected_value}>'
+
+
+class FeedbackAnalytics(db.Model):
+    __tablename__ = 'feedback_analytics'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    
+    # Time period
+    date = db.Column(db.Date, nullable=False, index=True)
+    period_type = db.Column(db.String(20), default='daily')  # daily, weekly, monthly
+    
+    # OCR feedback metrics
+    total_ocr_feedback = db.Column(db.Integer, default=0)
+    ocr_error_rate = db.Column(db.Float, default=0.0)  # % of documents with OCR feedback
+    avg_ocr_corrections_per_doc = db.Column(db.Float, default=0.0)
+    
+    # Extraction feedback metrics
+    total_extraction_feedback = db.Column(db.Integer, default=0)
+    extraction_error_rate = db.Column(db.Float, default=0.0)  # % of documents with extraction feedback
+    avg_extraction_corrections_per_doc = db.Column(db.Float, default=0.0)
+    
+    # Quality metrics
+    critical_issues = db.Column(db.Integer, default=0)
+    high_impact_corrections = db.Column(db.Integer, default=0)
+    user_satisfaction_score = db.Column(db.Float, nullable=True)  # Derived metric
+    
+    # Document type breakdown
+    document_type_stats = db.Column(db.JSON, nullable=True)  # Stats by document type
+    error_hotspots = db.Column(db.JSON, nullable=True)  # Common error patterns
+    
+    # Processing metrics
+    feedback_response_time_hours = db.Column(db.Float, nullable=True)  # Time to address feedback
+    incorporation_rate = db.Column(db.Float, default=0.0)  # % of feedback incorporated
+    
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def __repr__(self):
+        return f'<FeedbackAnalytics {self.date} - {self.period_type}>'

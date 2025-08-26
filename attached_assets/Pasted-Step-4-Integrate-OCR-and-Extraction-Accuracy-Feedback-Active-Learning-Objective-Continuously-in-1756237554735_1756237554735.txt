@@ -1,0 +1,59 @@
+Step 4: Integrate OCR and Extraction Accuracy Feedback & Active Learning
+
+Objective:
+Continuously increase real-world OCR and extraction accuracy by letting users flag/correct errors, capture this feedback, and use it to refine your pipeline and models. This unlocks advanced QA, regulatory reporting, and makes Doktech self-improving (critical for scaling to more industries).
+
+Step-by-Step Instructions
+1. UI: User Feedback & Correction Tools
+Add “Report OCR Error” Option:
+
+On every processed document (in the viewer and chat panels), add a button/link for “Flag OCR Error” or “Suggest Correction.”
+
+Modal or inline panel for users to:
+
+Mark a section of text as “incorrect” or “incomplete.”
+
+Input the correct text or notes.
+
+Optionally, upload annotated screenshot/PDF markup.
+
+Extraction Feedback:
+
+For key-value extractions or table fields, let users “edit” extracted values directly (in-place editing in the UI).
+
+Track original value, user-corrected value, and “reason for correction” (dropdown: misread, missing, misclassified, etc.).
+
+2. Backend/API Changes
+Feedback Capture:
+
+Add an "ocr_feedback" and "extraction_feedback" table/collection:
+
+document_id, user_id, field/page, original_value, corrected_value, correction_reason, timestamp.
+
+APIs to submit, retrieve, and update feedback.
+
+Feedback Loop for QA:
+
+Log correction events for later QA review (and model retraining).
+
+Export feedback data for data science/model devs.
+
+3. Analytics & Reporting
+Display KPIs:
+
+In analytics, show “% of docs flagged for OCR error,” “average corrections per doc,” and error hotspot heatmaps (per doc type, user, etc.).
+
+Use as a differentiator in compliance/enterprise sales.
+
+4. Active Learning/Continuous Improvement
+Data Pipeline:
+
+Regularly review/categorize feedback for model retraining (semi-automatic: label new patterns for tuning).
+
+Start simple (retrain on human-corrected samples), then graduate to more advanced “human in the loop” pipelines.
+
+5. QA/Testing
+Test feedback workflows with various document types and corrections (simulate UX for confusion, friction).
+
+Simulate malicious or accidental edits—ensure they’re logged/auditable.
+

@@ -10,6 +10,9 @@
     <button class="btn btn-outline-secondary" onclick="window.history.back()">
         <i class="fas fa-arrow-left me-2"></i>Back
     </button>
+    <button class="btn btn-outline-warning" onclick="showOCRFeedbackModal()">
+        <i class="fas fa-flag me-2"></i>Report OCR Error
+    </button>
     <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-primary-gradient">
         <i class="fas fa-comments me-2"></i>Chat with AI
     </a>
@@ -110,6 +113,11 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="fulltext-tab" data-bs-toggle="tab" data-bs-target="#fulltext" type="button" role="tab">
                             <i class="fas fa-brain me-2"></i>AI Capabilities
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="feedback-tab" data-bs-toggle="tab" data-bs-target="#feedback" type="button" role="tab">
+                            <i class="fas fa-flag me-2"></i>Quality Feedback
                         </button>
                     </li>
                 </ul>
@@ -566,6 +574,95 @@
                     </div>
                 </div>
 
+                <!-- Quality Feedback Tab -->
+                <div class="tab-pane fade" id="feedback" role="tabpanel">
+                    <div class="row g-4">
+                        <!-- OCR Feedback Section -->
+                        <div class="col-lg-6">
+                            <div class="glass-card p-4">
+                                <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
+                                    <i class="fas fa-eye me-2" style="color: var(--accent-primary);"></i>OCR Quality Feedback
+                                </h6>
+                                <p class="mb-3" style="color: var(--text-muted); font-size: 14px;">
+                                    Report text recognition errors to improve OCR accuracy.
+                                </p>
+                                <button class="btn btn-primary-gradient w-100 mb-3" onclick="showOCRFeedbackModal()">
+                                    <i class="fas fa-flag me-2"></i>Report OCR Error
+                                </button>
+                                <div id="ocrFeedbackList">
+                                    <div class="text-center py-3">
+                                        <div class="spinner-border spinner-border-sm" style="color: var(--accent-primary);" role="status"></div>
+                                        <span class="ms-3 small" style="color: var(--text-muted);">Loading feedback...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Extraction Feedback Section -->
+                        <div class="col-lg-6">
+                            <div class="glass-card p-4">
+                                <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">
+                                    <i class="fas fa-extract me-2" style="color: var(--success);"></i>Extraction Quality Feedback
+                                </h6>
+                                <p class="mb-3" style="color: var(--text-muted); font-size: 14px;">
+                                    Correct field extraction errors to improve AI analysis.
+                                </p>
+                                <button class="btn btn-success w-100 mb-3" onclick="showExtractionFeedbackModal()">
+                                    <i class="fas fa-edit me-2"></i>Correct Extraction
+                                </button>
+                                <div id="extractionFeedbackList">
+                                    <div class="text-center py-3">
+                                        <div class="spinner-border spinner-border-sm" style="color: var(--success);" role="status"></div>
+                                        <span class="ms-3 small" style="color: var(--text-muted);">Loading feedback...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Feedback Analytics -->
+                        <div class="col-12">
+                            <div class="glass-card p-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0" style="color: var(--text-primary); font-weight: 600;">
+                                        <i class="fas fa-chart-line me-2" style="color: var(--info);"></i>Document Quality Metrics
+                                    </h6>
+                                    <a href="{{ url_for('feedback_dashboard') }}" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-external-link-alt me-2"></i>View Full Analytics
+                                    </a>
+                                </div>
+                                <div id="feedbackMetrics">
+                                    <div class="row g-3">
+                                        <div class="col-md-3">
+                                            <div class="text-center">
+                                                <div class="h4 mb-1" style="color: var(--accent-primary);" id="qualityScore">--</div>
+                                                <small style="color: var(--text-muted);">Quality Score</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="text-center">
+                                                <div class="h4 mb-1" style="color: var(--success);" id="totalFeedback">--</div>
+                                                <small style="color: var(--text-muted);">Total Feedback</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="text-center">
+                                                <div class="h4 mb-1" style="color: var(--warning);" id="ocrIssues">--</div>
+                                                <small style="color: var(--text-muted);">OCR Issues</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="text-center">
+                                                <div class="h4 mb-1" style="color: var(--info);" id="extractionIssues">--</div>
+                                                <small style="color: var(--text-muted);">Extraction Issues</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Document Intelligence Tab -->
                 <div class="tab-pane fade" id="fulltext" role="tabpanel">
                     <div class="row g-4">
@@ -889,6 +986,145 @@
     </div>
 </div>
 
+<!-- OCR Feedback Modal -->
+<div class="modal fade" id="ocrFeedbackModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--bg-secondary); border: 1px solid var(--border-color);">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" style="color: var(--text-primary);">
+                    <i class="fas fa-flag me-2"></i>Report OCR Error
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="ocrFeedbackForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Page Number (Optional)</label>
+                            <input type="number" class="form-control" id="ocrPageNumber" placeholder="e.g., 3">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Error Type</label>
+                            <select class="form-select" id="ocrErrorType">
+                                <option value="misread">Text Misread</option>
+                                <option value="missing">Missing Text</option>
+                                <option value="formatting">Wrong Formatting</option>
+                                <option value="garbled">Garbled Characters</option>
+                                <option value="duplicated">Duplicated Text</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" style="color: var(--text-primary);">Original Text (What OCR detected)</label>
+                            <textarea class="form-control" id="ocrOriginalText" rows="3" placeholder="Copy the incorrect text as it appears in the document"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" style="color: var(--text-primary);">Corrected Text (What it should be)</label>
+                            <textarea class="form-control" id="ocrCorrectedText" rows="3" placeholder="Enter the correct text"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Severity</label>
+                            <select class="form-select" id="ocrSeverity">
+                                <option value="low">Low - Minor issue</option>
+                                <option value="medium" selected>Medium - Noticeable error</option>
+                                <option value="high">High - Important information affected</option>
+                                <option value="critical">Critical - Major business impact</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Confidence</label>
+                            <select class="form-select" id="ocrConfidence">
+                                <option value="0.9">Very Confident</option>
+                                <option value="0.8" selected>Confident</option>
+                                <option value="0.6">Somewhat Confident</option>
+                                <option value="0.4">Uncertain</option>
+                            </select>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="submitOCRFeedback()">
+                    <i class="fas fa-paper-plane me-2"></i>Submit Feedback
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Extraction Feedback Modal -->
+<div class="modal fade" id="extractionFeedbackModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--bg-secondary); border: 1px solid var(--border-color);">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" style="color: var(--text-primary);">
+                    <i class="fas fa-edit me-2"></i>Correct Extraction Error
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="extractionFeedbackForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Field Name</label>
+                            <input type="text" class="form-control" id="extractionFieldName" placeholder="e.g., loan_amount, property_address">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Field Type</label>
+                            <select class="form-select" id="extractionFieldType">
+                                <option value="text">Text</option>
+                                <option value="number">Number</option>
+                                <option value="date">Date</option>
+                                <option value="address">Address</option>
+                                <option value="phone">Phone Number</option>
+                                <option value="email">Email</option>
+                                <option value="currency">Currency Amount</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" style="color: var(--text-primary);">Original Value (What AI extracted)</label>
+                            <textarea class="form-control" id="extractionOriginalValue" rows="2" placeholder="Enter the value that was incorrectly extracted"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" style="color: var(--text-primary);">Corrected Value (What it should be)</label>
+                            <textarea class="form-control" id="extractionCorrectedValue" rows="2" placeholder="Enter the correct value"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Error Reason</label>
+                            <select class="form-select" id="extractionErrorReason">
+                                <option value="misclassified">Field Misclassified</option>
+                                <option value="incomplete">Incomplete Extraction</option>
+                                <option value="wrong_field">Wrong Field Identified</option>
+                                <option value="formatting">Formatting Issue</option>
+                                <option value="context_missing">Missing Context</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="color: var(--text-primary);">Business Impact</label>
+                            <select class="form-select" id="extractionBusinessImpact">
+                                <option value="low">Low - Minor correction</option>
+                                <option value="medium" selected>Medium - Moderate impact</option>
+                                <option value="high">High - Important data affected</option>
+                                <option value="critical">Critical - Business-critical information</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" style="color: var(--text-primary);">Additional Context (Optional)</label>
+                            <textarea class="form-control" id="extractionContext" rows="2" placeholder="Provide any additional context that might help improve extraction accuracy"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" onclick="submitExtractionFeedback()">
+                    <i class="fas fa-check me-2"></i>Submit Correction
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -912,6 +1148,9 @@ document.addEventListener('DOMContentLoaded', function() {
     tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
+    
+    // Load feedback tab content when activated
+    document.getElementById('feedback-tab').addEventListener('shown.bs.tab', loadFeedbackContent);
     
     // Global variables for loan package workflow
     window.selectedPages = [];
@@ -2262,3 +2501,196 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 });
 
+
+
+// Feedback functionality
+function loadFeedbackContent() {
+    loadDocumentFeedback();
+    loadFeedbackMetrics();
+}
+
+function loadDocumentFeedback() {
+    const documentId = {{ document.id }};
+    fetch(`/api/feedback/document/${documentId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayOCRFeedback(data.ocr_feedback);
+                displayExtractionFeedback(data.extraction_feedback);
+            }
+        })
+        .catch(error => {
+            console.error("Error loading feedback:", error);
+        });
+}
+
+function displayOCRFeedback(feedback) {
+    const container = document.getElementById("ocrFeedbackList");
+    if (feedback && feedback.length > 0) {
+        container.innerHTML = feedback.map(fb => `
+            <div class="border-bottom pb-2 mb-2">
+                <div class="d-flex justify-content-between align-items-start">
+                    <small style="color: var(--text-muted);">Page ${fb.page_number || "N/A"}</small>
+                    <span class="badge bg-${fb.severity === "critical" ? "danger" : fb.severity === "high" ? "warning" : "info"}">${fb.severity}</span>
+                </div>
+                <div class="mt-1">
+                    <strong style="color: var(--text-primary); font-size: 12px;">Original:</strong>
+                    <span style="color: var(--text-muted); font-size: 12px;">${fb.original_text.substring(0, 50)}${fb.original_text.length > 50 ? "..." : ""}</span>
+                </div>
+                <div>
+                    <strong style="color: var(--text-primary); font-size: 12px;">Corrected:</strong>
+                    <span style="color: var(--text-muted); font-size: 12px;">${fb.corrected_text.substring(0, 50)}${fb.corrected_text.length > 50 ? "..." : ""}</span>
+                </div>
+            </div>
+        `).join("");
+    } else {
+        container.innerHTML = "<p class=\"text-muted small\">No OCR feedback submitted yet.</p>";
+    }
+}
+
+function displayExtractionFeedback(feedback) {
+    const container = document.getElementById("extractionFeedbackList");
+    if (feedback && feedback.length > 0) {
+        container.innerHTML = feedback.map(fb => `
+            <div class="border-bottom pb-2 mb-2">
+                <div class="d-flex justify-content-between align-items-start">
+                    <small style="color: var(--text-primary); font-weight: 600;">${fb.field_name}</small>
+                    <span class="badge bg-${fb.business_impact === "critical" ? "danger" : fb.business_impact === "high" ? "warning" : "info"}">${fb.business_impact}</span>
+                </div>
+                <div class="mt-1">
+                    <strong style="color: var(--text-primary); font-size: 12px;">Original:</strong>
+                    <span style="color: var(--text-muted); font-size: 12px;">${fb.original_value || "N/A"}</span>
+                </div>
+                <div>
+                    <strong style="color: var(--text-primary); font-size: 12px;">Corrected:</strong>
+                    <span style="color: var(--text-muted); font-size: 12px;">${fb.corrected_value}</span>
+                </div>
+            </div>
+        `).join("");
+    } else {
+        container.innerHTML = "<p class=\"text-muted small\">No extraction feedback submitted yet.</p>";
+    }
+}
+
+function loadFeedbackMetrics() {
+    const documentId = {{ document.id }};
+    fetch(`/api/feedback/document/${documentId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const totalFeedback = data.total_feedback;
+                const ocrCount = data.ocr_feedback.length;
+                const extractionCount = data.extraction_feedback.length;
+                
+                // Calculate basic quality score
+                const qualityScore = totalFeedback === 0 ? 100 : Math.max(85 - (totalFeedback * 3), 60);
+                
+                document.getElementById("qualityScore").textContent = qualityScore.toFixed(0) + "%";
+                document.getElementById("totalFeedback").textContent = totalFeedback;
+                document.getElementById("ocrIssues").textContent = ocrCount;
+                document.getElementById("extractionIssues").textContent = extractionCount;
+            }
+        })
+        .catch(error => {
+            console.error("Error loading feedback metrics:", error);
+        });
+}
+
+function showOCRFeedbackModal() {
+    const modal = new bootstrap.Modal(document.getElementById("ocrFeedbackModal"));
+    modal.show();
+}
+
+function showExtractionFeedbackModal() {
+    const modal = new bootstrap.Modal(document.getElementById("extractionFeedbackModal"));
+    modal.show();
+}
+
+function submitOCRFeedback() {
+    const documentId = {{ document.id }};
+    const feedbackData = {
+        document_id: documentId,
+        page_number: document.getElementById("ocrPageNumber").value || null,
+        original_text: document.getElementById("ocrOriginalText").value,
+        corrected_text: document.getElementById("ocrCorrectedText").value,
+        correction_reason: document.getElementById("ocrErrorType").value,
+        severity: document.getElementById("ocrSeverity").value,
+        confidence_score: parseFloat(document.getElementById("ocrConfidence").value),
+        feedback_type: "text_correction"
+    };
+    
+    if (!feedbackData.original_text || !feedbackData.corrected_text) {
+        alert("Please fill in both original and corrected text fields.");
+        return;
+    }
+    
+    fetch("/api/feedback/ocr", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify(feedbackData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById("ocrFeedbackModal")).hide();
+            loadFeedbackContent();
+            alert("OCR feedback submitted successfully!");
+            document.getElementById("ocrFeedbackForm").reset();
+        } else {
+            alert("Error submitting feedback: " + data.error);
+        }
+    })
+    .catch(error => {
+        console.error("Error submitting OCR feedback:", error);
+        alert("Error submitting feedback. Please try again.");
+    });
+}
+
+function submitExtractionFeedback() {
+    const documentId = {{ document.id }};
+    const feedbackData = {
+        document_id: documentId,
+        field_name: document.getElementById("extractionFieldName").value,
+        field_type: document.getElementById("extractionFieldType").value,
+        original_value: document.getElementById("extractionOriginalValue").value,
+        corrected_value: document.getElementById("extractionCorrectedValue").value,
+        correction_reason: document.getElementById("extractionErrorReason").value,
+        business_impact: document.getElementById("extractionBusinessImpact").value,
+        context_notes: document.getElementById("extractionContext").value,
+        confidence_score: 0.8,
+        extraction_method: "ai_analysis"
+    };
+    
+    if (!feedbackData.field_name || !feedbackData.corrected_value) {
+        alert("Please fill in field name and corrected value.");
+        return;
+    }
+    
+    fetch("/api/feedback/extraction", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify(feedbackData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById("extractionFeedbackModal")).hide();
+            loadFeedbackContent();
+            alert("Extraction feedback submitted successfully!");
+            document.getElementById("extractionFeedbackForm").reset();
+        } else {
+            alert("Error submitting feedback: " + data.error);
+        }
+    })
+    .catch(error => {
+        console.error("Error submitting extraction feedback:", error);
+        alert("Error submitting feedback. Please try again.");
+    });
+}
+
+</script>
+{% endblock %}
