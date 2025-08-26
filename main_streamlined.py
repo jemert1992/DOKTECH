@@ -141,6 +141,10 @@ def dashboard():
 
 @app.route('/documents')
 def documents_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
     # Sample documents with sections and processing status
     sample_documents = [
         {
@@ -443,18 +447,31 @@ def api_extractions():
 
 @app.route('/chat')
 def chat_interface():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
     return render_template('chat_sessions.html')
 
 @app.route('/chat/<int:document_id>')
 def chat_with_document(document_id):
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
     return render_template('chat_sessions.html', document_id=document_id)
 
 @app.route('/chat-sessions')
 def chat_sessions_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
     return render_template('chat_sessions.html')
 
 @app.route('/extractions')
 def extractions_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
     # Sample extractions with document sections
     sample_extractions = [
         {
@@ -480,10 +497,38 @@ def extractions_page():
 
 @app.route('/analytics')
 def analytics_page():
-    return render_template('analytics.html', analytics_data={}, performance_metrics=[])
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
+    # Provide comprehensive analytics data
+    analytics_data = {
+        'summary': {
+            'total_documents': 15,
+            'processed_documents': 12,
+            'accuracy_score': 94.2,
+            'processing_time_avg': 45
+        },
+        'performance_metrics': [
+            {'name': 'OCR Accuracy', 'value': 94.2, 'trend': 'up'},
+            {'name': 'Processing Speed', 'value': 45, 'trend': 'down'},
+            {'name': 'User Satisfaction', 'value': 4.2, 'trend': 'up'}
+        ],
+        'recent_activity': [
+            {'date': '2025-08-26', 'documents_processed': 5, 'accuracy': 95.1},
+            {'date': '2025-08-25', 'documents_processed': 8, 'accuracy': 93.8},
+            {'date': '2025-08-24', 'documents_processed': 3, 'accuracy': 96.2}
+        ]
+    }
+    
+    return render_template('analytics.html', analytics=analytics_data, analytics_data=analytics_data, performance_metrics=analytics_data['performance_metrics'])
 
 @app.route('/feedback') 
 def feedback_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
     # Sample feedback data for demonstration
     feedback_data = [
         {
@@ -521,6 +566,9 @@ def feedback_dashboard():
 
 @app.route('/settings')
 def settings_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
     return render_template('settings.html', user_settings={})
 
 # API routes
