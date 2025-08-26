@@ -5,7 +5,7 @@ Loads the full dashboard with performance optimizations
 
 import os
 import logging
-from flask import Flask, render_template, jsonify
+from flask import Flask, render_template, jsonify, request, redirect, session
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -73,9 +73,35 @@ def index():
     """Clean welcome page without authentication complexity"""
     return render_template('welcome.html')
 
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        password = request.form.get('password')
+        
+        # Demo authentication - accept admin@emert.ai with any password
+        if email == 'admin@emert.ai':
+            session['user_email'] = email
+            session['user_name'] = 'Admin User'
+            session['authenticated'] = True
+            return redirect('/dashboard')
+        else:
+            return render_template('login.html', error="Please use admin@emert.ai to access the demo")
+    
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect('/')
+
 # Essential routes that templates expect
 @app.route('/dashboard')
 def dashboard():
+    # Check if user is authenticated for demo purposes
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
     # Provide basic stats for dashboard template
     stats = {
         'total_documents': 0,
