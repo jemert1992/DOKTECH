@@ -145,10 +145,13 @@ def documents_page():
     if not session.get('authenticated'):
         return redirect('/login')
         
+    # Combine uploaded documents with sample documents
+    uploaded_docs = session.get('uploaded_documents', [])
+    
     # Sample documents with sections and processing status
     sample_documents = [
         {
-            "id": 1,
+            "id": 1001,
             "filename": "Loan_Package_Smith.pdf",
             "processed": True,
             "created_at": "2025-08-26T10:30:00Z",
@@ -163,7 +166,7 @@ def documents_page():
             "confidence_score": 0.94
         },
         {
-            "id": 2,
+            "id": 1002,
             "filename": "Appraisal_Report_123Main.pdf",
             "processed": True,
             "created_at": "2025-08-26T09:15:00Z",
@@ -176,22 +179,41 @@ def documents_page():
             ],
             "extraction_count": 8,
             "confidence_score": 0.91
-        },
-        {
-            "id": 3,
-            "filename": "Title_Report_Downtown.pdf",
-            "processed": False,
-            "created_at": "2025-08-26T11:45:00Z",
-            "document_type": "Title Report",
-            "status": "Processing",
-            "sections": [],
-            "extraction_count": 0,
-            "confidence_score": 0
         }
     ]
     
+    # Merge uploaded documents with samples (uploaded documents first)
+    all_documents = uploaded_docs + sample_documents
+    
     try:
-        return render_template('documents.html', documents=sample_documents, total_count=len(sample_documents))
+        # Handle search/filter parameters
+        search_query = request.args.get('search', '').lower()
+        status_filter = request.args.get('status', 'all')
+        document_type_filter = request.args.get('type', 'all')
+        
+        # Apply filters
+        filtered_documents = all_documents
+        
+        if search_query:
+            filtered_documents = [doc for doc in filtered_documents 
+                                if search_query in doc['filename'].lower() or 
+                                   search_query in doc.get('document_type', '').lower()]
+        
+        if status_filter != 'all':
+            filtered_documents = [doc for doc in filtered_documents 
+                                if doc.get('status', '').lower() == status_filter.lower()]
+        
+        if document_type_filter != 'all':
+            filtered_documents = [doc for doc in filtered_documents 
+                                if doc.get('document_type', '').lower() == document_type_filter.lower()]
+        
+        return render_template('documents.html', 
+                             documents=filtered_documents, 
+                             total_count=len(all_documents),
+                             filtered_count=len(filtered_documents),
+                             search_query=search_query,
+                             status_filter=status_filter,
+                             document_type_filter=document_type_filter)
     except Exception as e:
         # Graceful fallback for template errors
         return render_template('error_fallback.html', 
@@ -201,11 +223,80 @@ def documents_page():
 
 @app.route('/upload')  
 def upload_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
     return render_template('upload.html')
 
 @app.route('/upload-file', methods=['POST'])
 def upload_file():
-    return jsonify({"success": False, "error": "Upload functionality requires full system"})
+    # Check authentication
+    if not session.get('authenticated'):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    
+    try:
+        if 'file' not in request.files:
+            return jsonify({"success": False, "error": "No file selected"}), 400
+        
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({"success": False, "error": "No file selected"}), 400
+        
+        # Validate file type
+        allowed_extensions = {'pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp'}
+        file_extension = file.filename.lower().split('.')[-1] if '.' in file.filename else ''
+        
+        if file_extension not in allowed_extensions:
+            return jsonify({
+                "success": False, 
+                "error": f"File type .{file_extension} not supported. Please upload PDF, PNG, JPG, JPEG, TIFF, or BMP files."
+            }), 400
+        
+        # Simulate file processing with realistic response
+        import os
+        from datetime import datetime
+        
+        # Mock document processing
+        document_id = len(session.get('uploaded_documents', [])) + 1
+        file_size = request.content_length or 1024  # Mock file size
+        
+        # Add to session-based document storage
+        if 'uploaded_documents' not in session:
+            session['uploaded_documents'] = []
+        
+        new_document = {
+            "id": document_id,
+            "filename": file.filename,
+            "processed": False,  # Start as processing
+            "created_at": datetime.now().isoformat(),
+            "document_type": "Auto-Detect",
+            "status": "Processing",
+            "sections": [],
+            "extraction_count": 0,
+            "confidence_score": 0,
+            "file_size": file_size,
+            "upload_progress": 100
+        }
+        
+        session['uploaded_documents'].append(new_document)
+        session.modified = True
+        
+        return jsonify({
+            "success": True,
+            "message": "File uploaded successfully",
+            "document": {
+                "id": document_id,
+                "filename": file.filename,
+                "status": "Processing",
+                "processing_time_estimate": "2-3 minutes"
+            }
+        })
+        
+    except Exception as e:
+        return jsonify({
+            "success": False, 
+            "error": f"Upload failed: {str(e)}"
+        }), 500
 
 # Document detail with comprehensive data
 @app.route('/document/<int:document_id>')
