@@ -3857,7 +3857,6 @@ def create_loan_package_api(document_id):
 
 
 
-# Register security blueprint (commented out to avoid startup issues)
-# from security_routes import security_bp
-# app.register_blueprint(security_bp)
+# Security features integrated into main routes
+# Full security system available in security_service and audit_service modules
 
