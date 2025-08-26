@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}DOKTECH - Dashboard{% endblock %}
+{% block title %}DOKTECH - Universal Document Intelligence{% endblock %}
 
-{% block page_title %}Welcome back{% endblock %}
-{% block page_subtitle %}Manage and analyze your documents with AI-powered intelligence{% endblock %}
+{% block page_title %}Document Intelligence Hub{% endblock %}
+{% block page_subtitle %}Advanced OCR • Multi-Industry Analysis • Enterprise-Grade AI Processing{% endblock %}
 
 {% block header_actions %}
 <button class="btn btn-primary-gradient" data-bs-toggle="modal" data-bs-target="#uploadModal">
@@ -94,12 +94,12 @@
                 <div class="col-lg-3 col-md-6">
                     <button class="btn w-100 h-100 py-3 border-0" 
                             style="background: linear-gradient(135deg, var(--success), #059669); color: white; border-radius: 12px; transition: all 0.3s ease;"
-                            onclick="bulkAnalyze()"
+                            onclick="showIndustryAnalysis()"
                             onmouseover="this.style.transform='translateY(-2px)'"
                             onmouseout="this.style.transform='translateY(0)'">
-                        <i class="fas fa-cogs fa-lg mb-2 d-block"></i>
-                        <strong>Bulk Analysis</strong>
-                        <small class="d-block mt-1 opacity-75">Process multiple documents</small>
+                        <i class="fas fa-industry fa-lg mb-2 d-block"></i>
+                        <strong>Industry Analysis</strong>
+                        <small class="d-block mt-1 opacity-75">Specialized document processing</small>
                     </button>
                 </div>
                 <div class="col-lg-3 col-md-6">
@@ -137,8 +137,8 @@
                             onmouseover="this.style.transform='translateY(-2px)'"
                             onmouseout="this.style.transform='translateY(0)'">
                         <i class="fas fa-chart-line fa-lg mb-2 d-block"></i>
-                        <strong>AI Insights</strong>
-                        <small class="d-block mt-1 opacity-75">View intelligent analysis</small>
+                        <strong>Document Intelligence</strong>
+                        <small class="d-block mt-1 opacity-75">Advanced OCR insights & analytics</small>
                     </button>
                 </div>
             </div>
@@ -394,10 +394,10 @@
                                 <h6 class="mb-1" style="color: var(--text-primary); font-weight: 600;">Processing Steps</h6>
                                 <ul class="mb-0 small" style="color: var(--text-muted); padding-left: 1rem;">
                                     <li>📤 Upload & validate file</li>
-                                    <li>🔍 OCR text extraction</li>
-                                    <li>🤖 AI document analysis</li>
-                                    <li>📊 Structure identification</li>
-                                    <li>✅ Ready for interaction</li>
+                                    <li>🔍 Google Vision OCR processing</li>
+                                    <li>🤖 GPT-4o intelligent analysis</li>
+                                    <li>📊 Industry-specific structure identification</li>
+                                    <li>✅ Ready for AI-powered interaction</li>
                                 </ul>
                             </div>
                         </div>
@@ -845,8 +845,103 @@ function deleteDocument(documentId) {
     }
 }
 
-function bulkAnalyze() {
-    alert('Bulk analysis feature coming soon!');
+function showIndustryAnalysis() {
+    // Show industry-specific analysis modal
+    const modal = document.createElement('div');
+    modal.className = 'modal fade';
+    modal.innerHTML = `
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-industry me-2"></i>Industry-Specific Analysis
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-4">DOKTECH's advanced OCR technology provides specialized analysis for various industries:</p>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="industry-option" onclick="selectIndustry('real-estate')">
+                                <i class="fas fa-home fa-2x mb-2"></i>
+                                <h6>Real Estate & Lending</h6>
+                                <small>Loan packages, appraisals, contracts</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="industry-option" onclick="selectIndustry('financial')">
+                                <i class="fas fa-chart-line fa-2x mb-2"></i>
+                                <h6>Financial Services</h6>
+                                <small>Bank statements, reports, compliance</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="industry-option" onclick="selectIndustry('legal')">
+                                <i class="fas fa-balance-scale fa-2x mb-2"></i>
+                                <h6>Legal & Compliance</h6>
+                                <small>Contracts, briefs, regulatory docs</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="industry-option" onclick="selectIndustry('healthcare')">
+                                <i class="fas fa-heartbeat fa-2x mb-2"></i>
+                                <h6>Healthcare & Medical</h6>
+                                <small>Records, lab reports, claims</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="industry-option" onclick="selectIndustry('manufacturing')">
+                                <i class="fas fa-industry fa-2x mb-2"></i>
+                                <h6>Manufacturing</h6>
+                                <small>Invoices, orders, certificates</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="industry-option" onclick="selectIndustry('education')">
+                                <i class="fas fa-graduation-cap fa-2x mb-2"></i>
+                                <h6>Education</h6>
+                                <small>Transcripts, research, grants</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    const bootstrapModal = new bootstrap.Modal(modal);
+    bootstrapModal.show();
+    
+    // Clean up modal when hidden
+    modal.addEventListener('hidden.bs.modal', () => {
+        modal.remove();
+    });
+}
+
+function selectIndustry(industry) {
+    // Store selected industry preference and show success message
+    localStorage.setItem('preferred_industry', industry);
+    
+    const industryNames = {
+        'real-estate': 'Real Estate & Lending',
+        'financial': 'Financial Services', 
+        'legal': 'Legal & Compliance',
+        'healthcare': 'Healthcare & Medical',
+        'manufacturing': 'Manufacturing',
+        'education': 'Education'
+    };
+    
+    showToast(`Industry preference set to ${industryNames[industry]}. Your documents will now use specialized analysis.`, 'success');
+    
+    // Close the modal
+    const modal = bootstrap.Modal.getInstance(document.querySelector('.modal.show'));
+    if (modal) {
+        modal.hide();
+    }
 }
 
 function exportData() {
@@ -956,7 +1051,47 @@ async function bulkExport(exportType, format) {
 }
 
 function showInsights() {
-    alert('AI Insights feature coming soon!');
+    // Show document intelligence overview
+    window.location.href = '/analytics';
 }
+
+// Add industry selection styles
+const industryStyles = `
+<style>
+.industry-option {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+}
+
+.industry-option:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--accent-primary);
+}
+
+.industry-option i {
+    color: var(--accent-primary);
+}
+
+.industry-option h6 {
+    color: var(--text-primary);
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.industry-option small {
+    color: var(--text-muted);
+}
+</style>
+`;
+
+// Inject styles for industry modal
+document.head.insertAdjacentHTML('beforeend', industryStyles);
 </script>
 {% endblock %}

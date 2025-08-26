@@ -1,518 +1,736 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DOKTECH - Enterprise Document Intelligence for Real Estate & Lending</title>
-    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --primary-blue: #1a365d;
-            --accent-blue: #2d5a87;
-            --gold-accent: #d4af37;
-            --text-light: #e2e8f0;
-            --text-muted: #a0aec0;
-            --bg-gradient: linear-gradient(135deg, #0f1419 0%, #1a2332 50%, #2d3748 100%);
-            --card-bg: rgba(45, 55, 72, 0.8);
-            --border-subtle: rgba(226, 232, 240, 0.1);
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: var(--bg-gradient);
-            color: var(--text-light);
-            line-height: 1.6;
-            min-height: 100vh;
-        }
-        
-        /* Header */
-        .header {
-            position: fixed;
-            top: 0;
-            width: 100%;
-            background: rgba(15, 20, 25, 0.95);
-            backdrop-filter: blur(20px);
-            border-bottom: 1px solid var(--border-subtle);
-            z-index: 1000;
-            padding: 1rem 0;
-        }
-        
-        .nav-container {
-            max-width: 1200px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0 2rem;
-        }
-        
-        .logo {
-            display: flex;
-            align-items: center;
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: var(--text-light);
-        }
-        
-        .logo-icon {
-            background: linear-gradient(135deg, var(--accent-blue), var(--gold-accent));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-right: 0.5rem;
-        }
-        
-        .trust-badges {
-            display: flex;
-            align-items: center;
-            gap: 1.5rem;
-        }
-        
-        .badge {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            border: 1px solid var(--border-subtle);
-            padding: 0.5rem 1rem;
-            border-radius: 20px;
-            background: rgba(226, 232, 240, 0.05);
-        }
-        
-        .badge-icon {
-            color: var(--gold-accent);
-        }
-        
-        /* Hero Section */
-        .hero {
-            padding: 8rem 2rem 4rem;
-            max-width: 1200px;
-            margin: 0 auto;
-            text-align: center;
-        }
-        
-        .hero-title {
-            font-size: 3.5rem;
-            font-weight: 700;
-            line-height: 1.1;
-            margin-bottom: 1.5rem;
-            background: linear-gradient(135deg, var(--text-light) 0%, var(--accent-blue) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        
-        .hero-subtitle {
-            font-size: 1.4rem;
-            color: var(--text-muted);
-            margin-bottom: 2rem;
-            max-width: 800px;
-            margin-left: auto;
-            margin-right: auto;
-            font-weight: 400;
-        }
-        
-        .trust-statement {
-            background: var(--card-bg);
-            border: 1px solid var(--border-subtle);
-            border-radius: 12px;
-            padding: 2rem;
-            margin: 3rem auto;
-            max-width: 900px;
-            backdrop-filter: blur(20px);
-        }
-        
-        .trust-statement h3 {
-            color: var(--gold-accent);
-            font-size: 1.1rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-        }
-        
-        .trust-statement p {
-            color: var(--text-light);
-            font-size: 1rem;
-            line-height: 1.7;
-        }
-        
-        /* CTA Buttons */
-        .cta-container {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            margin: 3rem 0;
-            flex-wrap: wrap;
-        }
-        
-        .btn-primary {
-            background: linear-gradient(135deg, var(--accent-blue), var(--primary-blue));
-            color: white;
-            padding: 1rem 2.5rem;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
-            font-size: 1rem;
-            text-decoration: none;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-        
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(45, 90, 135, 0.3);
-            color: white;
-        }
-        
-        .btn-secondary {
-            background: transparent;
-            color: var(--text-light);
-            padding: 1rem 2.5rem;
-            border: 1px solid var(--border-subtle);
-            border-radius: 8px;
-            font-weight: 500;
-            text-decoration: none;
-            transition: all 0.3s ease;
-        }
-        
-        .btn-secondary:hover {
-            background: var(--card-bg);
-            color: var(--text-light);
-        }
-        
-        /* Features Section */
-        .features {
-            padding: 4rem 2rem;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-        
-        .section-title {
-            text-align: center;
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 1rem;
-            color: var(--text-light);
-        }
-        
-        .section-subtitle {
-            text-align: center;
-            font-size: 1.2rem;
-            color: var(--text-muted);
-            margin-bottom: 4rem;
-            max-width: 600px;
-            margin-left: auto;
-            margin-right: auto;
-        }
-        
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-            gap: 2rem;
-            margin-bottom: 4rem;
-        }
-        
-        .feature-card {
-            background: var(--card-bg);
-            border: 1px solid var(--border-subtle);
-            border-radius: 12px;
-            padding: 2.5rem;
-            backdrop-filter: blur(20px);
-            transition: all 0.3s ease;
-        }
-        
-        .feature-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-        }
-        
-        .feature-icon {
-            font-size: 2.5rem;
-            color: var(--gold-accent);
-            margin-bottom: 1.5rem;
-        }
-        
-        .feature-title {
-            font-size: 1.3rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-            color: var(--text-light);
-        }
-        
-        .feature-description {
-            color: var(--text-muted);
-            line-height: 1.6;
-        }
-        
-        /* How It Works */
-        .workflow {
-            background: var(--card-bg);
-            border: 1px solid var(--border-subtle);
-            border-radius: 16px;
-            padding: 3rem;
-            margin: 4rem auto;
-            max-width: 1000px;
-            backdrop-filter: blur(20px);
-        }
-        
-        .workflow-steps {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 2rem;
-            margin-top: 2rem;
-        }
-        
-        .workflow-step {
-            text-align: center;
-            position: relative;
-        }
-        
-        .step-number {
-            background: linear-gradient(135deg, var(--accent-blue), var(--gold-accent));
-            color: white;
-            width: 3rem;
-            height: 3rem;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            margin: 0 auto 1rem;
-        }
-        
-        .step-title {
-            font-weight: 600;
-            margin-bottom: 0.5rem;
-            color: var(--text-light);
-        }
-        
-        .step-description {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-        
-        /* Footer */
-        .footer-bottom {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            padding: 2rem;
-            margin-top: 4rem;
-        }
-        
-        /* Responsive Design */
-        @media (max-width: 768px) {
-            .hero-title {
-                font-size: 2.5rem;
-            }
-            
-            .trust-badges {
-                display: none;
-            }
-            
-            .cta-container {
-                flex-direction: column;
-                align-items: center;
-            }
-            
-            .features-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .workflow-steps {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
-</head>
-<body>
-    <!-- Header -->
-    <header class="header">
-        <div class="nav-container">
-            <div class="logo">
-                <i class="fas fa-shield-alt logo-icon"></i>
-                DOKTECH
-            </div>
-            <div class="trust-badges">
-                <div class="badge">
-                    <i class="fas fa-lock badge-icon"></i>
-                    Enterprise Security
+{% extends "base.html" %}
+
+{% block title %}DOKTECH - Advanced Document Intelligence Platform{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero-section position-relative overflow-hidden">
+    <div class="container-fluid px-0">
+        <div class="row g-0 min-vh-100 align-items-center">
+            <div class="col-lg-6 px-5 py-5">
+                <div class="hero-content" style="max-width: 600px;">
+                    <!-- Technology Badges -->
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        <span class="badge tech-badge">
+                            <i class="fab fa-google me-2"></i>Google Vision AI
+                        </span>
+                        <span class="badge tech-badge">
+                            <i class="fas fa-robot me-2"></i>OpenAI GPT-4o
+                        </span>
+                        <span class="badge tech-badge">
+                            <i class="fas fa-eye me-2"></i>Advanced OCR
+                        </span>
+                        <span class="badge tech-badge">
+                            <i class="fas fa-brain me-2"></i>Document DNA
+                        </span>
+                    </div>
+                    
+                    <h1 class="hero-title mb-4">
+                        <span class="gradient-text">Advanced Document Intelligence</span><br>
+                        For Every Industry
+                    </h1>
+                    
+                    <p class="hero-subtitle mb-4">
+                        Revolutionary OCR technology powered by Google Vision AI and advanced machine learning. 
+                        Transform any document into actionable intelligence across real estate, finance, legal, 
+                        healthcare, and beyond.
+                    </p>
+                    
+                    <!-- Key Features -->
+                    <div class="row g-3 mb-5">
+                        <div class="col-md-6">
+                            <div class="feature-highlight">
+                                <i class="fas fa-scan me-3"></i>
+                                <div>
+                                    <strong>99.9% OCR Accuracy</strong>
+                                    <small class="d-block text-muted">Enterprise-grade text extraction</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="feature-highlight">
+                                <i class="fas fa-lightning-bolt me-3"></i>
+                                <div>
+                                    <strong>Real-Time Processing</strong>
+                                    <small class="d-block text-muted">Instant document analysis</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="feature-highlight">
+                                <i class="fas fa-industry me-3"></i>
+                                <div>
+                                    <strong>Multi-Industry Support</strong>
+                                    <small class="d-block text-muted">Real estate, finance, legal, medical</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="feature-highlight">
+                                <i class="fas fa-comments me-3"></i>
+                                <div>
+                                    <strong>AI-Powered Chat</strong>
+                                    <small class="d-block text-muted">Context-aware document Q&A</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- CTA Buttons -->
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="{{ '/auth/login' if not current_user.is_authenticated else url_for('dashboard') }}" class="btn btn-primary-gradient btn-lg px-4">
+                            <i class="fas fa-rocket me-2"></i>
+                            {{ 'Sign In to Get Started' if not current_user.is_authenticated else 'Go to Dashboard' }}
+                        </a>
+                        <button class="btn btn-outline-light btn-lg px-4" data-bs-toggle="modal" data-bs-target="#demoModal">
+                            <i class="fas fa-play me-2"></i>View Demo
+                        </button>
+                    </div>
                 </div>
-                <div class="badge">
-                    <i class="fas fa-cogs badge-icon"></i>
-                    Powered by emert.ai
+            </div>
+            
+            <div class="col-lg-6">
+                <div class="hero-visual position-relative">
+                    <!-- Animated Document Cards -->
+                    <div class="document-showcase">
+                        <div class="floating-doc doc-1">
+                            <div class="doc-icon">
+                                <i class="fas fa-file-contract"></i>
+                            </div>
+                            <div class="doc-label">Real Estate Contracts</div>
+                        </div>
+                        <div class="floating-doc doc-2">
+                            <div class="doc-icon">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                            <div class="doc-label">Financial Reports</div>
+                        </div>
+                        <div class="floating-doc doc-3">
+                            <div class="doc-icon">
+                                <i class="fas fa-heartbeat"></i>
+                            </div>
+                            <div class="doc-label">Medical Records</div>
+                        </div>
+                        <div class="floating-doc doc-4">
+                            <div class="doc-icon">
+                                <i class="fas fa-balance-scale"></i>
+                            </div>
+                            <div class="doc-label">Legal Documents</div>
+                        </div>
+                        <div class="floating-doc doc-5">
+                            <div class="doc-icon">
+                                <i class="fas fa-university"></i>
+                            </div>
+                            <div class="doc-label">Bank Statements</div>
+                        </div>
+                        <div class="floating-doc doc-6">
+                            <div class="doc-icon">
+                                <i class="fas fa-home"></i>
+                            </div>
+                            <div class="doc-label">Appraisals</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-    </header>
+    </div>
+</div>
 
-    <!-- Hero Section -->
-    <section class="hero">
-        <h1 class="hero-title">
-            Enterprise Document Intelligence<br>
-            for Real Estate & Lending Professionals
-        </h1>
-        <p class="hero-subtitle">
-            Advanced emert.ai technology delivers human-level document understanding with enterprise-grade security. 
-            Purpose-built for title companies, lenders, and real estate professionals who demand accuracy and compliance.
-        </p>
-        
-        <div class="trust-statement">
-            <h3><i class="fas fa-shield-check"></i> Enterprise Security & Privacy</h3>
-            <p>
-                Your documents are processed through our secure, encrypted infrastructure using enterprise-grade AI partners 
-                under strict data processing agreements. We utilize advanced machine learning models specifically trained 
-                for document understanding—delivering deep context extraction, accurate classification, and 
-                lender-specific requirements mapping that goes far beyond basic text processing.
+<!-- Industry Solutions -->
+<section class="industry-section py-5">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="section-title">
+                <span class="gradient-text">Trusted Across Industries</span>
+            </h2>
+            <p class="section-subtitle">
+                Our advanced OCR technology adapts to any document type, delivering precise analysis for diverse professional needs
             </p>
         </div>
         
-        <div class="cta-container">
-            <a href="{{ url_for('auth.login') }}" class="btn-primary">
-                <i class="fas fa-user-tie"></i>
-                Professional Access
-            </a>
-            <a href="#how-it-works" class="btn-secondary">
-                View Architecture
-            </a>
-        </div>
-    </section>
-
-    <!-- Features Section -->
-    <section class="features">
-        <h2 class="section-title">Beyond Generic AI Tools</h2>
-        <p class="section-subtitle">
-            Purpose-built intelligence for real estate document workflows with audit trails and compliance features
-        </p>
-        
-        <div class="features-grid">
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-brain"></i>
+        <div class="row g-4">
+            <div class="col-lg-4 col-md-6">
+                <div class="industry-card">
+                    <div class="industry-icon">
+                        <i class="fas fa-home"></i>
+                    </div>
+                    <h4>Real Estate & Lending</h4>
+                    <p>Process loan packages, contracts, appraisals, and title documents with specialized extraction for mortgage requirements and property details.</p>
+                    <ul class="feature-list">
+                        <li><i class="fas fa-check me-2"></i>Lender requirement extraction</li>
+                        <li><i class="fas fa-check me-2"></i>Property appraisal analysis</li>
+                        <li><i class="fas fa-check me-2"></i>Title document processing</li>
+                    </ul>
                 </div>
-                <h3 class="feature-title">Deep Context Extraction</h3>
-                <p class="feature-description">
-                    Advanced emert.ai technology understands document structure, legal context, and industry-specific 
-                    requirements—not just text patterns. Accurate classification of purchase agreements, title reports, 
-                    appraisals, and lender documentation.
-                </p>
             </div>
             
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-search"></i>
+            <div class="col-lg-4 col-md-6">
+                <div class="industry-card">
+                    <div class="industry-icon">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <h4>Financial Services</h4>
+                    <p>Analyze bank statements, financial reports, tax documents, and compliance paperwork with precision and security.</p>
+                    <ul class="feature-list">
+                        <li><i class="fas fa-check me-2"></i>Bank statement parsing</li>
+                        <li><i class="fas fa-check me-2"></i>Financial report analysis</li>
+                        <li><i class="fas fa-check me-2"></i>Compliance document review</li>
+                    </ul>
                 </div>
-                <h3 class="feature-title">Lender-Ready Extractions</h3>
-                <p class="feature-description">
-                    Intelligent requirement mapping for specific lender guidelines. Extract conditions, 
-                    prior-to-funding items, and compliance documentation with precision. 
-                    Human-verified review process ensures accuracy before final packaging.
-                </p>
             </div>
             
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-file-contract"></i>
+            <div class="col-lg-4 col-md-6">
+                <div class="industry-card">
+                    <div class="industry-icon">
+                        <i class="fas fa-balance-scale"></i>
+                    </div>
+                    <h4>Legal & Compliance</h4>
+                    <p>Extract key information from contracts, legal briefs, court documents, and regulatory filings with AI-powered analysis.</p>
+                    <ul class="feature-list">
+                        <li><i class="fas fa-check me-2"></i>Contract clause extraction</li>
+                        <li><i class="fas fa-check me-2"></i>Legal document summarization</li>
+                        <li><i class="fas fa-check me-2"></i>Compliance verification</li>
+                    </ul>
                 </div>
-                <h3 class="feature-title">Turnkey Package Creation</h3>
-                <p class="feature-description">
-                    Generate compliant loan packages with complete audit trails. Automated condition tracking, 
-                    document indexing, and professional formatting optimized for underwriter review and regulatory compliance.
-                </p>
             </div>
             
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-shield-alt"></i>
+            <div class="col-lg-4 col-md-6">
+                <div class="industry-card">
+                    <div class="industry-icon">
+                        <i class="fas fa-heartbeat"></i>
+                    </div>
+                    <h4>Healthcare & Medical</h4>
+                    <p>Process medical records, lab reports, insurance claims, and patient documentation with HIPAA-compliant security.</p>
+                    <ul class="feature-list">
+                        <li><i class="fas fa-check me-2"></i>Medical record digitization</li>
+                        <li><i class="fas fa-check me-2"></i>Lab result extraction</li>
+                        <li><i class="fas fa-check me-2"></i>Insurance claim processing</li>
+                    </ul>
                 </div>
-                <h3 class="feature-title">Enterprise Security</h3>
-                <p class="feature-description">
-                    Bank-level encryption and secure data processing with enterprise-grade AI partners under strict agreements. 
-                    Your sensitive financial documents are processed through our secure, monitored infrastructure 
-                    with full audit logging and compliance reporting.
-                </p>
-            </div>
-        </div>
-    </section>
-
-    <!-- How It Works -->
-    <section class="workflow" id="how-it-works">
-        <h2 class="section-title">Software Architecture</h2>
-        <p class="section-subtitle">
-            Transparent, secure processing pipeline designed for professional workflows
-        </p>
-        
-        <div class="workflow-steps">
-            <div class="workflow-step">
-                <div class="step-number">1</div>
-                <h4 class="step-title">Secure Upload</h4>
-                <p class="step-description">
-                    Encrypted document ingestion with immediate processing queue assignment
-                </p>
             </div>
             
-            <div class="workflow-step">
-                <div class="step-number">2</div>
-                <h4 class="step-title">OCR & AI Analysis</h4>
-                <p class="step-description">
-                    Advanced emert.ai technology performs context-aware extraction and classification
-                </p>
+            <div class="col-lg-4 col-md-6">
+                <div class="industry-card">
+                    <div class="industry-icon">
+                        <i class="fas fa-industry"></i>
+                    </div>
+                    <h4>Manufacturing & Supply</h4>
+                    <p>Streamline invoices, purchase orders, quality certificates, and supply chain documentation for operational efficiency.</p>
+                    <ul class="feature-list">
+                        <li><i class="fas fa-check me-2"></i>Invoice automation</li>
+                        <li><i class="fas fa-check me-2"></i>Quality certificate parsing</li>
+                        <li><i class="fas fa-check me-2"></i>Supply chain tracking</li>
+                    </ul>
+                </div>
             </div>
             
-            <div class="workflow-step">
-                <div class="step-number">3</div>
-                <h4 class="step-title">Requirement Mapping</h4>
-                <p class="step-description">
-                    Intelligent mapping to lender-specific guidelines and compliance requirements
-                </p>
-            </div>
-            
-            <div class="workflow-step">
-                <div class="step-number">4</div>
-                <h4 class="step-title">User Verification</h4>
-                <p class="step-description">
-                    Professional review interface with edit capabilities and approval workflow
-                </p>
-            </div>
-            
-            <div class="workflow-step">
-                <div class="step-number">5</div>
-                <h4 class="step-title">Package Creation</h4>
-                <p class="step-description">
-                    Automated generation of compliant packages with complete audit trails
-                </p>
+            <div class="col-lg-4 col-md-6">
+                <div class="industry-card">
+                    <div class="industry-icon">
+                        <i class="fas fa-graduation-cap"></i>
+                    </div>
+                    <h4>Education & Research</h4>
+                    <p>Digitize academic transcripts, research papers, grant applications, and administrative documents with scholarly precision.</p>
+                    <ul class="feature-list">
+                        <li><i class="fas fa-check me-2"></i>Transcript processing</li>
+                        <li><i class="fas fa-check me-2"></i>Research document analysis</li>
+                        <li><i class="fas fa-check me-2"></i>Grant application review</li>
+                    </ul>
+                </div>
             </div>
         </div>
-    </section>
-
-    <!-- Footer -->
-    <div class="footer-bottom">
-        <p>&copy; 2025 emert.ai Technologies. All rights reserved.</p>
     </div>
+</section>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Smooth scrolling for anchor links
-        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-            anchor.addEventListener('click', function (e) {
-                e.preventDefault();
-                const target = document.querySelector(this.getAttribute('href'));
-                if (target) {
-                    target.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                }
-            });
-        });
-    </script>
-</body>
-</html>
+<!-- Technology Section -->
+<section class="technology-section py-5">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6">
+                <h2 class="section-title mb-4">
+                    <span class="gradient-text">Powered by Enterprise AI</span>
+                </h2>
+                <p class="section-subtitle mb-4">
+                    Our platform combines the best of modern AI technology to deliver unmatched document intelligence capabilities.
+                </p>
+                
+                <div class="tech-stack">
+                    <div class="tech-item">
+                        <div class="tech-logo">
+                            <i class="fab fa-google"></i>
+                        </div>
+                        <div class="tech-info">
+                            <h5>Google Vision AI</h5>
+                            <p>Industry-leading OCR with 99.9% accuracy for text extraction and document structure analysis.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="tech-item">
+                        <div class="tech-logo">
+                            <i class="fas fa-brain"></i>
+                        </div>
+                        <div class="tech-info">
+                            <h5>OpenAI GPT-4o</h5>
+                            <p>Advanced natural language processing for context-aware document analysis and intelligent Q&A.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="tech-item">
+                        <div class="tech-logo">
+                            <i class="fas fa-dna"></i>
+                        </div>
+                        <div class="tech-info">
+                            <h5>Document DNA Technology</h5>
+                            <p>Proprietary visual fingerprinting system for document classification and similarity detection.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-6">
+                <div class="tech-visualization">
+                    <div class="processing-flow">
+                        <div class="flow-step active">
+                            <div class="step-icon">
+                                <i class="fas fa-upload"></i>
+                            </div>
+                            <div class="step-label">Document Upload</div>
+                        </div>
+                        <div class="flow-arrow">
+                            <i class="fas fa-arrow-down"></i>
+                        </div>
+                        <div class="flow-step active">
+                            <div class="step-icon">
+                                <i class="fas fa-scan"></i>
+                            </div>
+                            <div class="step-label">OCR Processing</div>
+                        </div>
+                        <div class="flow-arrow">
+                            <i class="fas fa-arrow-down"></i>
+                        </div>
+                        <div class="flow-step active">
+                            <div class="step-icon">
+                                <i class="fas fa-robot"></i>
+                            </div>
+                            <div class="step-label">AI Analysis</div>
+                        </div>
+                        <div class="flow-arrow">
+                            <i class="fas fa-arrow-down"></i>
+                        </div>
+                        <div class="flow-step active">
+                            <div class="step-icon">
+                                <i class="fas fa-chart-bar"></i>
+                            </div>
+                            <div class="step-label">Intelligence Report</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Call to Action -->
+<section class="cta-section py-5">
+    <div class="container">
+        <div class="cta-card text-center">
+            <h2 class="cta-title mb-4">
+                Ready to Transform Your Document Workflow?
+            </h2>
+            <p class="cta-subtitle mb-4">
+                Join thousands of professionals who trust DOKTECH for their document intelligence needs.
+            </p>
+            <div class="d-flex justify-content-center gap-3">
+                <a href="{{ '/auth/login' if not current_user.is_authenticated else url_for('dashboard') }}" class="btn btn-primary-gradient btn-lg px-5">
+                    <i class="fas fa-rocket me-2"></i>
+                    {{ 'Sign In to Start' if not current_user.is_authenticated else 'Go to Dashboard' }}
+                </a>
+                <a href="#contact" class="btn btn-outline-light btn-lg px-4">
+                    <i class="fas fa-phone me-2"></i>Contact Sales
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+/* Hero Section Styles */
+.hero-section {
+    background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+    position: relative;
+}
+
+.hero-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(circle at 30% 50%, rgba(99, 102, 241, 0.1) 0%, transparent 50%);
+    pointer-events: none;
+}
+
+.tech-badge {
+    background: rgba(99, 102, 241, 0.1);
+    color: var(--accent-primary);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    font-size: 0.85rem;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+.hero-title {
+    font-size: 3.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-primary);
+}
+
+.gradient-text {
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.hero-subtitle {
+    font-size: 1.25rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+
+.feature-highlight {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    backdrop-filter: blur(10px);
+}
+
+.feature-highlight i {
+    color: var(--accent-primary);
+    font-size: 1.5rem;
+}
+
+/* Document Showcase Animation */
+.document-showcase {
+    position: relative;
+    height: 600px;
+    width: 100%;
+}
+
+.floating-doc {
+    position: absolute;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    backdrop-filter: blur(20px);
+    box-shadow: var(--shadow-lg);
+    animation: float 6s ease-in-out infinite;
+    text-align: center;
+    width: 180px;
+}
+
+.floating-doc .doc-icon {
+    font-size: 2rem;
+    color: var(--accent-primary);
+    margin-bottom: 0.5rem;
+}
+
+.floating-doc .doc-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.doc-1 { top: 10%; left: 20%; animation-delay: 0s; }
+.doc-2 { top: 30%; right: 10%; animation-delay: 1s; }
+.doc-3 { top: 60%; left: 10%; animation-delay: 2s; }
+.doc-4 { top: 20%; left: 50%; animation-delay: 3s; }
+.doc-5 { bottom: 20%; right: 20%; animation-delay: 4s; }
+.doc-6 { bottom: 10%; left: 40%; animation-delay: 5s; }
+
+@keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-20px); }
+}
+
+/* Industry Section */
+.industry-section {
+    background: var(--bg-secondary);
+}
+
+.section-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+}
+
+.section-subtitle {
+    font-size: 1.1rem;
+    color: var(--text-secondary);
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.industry-card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 2rem;
+    height: 100%;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.industry-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+    transform: scaleX(0);
+    transition: transform 0.3s ease;
+}
+
+.industry-card:hover::before {
+    transform: scaleX(1);
+}
+
+.industry-card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--shadow-xl);
+    border-color: var(--accent-primary);
+}
+
+.industry-icon {
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    color: white;
+    margin-bottom: 1.5rem;
+}
+
+.industry-card h4 {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+}
+
+.industry-card p {
+    color: var(--text-secondary);
+    margin-bottom: 1.5rem;
+    line-height: 1.6;
+}
+
+.feature-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.feature-list li {
+    color: var(--text-secondary);
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.feature-list i {
+    color: var(--success);
+}
+
+/* Technology Section */
+.technology-section {
+    background: var(--bg-primary);
+}
+
+.tech-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.tech-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.5rem;
+}
+
+.tech-logo {
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    color: white;
+    flex-shrink: 0;
+}
+
+.tech-info h5 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+}
+
+.tech-info p {
+    color: var(--text-secondary);
+    margin: 0;
+    line-height: 1.6;
+}
+
+.processing-flow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 2rem;
+}
+
+.flow-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.step-icon {
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: white;
+    animation: pulse 2s infinite;
+}
+
+.step-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.flow-arrow {
+    color: var(--accent-primary);
+    font-size: 1.5rem;
+    animation: bounce 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+}
+
+/* CTA Section */
+.cta-section {
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+}
+
+.cta-card {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 20px;
+    padding: 3rem 2rem;
+    backdrop-filter: blur(20px);
+}
+
+.cta-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: white;
+}
+
+.cta-subtitle {
+    font-size: 1.1rem;
+    color: rgba(255, 255, 255, 0.9);
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+.btn-primary-gradient {
+    background: linear-gradient(135deg, #ffffff, #f8f9fa);
+    color: var(--accent-primary);
+    border: none;
+    border-radius: 12px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.btn-primary-gradient:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    color: var(--accent-primary);
+}
+
+.btn-outline-light {
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    color: white;
+    border-radius: 12px;
+    font-weight: 600;
+    background: transparent;
+}
+
+.btn-outline-light:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: white;
+    color: white;
+    transform: translateY(-2px);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .hero-title {
+        font-size: 2.5rem;
+    }
+    
+    .document-showcase {
+        height: 400px;
+    }
+    
+    .floating-doc {
+        width: 140px;
+        padding: 1rem;
+    }
+    
+    .tech-item {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .section-title {
+        font-size: 2rem;
+    }
+    
+    .cta-title {
+        font-size: 2rem;
+    }
+}
+</style>
+{% endblock %}

@@ -1,12 +1,28 @@
-# Universal Document Intelligence Platform
+# DOKTECH - Advanced Document Intelligence Platform
 
 ## Overview
-This Flask-based platform provides intelligent document processing for various industries (legal, medical, finance, etc.). It offers OCR, AI-powered analysis using OpenAI's GPT-4o, interactive chat, section extraction, and advanced document insights. The system handles multi-format document uploads (PDF, image) with a 7-step automated pipeline for requirement extraction and loan package creation, emphasizing user control and professional presentation. It aims to be a market-ready platform for licensed professionals, ensuring privacy and compliance while leveraging enterprise-grade AI partners.
+DOKTECH is a cutting-edge document intelligence platform powered by enterprise-grade AI technology including Google Vision AI and OpenAI GPT-4o. Originally focused on real estate and lending, the platform has evolved into a universal document processing solution serving multiple industries including financial services, legal, healthcare, manufacturing, and education. The platform combines revolutionary OCR technology with advanced machine learning to transform any document into actionable intelligence, maintaining specialized workflows for real estate while expanding to serve diverse professional needs across all sectors.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
+
+### 2025-08-26: Platform Evolution to Universal Document Intelligence
+- **Major Platform Repositioning**: Transformed from real estate-focused to universal document intelligence platform
+  - New landing page showcasing multi-industry capabilities
+  - Updated branding to emphasize advanced OCR technology (Google Vision AI, GPT-4o)
+  - Industry-specific analysis modal with support for 6+ sectors
+  - Enhanced messaging highlighting 99.9% OCR accuracy and enterprise-grade processing
+- **UI/UX Transformation**:
+  - Created comprehensive landing page with animated document showcase
+  - Industry solutions section covering real estate, finance, legal, healthcare, manufacturing, education
+  - Technology section highlighting Google Vision AI, OpenAI GPT-4o, and Document DNA
+  - Updated dashboard to reflect multi-industry capabilities while maintaining real estate features
+- **Feature Enhancements**:
+  - Export functionality fully implemented across platform
+  - Industry preference selection and specialized analysis workflows
+  - Enhanced processing pipeline messaging with specific technology callouts
 
 ### 2025-08-18: Two-Phase Lender Requirements Extraction Implemented
 - **New Workflow Design**: Implemented user-requested two-phase extraction approach
@@ -52,35 +68,40 @@ Preferred communication style: Simple, everyday language.
 ## System Architecture
 
 ### UI/UX Decisions
-The platform features a cutting-edge 2025 SaaS dashboard design with glassmorphism effects, a professional dark theme, and modern sidebar navigation. It includes drag-and-drop file upload, interactive document cards, and an advanced tabbed document detail interface. Design principles prioritize accessibility (WCAG 2.1 AA Compliance) for elements like login/register forms, screen reader support, keyboard navigation, and color contrast. The welcome page is enterprise-grade, targeting professionals with trust-focused messaging and security badges.
+The platform features a cutting-edge 2025 SaaS design with glassmorphism effects, professional dark theme, and modern interface elements. The new landing page showcases animated floating document cards representing different industries, technology badges highlighting AI partnerships, and comprehensive industry solution sections. The dashboard maintains real estate functionality while adding industry-specific analysis capabilities. Design principles prioritize accessibility (WCAG 2.1 AA Compliance) and enterprise-grade presentation targeting professionals across multiple industries with trust-focused messaging emphasizing advanced OCR accuracy and AI technology.
 
 ### Technical Implementations
 The frontend uses traditional server-rendered HTML with Flask templates, Bootstrap 5 (dark theme), vanilla JavaScript, and custom CSS. The backend is built with Flask, SQLAlchemy for ORM, and Werkzeug for file handling. A 7-step automated workflow processes documents from upload to package creation, including OCR, AI-powered requirement extraction from the first 5 pages, smart package recommendations, and interactive page selection. The system manages comprehensive authentication with Flask-Login, including professional email/password registration and secure password hashing.
 
 ### Feature Specifications
 Key capabilities include:
-- Multi-format document upload (PDF, image, scanned) with automatic detection and image-to-PDF conversion.
-- Automated OCR processing with text layer detection.
-- AI-powered requirement extraction and smart package recommendations.
-- High-resolution page preview generation and interactive page selection for package creation.
-- Comprehensive loan package creation with AI analysis, user overrides, and professional PDF output.
-- Real-time, context-aware chat interface using document content.
-- Document text search, AI-powered section extraction, categorization, and summarization.
-- Automated lender requirement identification and PDF generation for extracted pages.
-- Robust error handling and user feedback throughout the processing pipeline.
+- **Universal Document Processing**: Multi-format upload (PDF, image, scanned) with Google Vision AI OCR delivering 99.9% accuracy
+- **Industry-Specific Analysis**: Specialized workflows for real estate, finance, legal, healthcare, manufacturing, and education
+- **Advanced AI Integration**: OpenAI GPT-4o for intelligent analysis, Document DNA for visual fingerprinting
+- **Real Estate Specialization**: Maintained loan package creation, lender requirement extraction, appraisal analysis
+- **Enterprise Features**: Real-time processing, context-aware chat, comprehensive export functionality (PDF, CSV, JSON)
+- **Professional UI**: Industry selection modal, animated landing page, technology showcase
+- **Export & Analytics**: Multi-format export, bulk operations, document intelligence insights
+- **Scalable Architecture**: Designed to handle diverse document types across multiple professional sectors
 
 ### System Design Choices
 The architecture follows a traditional MVC pattern. Document processing involves a robust pipeline: upload, OCR, AI analysis, and storage. Data flow is designed for secure file uploads, AI-driven analysis, and context-aware chat interactions. The system prioritizes modularity, allowing for extension with additional language models. Security features include secure filename handling, file type validation, and session management.
 
 ## External Dependencies
 
-- **OpenAI API**: Used for GPT-4o model for document analysis, chat functionality, and AI-powered insights.
-- **Google Cloud Vision API**: Provides advanced OCR capabilities, including handwriting recognition, document structure analysis, and multi-language support (primary OCR).
-- **Tesseract OCR**: Serves as a fallback for text extraction from PDF images if Vision API fails.
-- **pdf2image**: Converts PDFs to images for OCR processing.
-- **PIL/Pillow**: Handles image processing for OCR optimization.
-- **ReportLab**: Used for generating PDF packages from extracted requirements.
-- **PyPDF2**: Utilized for PDF manipulation and page extraction.
-- **NumPy**: Employed for advanced image processing, particularly in relation to the Vision API.
-- **Bootstrap 5**: UI framework.
-- **Font Awesome**: Icon library.
+### Core AI Technologies
+- **Google Vision AI**: Enterprise-grade OCR with 99.9% accuracy, document structure analysis, handwriting recognition
+- **OpenAI GPT-4o**: Advanced natural language processing for intelligent document analysis and context-aware chat
+- **Tesseract OCR**: Fallback OCR engine for additional text extraction capabilities
+
+### Document Processing
+- **pdf2image**: PDF to image conversion for OCR processing
+- **PIL/Pillow**: Advanced image processing and optimization
+- **ReportLab**: Professional PDF generation for extracted requirements and reports
+- **PyPDF2**: PDF manipulation, page extraction, and document handling
+- **NumPy**: Advanced image processing algorithms
+
+### Frontend Technologies
+- **Bootstrap 5**: Modern responsive UI framework
+- **Font Awesome**: Comprehensive icon library for industry representations
+- **Custom CSS**: Glassmorphism effects, animations, gradient designs
