@@ -740,6 +740,518 @@ def update_extracted_field(document_id):
         logger.error(f"Update field error: {e}")
         return jsonify({'error': 'Failed to update field'}), 500
 
+# ===============================
+# ADVANCED DOCUMENT MANAGEMENT APIS
+# ===============================
+
+@app.route('/api/documents/search', methods=['GET'])
+@login_required
+def search_documents():
+    """Advanced document search and filtering API."""
+    try:
+        # Get query parameters
+        search_term = request.args.get('q', '').strip().lower()
+        doc_type = request.args.get('type', '').strip()
+        status = request.args.get('status', '').strip()
+        date_filter = request.args.get('date', '').strip()
+        sort_by = request.args.get('sort', 'newest').strip()
+        min_pages = request.args.get('min_pages', type=int)
+        max_pages = request.args.get('max_pages', type=int)
+        
+        # Base query for user's documents
+        query = Document.query.filter_by(user_id=current_user.id)
+        
+        # Apply search filter
+        if search_term:
+            query = query.filter(
+                db.or_(
+                    Document.original_filename.ilike(f'%{search_term}%'),
+                    Document.filename.ilike(f'%{search_term}%'),
+                    Document.document_type.ilike(f'%{search_term}%'),
+                    Document.extracted_text.ilike(f'%{search_term}%')
+                )
+            )
+        
+        # Apply type filter
+        if doc_type:
+            query = query.filter(Document.document_type.ilike(f'%{doc_type}%'))
+        
+        # Apply status filter
+        if status == 'processed':
+            query = query.filter(Document.processed == True)
+        elif status == 'processing':
+            query = query.filter(Document.processed == False)
+        
+        # Apply date filter
+        if date_filter:
+            from datetime import timedelta
+            now = datetime.utcnow()
+            if date_filter == 'today':
+                query = query.filter(Document.upload_date >= now - timedelta(days=1))
+            elif date_filter == 'week':
+                query = query.filter(Document.upload_date >= now - timedelta(days=7))
+            elif date_filter == 'month':
+                query = query.filter(Document.upload_date >= now - timedelta(days=30))
+            elif date_filter == 'quarter':
+                query = query.filter(Document.upload_date >= now - timedelta(days=90))
+        
+        # Apply page count filters
+        if min_pages is not None:
+            query = query.filter(Document.page_count >= min_pages)
+        if max_pages is not None:
+            query = query.filter(Document.page_count <= max_pages)
+        
+        # Apply sorting
+        if sort_by == 'newest':
+            query = query.order_by(Document.upload_date.desc())
+        elif sort_by == 'oldest':
+            query = query.order_by(Document.upload_date.asc())
+        elif sort_by == 'name':
+            query = query.order_by(Document.original_filename.asc())
+        elif sort_by == 'name_desc':
+            query = query.order_by(Document.original_filename.desc())
+        elif sort_by == 'type':
+            query = query.order_by(Document.document_type.asc())
+        elif sort_by == 'size':
+            query = query.order_by(Document.page_count.desc())
+        
+        documents = query.all()
+        
+        # Format response
+        results = []
+        for doc in documents:
+            results.append({
+                'id': doc.id,
+                'filename': doc.original_filename or doc.filename,
+                'document_type': doc.document_type,
+                'processed': doc.processed,
+                'page_count': doc.page_count,
+                'upload_date': doc.upload_date.isoformat() if doc.upload_date else None,
+                'file_size': getattr(doc, 'file_size', None)
+            })
+        
+        return api_success({
+            'documents': results,
+            'count': len(results),
+            'filters_applied': {
+                'search': search_term,
+                'type': doc_type,
+                'status': status,
+                'date': date_filter,
+                'sort': sort_by
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Document search error: {e}")
+        return server_error('Failed to search documents')
+
+@app.route('/api/documents/bulk-analyze', methods=['POST'])
+@login_required
+@limiter.limit("10 per minute")
+def bulk_analyze_documents():
+    """Bulk analyze multiple documents."""
+    try:
+        data = request.get_json()
+        document_ids = data.get('document_ids', [])
+        
+        if not document_ids:
+            return validation_error('No documents selected for analysis')
+        
+        if len(document_ids) > 50:  # Limit bulk operations
+            return validation_error('Cannot analyze more than 50 documents at once')
+        
+        # Verify all documents belong to user
+        documents = Document.query.filter(
+            Document.id.in_(document_ids),
+            Document.user_id == current_user.id
+        ).all()
+        
+        if len(documents) != len(document_ids):
+            return forbidden_error('Some documents not found or access denied')
+        
+        processed_count = 0
+        for doc in documents:
+            if not doc.processed:
+                try:
+                    # Re-process document with AI analysis
+                    if doc.extracted_text:
+                        doc.document_type = categorize_document(doc.extracted_text)
+                        doc.processed = True
+                        processed_count += 1
+                except Exception as e:
+                    logger.error(f"Failed to analyze document {doc.id}: {e}")
+        
+        db.session.commit()
+        
+        return api_success({
+            'processed': processed_count,
+            'total': len(documents),
+            'message': f'Successfully started analysis for {processed_count} documents'
+        })
+        
+    except Exception as e:
+        logger.error(f"Bulk analyze error: {e}")
+        return server_error('Failed to start bulk analysis')
+
+@app.route('/api/documents/bulk-export', methods=['POST'])
+@login_required
+@limiter.limit("5 per minute")
+def bulk_export_documents():
+    """Bulk export multiple documents."""
+    try:
+        data = request.get_json()
+        document_ids = data.get('document_ids', [])
+        export_format = data.get('format', 'pdf')
+        include_analysis = data.get('include_analysis', True)
+        
+        if not document_ids:
+            return validation_error('No documents selected for export')
+        
+        if len(document_ids) > 100:  # Limit bulk exports
+            return validation_error('Cannot export more than 100 documents at once')
+        
+        # Verify all documents belong to user
+        documents = Document.query.filter(
+            Document.id.in_(document_ids),
+            Document.user_id == current_user.id,
+            Document.processed == True
+        ).all()
+        
+        if not documents:
+            return validation_error('No processed documents found for export')
+        
+        # Generate export based on format
+        if export_format == 'csv':
+            return export_documents_csv(documents, include_analysis)
+        elif export_format == 'json':
+            return export_documents_json(documents, include_analysis)
+        elif export_format == 'pdf':
+            return export_documents_pdf(documents, include_analysis)
+        elif export_format == 'zip':
+            return export_documents_zip(documents, include_analysis)
+        else:
+            return validation_error('Unsupported export format')
+        
+    except Exception as e:
+        logger.error(f"Bulk export error: {e}")
+        return server_error('Failed to export documents')
+
+@app.route('/api/documents/bulk-package', methods=['POST'])
+@login_required
+@limiter.limit("5 per minute")
+def bulk_create_package():
+    """Create a document package from multiple documents."""
+    try:
+        data = request.get_json()
+        document_ids = data.get('document_ids', [])
+        package_name = data.get('package_name', f'Package-{datetime.now().strftime("%Y%m%d-%H%M%S")}')
+        
+        if not document_ids:
+            return validation_error('No documents selected for packaging')
+        
+        if len(document_ids) > 20:  # Limit package size
+            return validation_error('Cannot package more than 20 documents at once')
+        
+        # Verify all documents belong to user
+        documents = Document.query.filter(
+            Document.id.in_(document_ids),
+            Document.user_id == current_user.id,
+            Document.processed == True
+        ).all()
+        
+        if not documents:
+            return validation_error('No processed documents found for packaging')
+        
+        # Create extraction package
+        package = ExtractionPackage(
+            user_id=current_user.id,
+            package_name=package_name,
+            document_count=len(documents),
+            created_at=datetime.utcnow()
+        )
+        
+        db.session.add(package)
+        db.session.flush()  # Get package ID
+        
+        # Associate documents with package
+        for doc in documents:
+            doc.package_id = package.id
+        
+        db.session.commit()
+        
+        return api_success({
+            'package_id': package.id,
+            'package_name': package_name,
+            'document_count': len(documents),
+            'message': f'Successfully created package with {len(documents)} documents'
+        })
+        
+    except Exception as e:
+        logger.error(f"Bulk package error: {e}")
+        return server_error('Failed to create document package')
+
+@app.route('/api/documents/bulk-delete', methods=['POST'])
+@login_required
+@limiter.limit("5 per minute")
+def bulk_delete_documents():
+    """Bulk delete multiple documents."""
+    try:
+        data = request.get_json()
+        document_ids = data.get('document_ids', [])
+        
+        if not document_ids:
+            return validation_error('No documents selected for deletion')
+        
+        if len(document_ids) > 50:  # Limit bulk deletions
+            return validation_error('Cannot delete more than 50 documents at once')
+        
+        # Verify all documents belong to user
+        documents = Document.query.filter(
+            Document.id.in_(document_ids),
+            Document.user_id == current_user.id
+        ).all()
+        
+        if len(documents) != len(document_ids):
+            return forbidden_error('Some documents not found or access denied')
+        
+        deleted_count = 0
+        for doc in documents:
+            try:
+                # Clean up associated data
+                DocumentSection.query.filter_by(document_id=doc.id).delete()
+                ChatMessage.query.filter_by(document_id=doc.id).delete()
+                ChatSession.query.filter_by(document_id=doc.id).delete()
+                LenderRequirement.query.filter_by(document_id=doc.id).delete()
+                
+                # Remove file if it exists
+                if doc.filename:
+                    file_path = os.path.join(app.config.get('UPLOAD_FOLDER', 'uploads'), doc.filename)
+                    if os.path.exists(file_path):
+                        os.remove(file_path)
+                
+                db.session.delete(doc)
+                deleted_count += 1
+                
+            except Exception as e:
+                logger.error(f"Failed to delete document {doc.id}: {e}")
+        
+        db.session.commit()
+        
+        return api_success({
+            'deleted': deleted_count,
+            'total': len(document_ids),
+            'message': f'Successfully deleted {deleted_count} documents'
+        })
+        
+    except Exception as e:
+        logger.error(f"Bulk delete error: {e}")
+        return server_error('Failed to delete documents')
+
+# ===============================
+# EXPORT HELPER FUNCTIONS
+# ===============================
+
+def export_documents_csv(documents, include_analysis=True):
+    """Export documents as CSV."""
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    # Write header
+    headers = ['Document ID', 'Filename', 'Type', 'Upload Date', 'Page Count', 'Status']
+    if include_analysis:
+        headers.extend(['Extracted Text Length', 'Document Summary'])
+    writer.writerow(headers)
+    
+    # Write document data
+    for doc in documents:
+        row = [
+            doc.id,
+            doc.original_filename or doc.filename,
+            doc.document_type or 'Unknown',
+            doc.upload_date.strftime('%Y-%m-%d %H:%M:%S') if doc.upload_date else '',
+            doc.page_count or 0,
+            'Processed' if doc.processed else 'Processing'
+        ]
+        
+        if include_analysis:
+            text_length = len(doc.extracted_text) if doc.extracted_text else 0
+            summary = doc.extracted_text[:200] + '...' if doc.extracted_text and len(doc.extracted_text) > 200 else doc.extracted_text or ''
+            row.extend([text_length, summary])
+        
+        writer.writerow(row)
+    
+    output.seek(0)
+    return send_file(
+        io.BytesIO(output.getvalue().encode('utf-8')),
+        mimetype='text/csv',
+        as_attachment=True,
+        download_name=f'documents-export-{datetime.now().strftime("%Y%m%d")}.csv'
+    )
+
+def export_documents_json(documents, include_analysis=True):
+    """Export documents as JSON."""
+    export_data = {
+        'export_date': datetime.now().isoformat(),
+        'document_count': len(documents),
+        'documents': []
+    }
+    
+    for doc in documents:
+        doc_data = {
+            'id': doc.id,
+            'filename': doc.original_filename or doc.filename,
+            'document_type': doc.document_type,
+            'upload_date': doc.upload_date.isoformat() if doc.upload_date else None,
+            'page_count': doc.page_count,
+            'processed': doc.processed
+        }
+        
+        if include_analysis and doc.extracted_text:
+            doc_data['extracted_text'] = doc.extracted_text
+            doc_data['text_length'] = len(doc.extracted_text)
+            
+            # Include sections if available
+            sections = DocumentSection.query.filter_by(document_id=doc.id).all()
+            if sections:
+                doc_data['sections'] = [
+                    {
+                        'title': section.title,
+                        'content': section.content,
+                        'section_type': section.section_type
+                    }
+                    for section in sections
+                ]
+        
+        export_data['documents'].append(doc_data)
+    
+    json_str = json.dumps(export_data, indent=2)
+    return send_file(
+        io.BytesIO(json_str.encode('utf-8')),
+        mimetype='application/json',
+        as_attachment=True,
+        download_name=f'documents-export-{datetime.now().strftime("%Y%m%d")}.json'
+    )
+
+def export_documents_pdf(documents, include_analysis=True):
+    """Export documents as combined PDF."""
+    try:
+        from reportlab.lib.pagesizes import letter
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import inch
+        
+        output = io.BytesIO()
+        doc = SimpleDocTemplate(output, pagesize=letter)
+        styles = getSampleStyleSheet()
+        story = []
+        
+        # Title page
+        title_style = ParagraphStyle(
+            'CustomTitle',
+            parent=styles['Heading1'],
+            fontSize=24,
+            alignment=1  # Center alignment
+        )
+        
+        story.append(Paragraph("Document Export Package", title_style))
+        story.append(Spacer(1, 0.5*inch))
+        story.append(Paragraph(f"Generated: {datetime.now().strftime('%B %d, %Y at %I:%M %p')}", styles['Normal']))
+        story.append(Paragraph(f"Total Documents: {len(documents)}", styles['Normal']))
+        story.append(PageBreak())
+        
+        # Document details
+        for i, document in enumerate(documents, 1):
+            story.append(Paragraph(f"Document {i}: {document.original_filename or document.filename}", styles['Heading2']))
+            story.append(Paragraph(f"Type: {document.document_type or 'Unknown'}", styles['Normal']))
+            story.append(Paragraph(f"Upload Date: {document.upload_date.strftime('%B %d, %Y') if document.upload_date else 'Unknown'}", styles['Normal']))
+            story.append(Paragraph(f"Pages: {document.page_count or 'Unknown'}", styles['Normal']))
+            story.append(Spacer(1, 0.2*inch))
+            
+            if include_analysis and document.extracted_text:
+                story.append(Paragraph("Extracted Content:", styles['Heading3']))
+                # Truncate very long text
+                text = document.extracted_text[:2000] + "..." if len(document.extracted_text) > 2000 else document.extracted_text
+                story.append(Paragraph(text, styles['Normal']))
+            
+            if i < len(documents):
+                story.append(PageBreak())
+        
+        doc.build(story)
+        output.seek(0)
+        
+        return send_file(
+            output,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=f'documents-export-{datetime.now().strftime("%Y%m%d")}.pdf'
+        )
+        
+    except ImportError:
+        return jsonify({'error': 'PDF export not available'}), 500
+    except Exception as e:
+        logger.error(f"PDF export error: {e}")
+        return jsonify({'error': 'Failed to generate PDF export'}), 500
+
+def export_documents_zip(documents, include_analysis=True):
+    """Export documents as ZIP archive."""
+    import zipfile
+    import tempfile
+    
+    try:
+        output = io.BytesIO()
+        
+        with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as zipf:
+            # Add document metadata
+            metadata = {
+                'export_info': {
+                    'export_date': datetime.now().isoformat(),
+                    'document_count': len(documents),
+                    'user_id': current_user.id
+                },
+                'documents': []
+            }
+            
+            for doc in documents:
+                doc_info = {
+                    'id': doc.id,
+                    'filename': doc.original_filename or doc.filename,
+                    'document_type': doc.document_type,
+                    'upload_date': doc.upload_date.isoformat() if doc.upload_date else None,
+                    'page_count': doc.page_count,
+                    'processed': doc.processed
+                }
+                
+                # Add original file if it exists
+                if doc.filename:
+                    file_path = os.path.join(app.config.get('UPLOAD_FOLDER', 'uploads'), doc.filename)
+                    if os.path.exists(file_path):
+                        zipf.write(file_path, f"documents/{doc.original_filename or doc.filename}")
+                
+                # Add extracted text if requested
+                if include_analysis and doc.extracted_text:
+                    text_filename = f"extracted_text/{doc.id}_{doc.original_filename or doc.filename}.txt"
+                    zipf.writestr(text_filename, doc.extracted_text)
+                    doc_info['extracted_text_file'] = text_filename
+                
+                metadata['documents'].append(doc_info)
+            
+            # Add metadata file
+            zipf.writestr("export_metadata.json", json.dumps(metadata, indent=2))
+        
+        output.seek(0)
+        
+        return send_file(
+            output,
+            mimetype='application/zip',
+            as_attachment=True,
+            download_name=f'documents-export-{datetime.now().strftime("%Y%m%d")}.zip'
+        )
+        
+    except Exception as e:
+        logger.error(f"ZIP export error: {e}")
+        return jsonify({'error': 'Failed to generate ZIP export'}), 500
+
 @app.route('/api/extract-section/<int:document_id>', methods=['POST'])
 @limiter.limit("20 per minute")
 def extract_section(document_id):
