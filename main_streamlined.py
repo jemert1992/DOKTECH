@@ -962,29 +962,172 @@ def settings_page():
     if not session.get('authenticated'):
         return redirect('/login')
     
-    # Provide user data that the template expects
-    from datetime import datetime
-    user_data = {
-        'profile_image_url': '/static/img/default-avatar.png',
-        'first_name': session.get('user_name', 'Demo User').split()[0] if session.get('user_name') else 'Demo',
-        'last_name': session.get('user_name', 'User').split()[-1] if session.get('user_name') else 'User',
-        'email': session.get('user_email', 'admin@emert.ai'),
-        'created_at': datetime(2025, 8, 1),  # Mock creation date
-        'settings': {
-            'notifications': True,
-            'auto_process': True,
-            'theme': 'dark'
+    # Get user settings from session with safe defaults
+    default_settings = {
+        'profile': {
+            'name': session.get('user_name', 'Admin User'),
+            'email': session.get('user_email', 'admin@emert.ai'),
+            'role': session.get('user_role', 'administrator'),
+            'joined_date': '2025-08-26',
+            'timezone': 'UTC',
+            'language': 'English'
+        },
+        'notifications': {
+            'email_notifications': True,
+            'processing_alerts': True,
+            'chat_mentions': True,
+            'weekly_reports': False,
+            'system_updates': True,
+            'security_alerts': True
+        },
+        'display': {
+            'theme': 'dark',
+            'items_per_page': 20,
+            'compact_view': False,
+            'auto_refresh': True,
+            'sidebar_collapsed': False
+        },
+        'export': {
+            'default_format': 'pdf',
+            'include_metadata': True,
+            'compress_exports': False,
+            'auto_download': True
+        },
+        'security': {
+            'two_factor_enabled': False,
+            'session_timeout': 60,
+            'login_notifications': True,
+            'password_last_changed': '2025-08-26',
+            'active_sessions': 1
+        },
+        'processing': {
+            'default_priority': 'normal',
+            'auto_detect_type': True,
+            'ocr_confidence_threshold': 85,
+            'ai_enhancement': True
+        },
+        'api': {
+            'has_openai_key': bool(session.get('openai_configured', False)),
+            'has_google_key': bool(session.get('google_configured', False)),
+            'rate_limit': 100,
+            'usage_this_month': 47
         }
     }
     
+    # Merge with any user-specific settings from session
+    user_settings = session.get('user_settings', {})
+    for category, settings in default_settings.items():
+        if category in user_settings:
+            settings.update(user_settings[category])
+    
     try:
-        return render_template('settings.html', user=user_data, user_settings=user_data['settings'])
+        return render_template('settings.html', settings=default_settings)
     except Exception as e:
-        # Graceful fallback for template errors
-        return render_template('error_fallback.html', 
+        return render_template('error_fallback.html',
                              error_message="Settings page temporarily unavailable",
                              error_details=str(e),
                              redirect_url="/dashboard"), 500
+
+@app.route('/settings/update', methods=['POST'])
+def update_settings():
+    # Check authentication
+    if not session.get('authenticated'):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    
+    try:
+        settings_data = request.json
+        category = settings_data.get('category')
+        updates = settings_data.get('updates', {})
+        
+        # Get existing user settings or initialize
+        user_settings = session.get('user_settings', {})
+        
+        # Update the specific category
+        if category not in user_settings:
+            user_settings[category] = {}
+        
+        user_settings[category].update(updates)
+        session['user_settings'] = user_settings
+        session.modified = True
+        
+        return jsonify({
+            "success": True,
+            "message": f"{category.title()} settings updated successfully"
+        })
+        
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/settings/change-password', methods=['POST'])
+def change_password():
+    # Check authentication
+    if not session.get('authenticated'):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    
+    try:
+        current_password = request.json.get('current_password')
+        new_password = request.json.get('new_password')
+        confirm_password = request.json.get('confirm_password')
+        
+        # Validate current password (in demo, check against admin123)
+        if current_password != 'admin123':
+            return jsonify({"success": False, "error": "Current password is incorrect"}), 400
+        
+        # Validate new password
+        if len(new_password) < 8:
+            return jsonify({"success": False, "error": "New password must be at least 8 characters"}), 400
+        
+        if new_password != confirm_password:
+            return jsonify({"success": False, "error": "Password confirmation does not match"}), 400
+        
+        # In a real app, this would update the database
+        # For demo purposes, we'll just simulate success
+        from datetime import datetime
+        user_settings = session.get('user_settings', {})
+        if 'security' not in user_settings:
+            user_settings['security'] = {}
+        user_settings['security']['password_last_changed'] = datetime.now().strftime('%Y-%m-%d')
+        session['user_settings'] = user_settings
+        session.modified = True
+        
+        return jsonify({
+            "success": True,
+            "message": "Password changed successfully"
+        })
+        
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/settings/api-keys', methods=['POST'])
+def update_api_keys():
+    # Check authentication
+    if not session.get('authenticated'):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    
+    try:
+        api_data = request.json
+        key_type = api_data.get('key_type')  # 'openai' or 'google'
+        api_key = api_data.get('api_key', '').strip()
+        
+        if not key_type or not api_key:
+            return jsonify({"success": False, "error": "Key type and API key are required"}), 400
+        
+        # Basic validation
+        if key_type == 'openai' and not api_key.startswith('sk-'):
+            return jsonify({"success": False, "error": "Invalid OpenAI API key format"}), 400
+        
+        # In a real app, these would be stored securely encrypted
+        # For demo, just mark as configured
+        session[f'{key_type}_configured'] = True
+        session.modified = True
+        
+        return jsonify({
+            "success": True,
+            "message": f"{key_type.title()} API key updated successfully"
+        })
+        
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
 
 # API routes
 @app.route('/api/documents')
