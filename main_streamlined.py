@@ -76,24 +76,46 @@ def index():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        email = request.form.get('email')
-        password = request.form.get('password')
+        email = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '').strip()
         
-        # Demo authentication - accept admin@emert.ai with any password
-        if email == 'admin@emert.ai':
+        # Strict admin-only authentication - only admin@emert.ai with admin123
+        # This is the exclusive admin account and cannot be accessed by others
+        if email == 'admin@emert.ai' and password == 'admin123':
+            session['authenticated'] = True
             session['user_email'] = email
             session['user_name'] = 'Admin User'
-            session['authenticated'] = True
+            session['user_role'] = 'administrator'
+            session.permanent = True  # Make session persistent
+            
+            # Log successful admin login (in production, this would go to audit logs)
+            from datetime import datetime
+            print(f"[SECURITY] Admin login successful: {email} at {datetime.now()}")
+            
             return redirect('/dashboard')
         else:
-            return render_template('login.html', error="Please use admin@emert.ai to access the demo")
+            # Log failed login attempts (in production, implement rate limiting)
+            from datetime import datetime
+            print(f"[SECURITY] Failed login attempt: {email} with password length {len(password)} at {datetime.now()}")
+            
+            return render_template('login.html', 
+                                 error='Access denied. This system is restricted to authorized personnel only.',
+                                 email=email if email == 'admin@emert.ai' else '')
     
     return render_template('login.html')
 
 @app.route('/logout')
 def logout():
+    # Log logout for security audit
+    user_email = session.get('user_email', 'unknown')
+    from datetime import datetime
+    print(f"[SECURITY] User logout: {user_email} at {datetime.now()}")
+    
+    # Clear all session data
     session.clear()
-    return redirect('/')
+    
+    # Redirect to landing page with logout confirmation
+    return redirect('/?logged_out=true')
 
 # Essential routes that templates expect
 @app.route('/dashboard')
