@@ -1,0 +1,68 @@
+Step 5: Security, Privacy, and Compliance Foundations—Audit Trails, Secure Data Handling, and Permission Control
+
+Objective:
+Prepare Doktech for larger clients and regulated industries by tightening security, adding audit trails, enforcing user/data separation, and ensuring you meet the baseline for enterprise, legal, and healthcare buyers.
+
+Step-by-Step Instructions
+1. Secure Data at Rest and in Transit
+Encryption:
+
+Ensure all document uploads, database storage, and file server locations use encryption at rest (AES-256).
+
+Enforce HTTPS for all web/API endpoints—no plain HTTP allowed.
+
+Access Keys & Secrets:
+
+Store config/secrets/DB credentials in secure environment variables or secret managers—not in the repo.
+
+Regularly rotate API and service keys for any third-party integrations (OCR APIs, cloud storage, etc.).
+
+2. Comprehensive Audit Logging
+Actions to Log:
+
+Every login/logout, document upload/download/view, analysis/chat, export, feedback/correction, and admin action.
+
+What to log: Actor (user, IP), timestamp, action type, affected doc/user, and before/after state where applicable.
+
+Store Securely:
+
+Store logs in a dedicated table or log aggregator (for scale: ELK stack, cloud log service).
+
+Protect logs from unauthorized access and tampering.
+
+3. User Permissions and Access Control
+Implement Roles:
+
+At minimum: Admin, Power User, Read-only/User.
+
+Only allow document access, download, feedback, or deletion for authorized users/role.
+
+Document Ownership/Visibility:
+
+Partition data in DB/API so each user/team only sees their own documents, analytics, feedback, and exports (hard multi-tenant isolation if needed).
+
+4. Compliance Documentation
+Create/Update Security Docs:
+
+Write and keep updated a “Security & Privacy Policy” visible from your UI/settings page.
+
+Maintain SECURITY_AUDIT_REPORT.md and PRIVACY_AUDIT_REPORT.md in your repo for investor/due diligence.
+
+Data Deletion/Retention:
+
+Add support to delete user data (GDPR/hard delete, admin panel control for compliance).
+
+5. UI and API Exposure
+UI:
+
+Expose security settings, audit logs (admin), active/past user activity, and permission management in a dedicated settings panel.
+
+API:
+
+Lock API endpoints by user/role; return 403 error if unauthorized.
+
+6. Testing & Validation
+Pen-test flows for access control bypass, injection, and privilege escalation (use OWASP ZAP or similar).
+
+Simulate attempted access to another user’s docs or analytics—verify they fail.
+

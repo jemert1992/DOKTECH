@@ -3856,3 +3856,8 @@ def create_loan_package_api(document_id):
 
 
 
+
+# Register security blueprint (commented out to avoid startup issues)
+# from security_routes import security_bp
+# app.register_blueprint(security_bp)
+

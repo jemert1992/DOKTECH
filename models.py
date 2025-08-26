@@ -266,3 +266,73 @@ class FeedbackAnalytics(db.Model):
     
     def __repr__(self):
         return f'<FeedbackAnalytics {self.date} - {self.period_type}>'
+
+
+# Security and Audit Models
+class AuditLog(db.Model):
+    __tablename__ = "audit_logs"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, index=True)
+    user_email = db.Column(db.String(255), nullable=True)
+    user_role = db.Column(db.String(50), nullable=True)
+    action_type = db.Column(db.String(100), nullable=False, index=True)
+    description = db.Column(db.Text, nullable=False)
+    resource_type = db.Column(db.String(100), nullable=True, index=True)
+    resource_id = db.Column(db.String(255), nullable=True, index=True)
+    ip_address = db.Column(db.String(45), nullable=True, index=True)
+    user_agent = db.Column(db.String(500), nullable=True)
+    endpoint = db.Column(db.String(255), nullable=True)
+    method = db.Column(db.String(10), nullable=True)
+    before_state = db.Column(db.Text, nullable=True)
+    after_state = db.Column(db.Text, nullable=True)
+    severity = db.Column(db.String(20), nullable=False, default="info", index=True)
+    additional_data = db.Column(db.Text, nullable=True)
+    session_id = db.Column(db.String(255), nullable=True)
+    request_id = db.Column(db.String(255), nullable=True)
+    integrity_hash = db.Column(db.String(64), nullable=True)
+    
+    user = db.relationship("User", backref="audit_logs")
+
+class RateLimit(db.Model):
+    __tablename__ = "rate_limits"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    action = db.Column(db.String(100), nullable=False, index=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    ip_address = db.Column(db.String(45), nullable=True)
+    
+    user = db.relationship("User", backref="rate_limits")
+
+class SecurityEvent(db.Model):
+    __tablename__ = "security_events"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    event_type = db.Column(db.String(100), nullable=False, index=True)
+    severity = db.Column(db.String(20), nullable=False, default="info", index=True)
+    description = db.Column(db.Text, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, index=True)
+    ip_address = db.Column(db.String(45), nullable=True, index=True)
+    user_agent = db.Column(db.String(500), nullable=True)
+    remediation_status = db.Column(db.String(50), default="open")
+    remediation_notes = db.Column(db.Text, nullable=True)
+    
+    user = db.relationship("User", backref="security_events")
+
+class UserSession(db.Model):
+    __tablename__ = "user_sessions"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.String(255), nullable=False, unique=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    last_activity = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    ip_address = db.Column(db.String(45), nullable=True)
+    user_agent = db.Column(db.String(500), nullable=True)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    
+    user = db.relationship("User", backref="sessions")
+
