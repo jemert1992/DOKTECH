@@ -1,7 +1,7 @@
 # DOKTECH - Advanced Document Intelligence Platform
 
 ## Overview
-DOKTECH is a cutting-edge document intelligence platform powered by enterprise-grade AI technology including Google Vision AI and OpenAI GPT-4o. Originally focused on real estate and lending, the platform has evolved into a universal document processing solution serving multiple industries including financial services, legal, healthcare, manufacturing, and education. The platform combines revolutionary OCR technology with advanced machine learning to transform any document into actionable intelligence, maintaining specialized workflows for real estate while expanding to serve diverse professional needs across all sectors.
+DOKTECH is a cutting-edge document intelligence platform powered by emert.ai's proprietary AI technology and advanced machine learning. Originally focused on real estate and lending, the platform has evolved into a universal document processing solution serving multiple industries including financial services, legal, healthcare, manufacturing, and education. The platform combines revolutionary OCR technology with advanced machine learning to transform any document into actionable intelligence, maintaining specialized workflows for real estate while expanding to serve diverse professional needs across all sectors.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -11,13 +11,13 @@ Preferred communication style: Simple, everyday language.
 ### 2025-08-26: Platform Evolution to Universal Document Intelligence
 - **Major Platform Repositioning**: Transformed from real estate-focused to universal document intelligence platform
   - New landing page showcasing multi-industry capabilities
-  - Updated branding to emphasize advanced OCR technology (Google Vision AI, GPT-4o)
+  - Updated branding to emphasize emert.ai proprietary technology
   - Industry-specific analysis modal with support for 6+ sectors
-  - Enhanced messaging highlighting 99.9% OCR accuracy and enterprise-grade processing
+  - Enhanced messaging highlighting emert.ai technology and enterprise-grade processing
 - **UI/UX Transformation**:
   - Created comprehensive landing page with animated document showcase
   - Industry solutions section covering real estate, finance, legal, healthcare, manufacturing, education
-  - Technology section highlighting Google Vision AI, OpenAI GPT-4o, and Document DNA
+  - Technology section highlighting emert.ai proprietary AI and Document DNA
   - Updated dashboard to reflect multi-industry capabilities while maintaining real estate features
 - **Feature Enhancements**:
   - Export functionality fully implemented across platform
