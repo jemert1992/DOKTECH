@@ -43,27 +43,75 @@ db = SQLAlchemy(app, model_class=Base)
 # Disable CSRF for now to fix template loading
 # csrf = CSRFProtect(app)
 
-# Add simple CSRF token placeholder
+# Add template context variables
 @app.context_processor
-def inject_csrf_token():
-    return dict(csrf_token=lambda: "csrf-token-placeholder")
+def inject_template_vars():
+    from collections import namedtuple
+    # Create anonymous user object for templates
+    AnonymousUser = namedtuple('User', ['is_authenticated', 'profile_image_url', 'first_name'])
+    anonymous_user = AnonymousUser(is_authenticated=False, profile_image_url=None, first_name=None)
+    
+    return dict(
+        csrf_token=lambda: "csrf-token-placeholder",
+        current_user=anonymous_user
+    )
 
 # Quick health check
 @app.route('/health')
 def health():
     return {"status": "healthy", "app": "DOKTECH"}
 
-# Main dashboard route - loads the real DOKTECH interface
+# Landing page for non-logged-in users
 @app.route('/')
 def index():
-    """Main DOKTECH dashboard"""
-    return render_template('landing.html')
+    """Clean welcome page without authentication complexity"""
+    return render_template('welcome.html')
 
-# Essential API routes for functionality
+# Essential routes that templates expect
+@app.route('/dashboard')
+def dashboard():
+    return render_template('dashboard.html')
+
+@app.route('/documents')
+def documents_page():
+    return render_template('documents.html')
+
+@app.route('/upload')  
+def upload_page():
+    return render_template('upload.html')
+
+@app.route('/chat')
+def chat_interface():
+    return render_template('chat_sessions.html')
+
+@app.route('/chat-sessions')
+def chat_sessions_page():
+    return render_template('chat_sessions.html')
+
+@app.route('/extractions')
+def extractions_page():
+    return render_template('extractions.html')
+
+@app.route('/analytics')
+def analytics_page():
+    return render_template('analytics.html')
+
+@app.route('/feedback') 
+def feedback_page():
+    return render_template('feedback.html')
+
+@app.route('/feedback-dashboard')
+def feedback_dashboard():
+    return render_template('feedback.html')
+
+@app.route('/settings')
+def settings_page():
+    return render_template('settings.html')
+
+# API routes
 @app.route('/api/documents')
 def api_documents():
     try:
-        # Import models dynamically to avoid startup blocking
         from models import Document
         documents = Document.query.limit(20).all()
         return jsonify({
@@ -72,14 +120,6 @@ def api_documents():
         })
     except Exception as e:
         return jsonify({"success": False, "error": str(e)})
-
-@app.route('/dashboard')
-def dashboard():
-    return render_template('dashboard.html')
-
-@app.route('/upload')  
-def upload_page():
-    return render_template('upload.html')
 
 # Initialize database tables safely
 def init_db():
