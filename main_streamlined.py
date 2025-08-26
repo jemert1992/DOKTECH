@@ -189,7 +189,15 @@ def documents_page():
             "confidence_score": 0
         }
     ]
-    return render_template('documents.html', documents=sample_documents, total_count=len(sample_documents))
+    
+    try:
+        return render_template('documents.html', documents=sample_documents, total_count=len(sample_documents))
+    except Exception as e:
+        # Graceful fallback for template errors
+        return render_template('error_fallback.html', 
+                             error_message="Documents page temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
 @app.route('/upload')  
 def upload_page():
@@ -493,7 +501,15 @@ def extractions_page():
             "page_number": 1
         }
     ]
-    return render_template('extractions.html', extractions=sample_extractions, total_extractions=len(sample_extractions))
+    
+    try:
+        return render_template('extractions.html', extractions=sample_extractions, total_extractions=len(sample_extractions))
+    except Exception as e:
+        # Graceful fallback for template errors
+        return render_template('error_fallback.html', 
+                             error_message="Extractions page temporarily unavailable", 
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
 @app.route('/analytics')
 def analytics_page():
@@ -507,7 +523,13 @@ def analytics_page():
             'total_documents': 15,
             'processed_documents': 12,
             'accuracy_score': 94.2,
-            'processing_time_avg': 45
+            'processing_time_avg': 45,
+            'total_pages': 127,
+            'total_extractions': 187,
+            'confidence_avg': 94.2,
+            'processing_rate': 80.0,
+            'ocr_accuracy': 94.2,
+            'total_chats': 42
         },
         'performance_metrics': [
             {'name': 'OCR Accuracy', 'value': 94.2, 'trend': 'up'},
@@ -521,7 +543,14 @@ def analytics_page():
         ]
     }
     
-    return render_template('analytics.html', analytics=analytics_data, analytics_data=analytics_data, performance_metrics=analytics_data['performance_metrics'])
+    try:
+        return render_template('analytics.html', analytics=analytics_data, analytics_data=analytics_data, performance_metrics=analytics_data['performance_metrics'])
+    except Exception as e:
+        # Graceful fallback for template errors
+        return render_template('error_fallback.html', 
+                             error_message="Analytics dashboard temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
 @app.route('/feedback') 
 def feedback_page():
@@ -569,7 +598,30 @@ def settings_page():
     # Check authentication
     if not session.get('authenticated'):
         return redirect('/login')
-    return render_template('settings.html', user_settings={})
+    
+    # Provide user data that the template expects
+    from datetime import datetime
+    user_data = {
+        'profile_image_url': '/static/img/default-avatar.png',
+        'first_name': session.get('user_name', 'Demo User').split()[0] if session.get('user_name') else 'Demo',
+        'last_name': session.get('user_name', 'User').split()[-1] if session.get('user_name') else 'User',
+        'email': session.get('user_email', 'admin@emert.ai'),
+        'created_at': datetime(2025, 8, 1),  # Mock creation date
+        'settings': {
+            'notifications': True,
+            'auto_process': True,
+            'theme': 'dark'
+        }
+    }
+    
+    try:
+        return render_template('settings.html', user=user_data, user_settings=user_data['settings'])
+    except Exception as e:
+        # Graceful fallback for template errors
+        return render_template('error_fallback.html', 
+                             error_message="Settings page temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
 # API routes
 @app.route('/api/documents')
