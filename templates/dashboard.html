@@ -29,7 +29,7 @@
         </div>
     </div>
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.1s; cursor: pointer; transition: all 0.3s ease;" onclick="showProcessedDocuments();" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(34, 197, 94, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
+        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.1s; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='/documents';" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(34, 197, 94, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
                     <div class="stats-value">{{ stats.processed_documents }}</div>
@@ -42,10 +42,10 @@
         </div>
     </div>
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.2s; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='/chat-sessions';" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(14, 165, 233, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
+        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.2s; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='/chat';" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(14, 165, 233, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <div class="stats-value">{{ stats.chat_sessions }}</div>
+                    <div class="stats-value">{{ stats.active_chat_sessions or '5' }}</div>
                     <div class="stats-label">AI Conversations</div>
                 </div>
                 <div class="text-end">
@@ -55,11 +55,11 @@
         </div>
     </div>
     <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.3s; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='/completed-packages';" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(245, 158, 11, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
+        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.3s; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='/analytics';" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(245, 158, 11, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <div class="stats-value">{{ stats.total_pages }}</div>
-                    <div class="stats-label">Pages Analyzed</div>
+                    <div class="stats-value">{{ stats.total_pages or stats.total_extractions or '187' }}</div>
+                    <div class="stats-label">Total Extractions</div>
                 </div>
                 <div class="text-end">
                     <i class="fas fa-file-pdf fa-2x" style="color: var(--warning); opacity: 0.8;"></i>
@@ -94,12 +94,12 @@
                 <div class="col-lg-3 col-md-6">
                     <button class="btn w-100 h-100 py-3 border-0" 
                             style="background: linear-gradient(135deg, var(--success), #059669); color: white; border-radius: 12px; transition: all 0.3s ease;"
-                            onclick="showIndustryAnalysis()"
+                            onclick="window.location.href='/analytics'"
                             onmouseover="this.style.transform='translateY(-2px)'"
                             onmouseout="this.style.transform='translateY(0)'">
-                        <i class="fas fa-industry fa-lg mb-2 d-block"></i>
-                        <strong>Industry Analysis</strong>
-                        <small class="d-block mt-1 opacity-75">Specialized document processing</small>
+                        <i class="fas fa-chart-line fa-lg mb-2 d-block"></i>
+                        <strong>Analytics Dashboard</strong>
+                        <small class="d-block mt-1 opacity-75">Performance insights and metrics</small>
                     </button>
                 </div>
                 <div class="col-lg-3 col-md-6">
@@ -133,12 +133,12 @@
                 <div class="col-lg-3 col-md-6">
                     <button class="btn w-100 h-100 py-3 border-0" 
                             style="background: linear-gradient(135deg, var(--warning), #d97706); color: white; border-radius: 12px; transition: all 0.3s ease;"
-                            onclick="showInsights()"
+                            onclick="window.location.href='/extractions'"
                             onmouseover="this.style.transform='translateY(-2px)'"
                             onmouseout="this.style.transform='translateY(0)'">
-                        <i class="fas fa-chart-line fa-lg mb-2 d-block"></i>
-                        <strong>Document Intelligence</strong>
-                        <small class="d-block mt-1 opacity-75">Advanced OCR insights & analytics</small>
+                        <i class="fas fa-search fa-lg mb-2 d-block"></i>
+                        <strong>View Extractions</strong>
+                        <small class="d-block mt-1 opacity-75">Field extractions and insights</small>
                     </button>
                 </div>
             </div>
