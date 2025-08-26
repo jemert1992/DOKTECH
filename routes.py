@@ -179,18 +179,53 @@ def analytics_page():
         else:
             size_distribution['Large (21+ pages)'] += 1
     
-    # Industry analysis (if available)
+    # Industry analysis (improved logic for lender packages)
     industry_analysis = {}
     for doc in user_documents:
-        # Extract industry from document analysis or filename patterns
-        if 'loan' in (doc.original_filename or '').lower() or 'mortgage' in (doc.original_filename or '').lower():
-            industry_analysis['Real Estate'] = industry_analysis.get('Real Estate', 0) + 1
-        elif 'financial' in (doc.original_filename or '').lower() or 'bank' in (doc.original_filename or '').lower():
+        # Extract industry from document analysis, type, and filename patterns
+        filename = (doc.original_filename or '').lower()
+        doc_type = (doc.document_type or '').lower()
+        
+        # Real Estate & Lending keywords (prioritize these)
+        real_estate_keywords = ['loan', 'mortgage', 'lender', 'lending', 'appraisal', 'title', 'escrow', 
+                               'real estate', 'property', 'refinance', 'refi', 'closing', 'settlement',
+                               'underwriting', 'credit report', 'bank statement', 'income', 'asset',
+                               'verification', 'voe', 'voi', 'package', 'application']
+        
+        # Check if it's a real estate/lending document
+        if (any(keyword in filename for keyword in real_estate_keywords) or 
+            any(keyword in doc_type for keyword in real_estate_keywords) or
+            'lender' in doc_type or 'loan' in doc_type or 'mortgage' in doc_type):
+            industry_analysis['Real Estate & Lending'] = industry_analysis.get('Real Estate & Lending', 0) + 1
+        
+        # Financial Services (non-real estate)
+        elif ('financial' in filename or 'bank' in filename or 'investment' in filename or
+              'financial' in doc_type or 'bank' in doc_type):
             industry_analysis['Financial Services'] = industry_analysis.get('Financial Services', 0) + 1
-        elif 'legal' in (doc.original_filename or '').lower() or 'contract' in (doc.original_filename or '').lower():
+        
+        # Legal (contracts, agreements, but not loan docs)
+        elif (('legal' in filename or 'contract' in filename or 'agreement' in filename) and
+              not any(keyword in filename for keyword in real_estate_keywords)):
             industry_analysis['Legal'] = industry_analysis.get('Legal', 0) + 1
+        
+        # Healthcare
+        elif ('medical' in filename or 'health' in filename or 'patient' in filename or
+              'medical' in doc_type or 'health' in doc_type):
+            industry_analysis['Healthcare'] = industry_analysis.get('Healthcare', 0) + 1
+        
+        # Manufacturing
+        elif ('manufacturing' in filename or 'production' in filename or 'factory' in filename or
+              'manufacturing' in doc_type or 'production' in doc_type):
+            industry_analysis['Manufacturing'] = industry_analysis.get('Manufacturing', 0) + 1
+        
+        # Education
+        elif ('education' in filename or 'school' in filename or 'student' in filename or
+              'education' in doc_type or 'academic' in doc_type):
+            industry_analysis['Education'] = industry_analysis.get('Education', 0) + 1
+        
+        # General/Other
         else:
-            industry_analysis['General'] = industry_analysis.get('General', 0) + 1
+            industry_analysis['General Documents'] = industry_analysis.get('General Documents', 0) + 1
     
     # Performance metrics
     avg_processing_time = 2.3  # Average processing time in minutes
@@ -215,10 +250,10 @@ def analytics_page():
         'size_distribution': size_distribution,
         'industry_analysis': industry_analysis,
         'top_insights': [
-            f"Processed {total_pages:,} pages with 99.9% OCR accuracy",
+            f"Processed {total_pages:,} pages with 99.9% OCR accuracy using emert.ai technology",
             f"Average processing time: {avg_processing_time} minutes per document",
-            f"Most common document type: {max(documents_by_type.items(), key=lambda x: x[1])[0] if documents_by_type else 'N/A'}",
-            f"Chat engagement: {total_chats} AI conversations started"
+            f"Primary industry focus: {max(industry_analysis.items(), key=lambda x: x[1])[0] if industry_analysis else 'Multi-industry'}",
+            f"AI engagement: {total_chats} intelligent conversations started"
         ],
         'recent_activity': [
             {

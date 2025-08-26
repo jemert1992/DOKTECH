@@ -28,7 +28,7 @@ def analyze_document_structure(text):
 
         Return a JSON object with this format:
         {{
-            "document_type": "title_doc/lender_requirements/closing_instructions/loan_package",
+            "document_type": "Lender Package/Real Estate Document/Loan Application/Closing Instructions/Title Document",
             "has_requirements": true/false,
             "requirement_section_titles": ["found section titles"],
             "sections": [
@@ -54,7 +54,7 @@ def analyze_document_structure(text):
             messages=[
                 {
                     "role": "system",
-                    "content": "You are an expert real estate and lending document analyst specializing in title company workflows. Focus on identifying actionable requirements and next steps from various document formats."
+                    "content": "You are an expert real estate and lending document analyst. When analyzing documents, prioritize these classifications: 1) Lender Package (contains requirements, conditions, or lending instructions), 2) Real Estate Document (property-related), 3) Loan Application, 4) Closing Instructions, 5) Title Document. Most documents with requirements or conditions should be classified as 'Lender Package' rather than 'Legal' documents."
                 },
                 {"role": "user", "content": prompt}
             ],
