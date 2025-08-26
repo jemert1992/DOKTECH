@@ -358,6 +358,8 @@ def upload_file():
             document.document_type = document_type if document_type else None
             document.description = description if description else None
             document.file_type = file_type  # Store file type for processing
+            document.file_size = file_size
+            document.processing_status = 'queued'
             db.session.add(document)
             db.session.commit()
             
@@ -369,12 +371,27 @@ def upload_file():
             else:
                 flash('Document uploaded successfully! Processing with automatic format detection.', 'info')
             
-            # Process document with robust error handling
+            # Queue async processing
             try:
-                logger.info(f"Starting enhanced OCR processing for document {document.id}")
+                from tasks import process_document_async
+                task = process_document_async.delay(document.id, current_user.id)
                 
-                # Enhanced processing based on file type
+                # Update document with task ID
+                document.processing_task_id = task.id
+                document.processing_status = 'queued'
+                db.session.commit()
+                
+                logger.info(f"Queued async processing for document {document.id} with task {task.id}")
+                
+            except Exception as task_error:
+                logger.error(f"Failed to queue async task: {task_error}")
+                # Fallback to synchronous processing
                 try:
+                    logger.info(f"Starting fallback sync processing for document {document.id}")
+                    document.processing_status = 'processing'
+                    db.session.commit()
+                    
+                    # Enhanced processing based on file type
                     if file_type == 'image':
                         # Convert image to PDF first, then process
                         logger.info(f"Converting image to PDF for document {document.id}")
@@ -406,6 +423,8 @@ def upload_file():
                     # Update document with extracted text
                     document.extracted_text = extracted_text
                     document.processed = True
+                    document.processing_status = 'completed'
+                    document.processing_method = 'sync_fallback'
                     
                 except Exception as ocr_error:
                     logger.error(f"Enhanced OCR failed: {ocr_error}")
@@ -413,6 +432,8 @@ def upload_file():
                     extracted_text = f"OCR processing failed: {str(ocr_error)}"
                     document.extracted_text = extracted_text
                     document.processed = False
+                    document.processing_status = 'failed'
+                    document.processing_error = str(ocr_error)
                 
                 db.session.commit()
                 
@@ -1369,6 +1390,405 @@ def export_analytics():
     except Exception as e:
         logger.error(f"Analytics export error: {e}")
         return server_error('Failed to export analytics')
+
+# ===============================
+# ASYNC PROCESSING STATUS & MONITORING
+# ===============================
+
+@app.route('/api/document/status/<int:document_id>', methods=['GET'])
+@login_required
+def get_document_status(document_id):
+    """Get processing status of a document."""
+    try:
+        document = Document.query.filter_by(id=document_id, user_id=current_user.id).first()
+        if not document:
+            return not_found_error('Document not found')
+        
+        response_data = {
+            'document_id': document.id,
+            'filename': document.original_filename,
+            'processing_status': document.processing_status,
+            'processed': document.processed,
+            'task_id': document.processing_task_id,
+            'file_size': document.file_size,
+            'upload_date': document.upload_date.isoformat() if document.upload_date else None,
+            'processing_started_at': document.processing_started_at.isoformat() if document.processing_started_at else None,
+            'processing_completed_at': document.processing_completed_at.isoformat() if document.processing_completed_at else None,
+            'processing_time_seconds': document.processing_time_seconds,
+            'processing_method': document.processing_method,
+            'ocr_confidence': document.ocr_confidence,
+            'processing_error': document.processing_error,
+            'page_count': document.page_count,
+            'document_type': document.document_type
+        }
+        
+        # Get Celery task status if available
+        if document.processing_task_id:
+            try:
+                from tasks import celery_app
+                task = celery_app.AsyncResult(document.processing_task_id)
+                response_data['task_status'] = task.status
+                
+                if task.state == 'PROGRESS':
+                    response_data['task_progress'] = task.info
+                elif task.state == 'FAILURE':
+                    response_data['task_error'] = str(task.info)
+                    
+            except Exception as task_error:
+                logger.warning(f"Could not get task status: {task_error}")
+                response_data['task_status'] = 'UNKNOWN'
+        
+        return api_success(response_data)
+        
+    except Exception as e:
+        logger.error(f"Error getting document status: {e}")
+        return server_error('Failed to get document status')
+
+@app.route('/api/processing/queue-status', methods=['GET'])
+@login_required
+def get_queue_status():
+    """Get current processing queue status and performance metrics."""
+    try:
+        # Get user's processing documents
+        processing_docs = Document.query.filter(
+            Document.user_id == current_user.id,
+            Document.processing_status.in_(['queued', 'processing'])
+        ).all()
+        
+        # Calculate processing stats for last 24 hours
+        from datetime import datetime, timedelta
+        yesterday = datetime.utcnow() - timedelta(days=1)
+        
+        recent_docs = Document.query.filter(
+            Document.user_id == current_user.id,
+            Document.upload_date >= yesterday
+        ).all()
+        
+        # Performance metrics
+        completed_docs = [d for d in recent_docs if d.processing_status == 'completed']
+        failed_docs = [d for d in recent_docs if d.processing_status == 'failed']
+        
+        avg_processing_time = None
+        if completed_docs:
+            processing_times = [d.processing_time_seconds for d in completed_docs if d.processing_time_seconds]
+            if processing_times:
+                avg_processing_time = sum(processing_times) / len(processing_times)
+        
+        # Queue information
+        queue_info = {
+            'user_queued': len([d for d in processing_docs if d.processing_status == 'queued']),
+            'user_processing': len([d for d in processing_docs if d.processing_status == 'processing']),
+            'total_pending': len(processing_docs)
+        }
+        
+        # System performance metrics
+        performance_metrics = {
+            'last_24h_total': len(recent_docs),
+            'last_24h_completed': len(completed_docs),
+            'last_24h_failed': len(failed_docs),
+            'success_rate': (len(completed_docs) / len(recent_docs) * 100) if recent_docs else 0,
+            'avg_processing_time': avg_processing_time,
+            'avg_ocr_confidence': sum(d.ocr_confidence for d in completed_docs if d.ocr_confidence) / len(completed_docs) if completed_docs else None
+        }
+        
+        # Try to get Celery queue info
+        try:
+            from tasks import celery_app
+            inspect = celery_app.control.inspect()
+            
+            # Get active tasks
+            active_tasks = inspect.active()
+            scheduled_tasks = inspect.scheduled()
+            
+            if active_tasks:
+                total_active = sum(len(tasks) for tasks in active_tasks.values())
+                queue_info['system_active_tasks'] = total_active
+            
+            if scheduled_tasks:
+                total_scheduled = sum(len(tasks) for tasks in scheduled_tasks.values())
+                queue_info['system_scheduled_tasks'] = total_scheduled
+                
+        except Exception as celery_error:
+            logger.warning(f"Could not get Celery queue info: {celery_error}")
+            queue_info['celery_status'] = 'unavailable'
+        
+        return api_success({
+            'queue': queue_info,
+            'performance': performance_metrics,
+            'processing_documents': [{
+                'id': doc.id,
+                'filename': doc.original_filename,
+                'status': doc.processing_status,
+                'started_at': doc.processing_started_at.isoformat() if doc.processing_started_at else None,
+                'file_size': doc.file_size
+            } for doc in processing_docs]
+        })
+        
+    except Exception as e:
+        logger.error(f"Error getting queue status: {e}")
+        return server_error('Failed to get queue status')
+
+@app.route('/api/processing/batch-upload', methods=['POST'])
+@login_required
+@limiter.limit("5 per hour")
+def batch_upload():
+    """Handle batch document upload with parallel processing."""
+    try:
+        if 'files' not in request.files:
+            return validation_error('No files provided for batch upload')
+        
+        files = request.files.getlist('files')
+        if not files or len(files) == 0:
+            return validation_error('No files provided for batch upload')
+        
+        if len(files) > 25:  # Limit batch size
+            return validation_error('Batch size too large. Maximum 25 files per batch.')
+        
+        uploaded_documents = []
+        failed_uploads = []
+        total_size = 0
+        
+        for file in files:
+            try:
+                if not file.filename or file.filename == '':
+                    failed_uploads.append({'filename': 'unknown', 'error': 'Empty filename'})
+                    continue
+                
+                if not allowed_file(file.filename):
+                    failed_uploads.append({'filename': file.filename, 'error': 'File type not supported'})
+                    continue
+                
+                # Check individual file size
+                file.seek(0, 2)
+                file_size = file.tell()
+                file.seek(0)
+                total_size += file_size
+                
+                if file_size > 16 * 1024 * 1024:  # 16MB per file
+                    failed_uploads.append({'filename': file.filename, 'error': 'File too large (16MB limit)'})
+                    continue
+                
+                # Check total batch size
+                if total_size > 100 * 1024 * 1024:  # 100MB total batch limit
+                    failed_uploads.append({'filename': file.filename, 'error': 'Batch size limit exceeded'})
+                    continue
+                
+                # Save file
+                filename = secure_filename(file.filename)
+                timestamp = str(int(time.time()))
+                unique_filename = f"{timestamp}_{filename}"
+                file_path = os.path.join(app.config['UPLOAD_FOLDER'], unique_filename)
+                file.save(file_path)
+                
+                # Create document record
+                document = Document(
+                    user_id=current_user.id,
+                    filename=unique_filename,
+                    original_filename=file.filename,
+                    file_path=file_path,
+                    file_type=get_file_type(file.filename),
+                    file_size=file_size,
+                    processing_status='queued'
+                )
+                
+                db.session.add(document)
+                db.session.flush()  # Get document ID without committing
+                
+                uploaded_documents.append({
+                    'id': document.id,
+                    'filename': file.filename,
+                    'size': file_size,
+                    'status': 'queued'
+                })
+                
+            except Exception as file_error:
+                logger.error(f"Error processing file {file.filename}: {file_error}")
+                failed_uploads.append({'filename': file.filename, 'error': str(file_error)})
+        
+        db.session.commit()
+        
+        # Queue batch processing
+        if uploaded_documents:
+            try:
+                from tasks import process_batch_documents
+                document_ids = [doc['id'] for doc in uploaded_documents]
+                batch_task = process_batch_documents.delay(document_ids, current_user.id)
+                
+                # Update documents with batch task ID
+                for doc_info in uploaded_documents:
+                    document = Document.query.get(doc_info['id'])
+                    if document:
+                        document.processing_task_id = batch_task.id
+                
+                db.session.commit()
+                
+                return api_success({
+                    'message': f'Batch upload completed: {len(uploaded_documents)} files queued for processing',
+                    'batch_task_id': batch_task.id,
+                    'uploaded_documents': uploaded_documents,
+                    'failed_uploads': failed_uploads,
+                    'total_uploaded': len(uploaded_documents),
+                    'total_failed': len(failed_uploads),
+                    'total_size': total_size
+                })
+                
+            except Exception as batch_error:
+                logger.error(f"Failed to queue batch processing: {batch_error}")
+                # Process individually as fallback
+                for doc_info in uploaded_documents:
+                    try:
+                        from tasks import process_document_async
+                        task = process_document_async.delay(doc_info['id'], current_user.id)
+                        
+                        document = Document.query.get(doc_info['id'])
+                        if document:
+                            document.processing_task_id = task.id
+                    except Exception as individual_error:
+                        logger.error(f"Failed to queue individual task for document {doc_info['id']}: {individual_error}")
+                
+                db.session.commit()
+                
+                return api_success({
+                    'message': f'Batch upload completed: {len(uploaded_documents)} files queued individually',
+                    'uploaded_documents': uploaded_documents,
+                    'failed_uploads': failed_uploads,
+                    'processing_mode': 'individual_fallback'
+                })
+        else:
+            return validation_error('No files were successfully uploaded')
+        
+    except Exception as e:
+        logger.error(f"Batch upload error: {e}")
+        db.session.rollback()
+        return server_error('Batch upload failed')
+
+@app.route('/api/processing/performance', methods=['GET'])
+@login_required  
+def get_performance_metrics():
+    """Get detailed performance metrics for system monitoring."""
+    try:
+        # Time range for analysis
+        days = request.args.get('days', 7, type=int)
+        end_date = datetime.utcnow()
+        start_date = end_date - timedelta(days=days)
+        
+        # Get documents in time range
+        documents = Document.query.filter(
+            Document.user_id == current_user.id,
+            Document.upload_date >= start_date
+        ).all()
+        
+        # Processing time analysis
+        completed_docs = [d for d in documents if d.processing_status == 'completed' and d.processing_time_seconds]
+        
+        if completed_docs:
+            processing_times = [d.processing_time_seconds for d in completed_docs]
+            avg_time = sum(processing_times) / len(processing_times)
+            min_time = min(processing_times)
+            max_time = max(processing_times)
+            
+            # Percentiles
+            sorted_times = sorted(processing_times)
+            p50 = sorted_times[len(sorted_times) // 2]
+            p95 = sorted_times[int(len(sorted_times) * 0.95)]
+        else:
+            avg_time = min_time = max_time = p50 = p95 = None
+        
+        # Error analysis
+        failed_docs = [d for d in documents if d.processing_status == 'failed']
+        error_categories = {}
+        for doc in failed_docs:
+            if doc.processing_error:
+                # Categorize errors
+                error = doc.processing_error.lower()
+                if 'ocr' in error or 'vision' in error:
+                    category = 'OCR Failure'
+                elif 'timeout' in error or 'time' in error:
+                    category = 'Timeout'
+                elif 'file' in error or 'path' in error:
+                    category = 'File Access'
+                elif 'memory' in error:
+                    category = 'Memory'
+                else:
+                    category = 'Other'
+                error_categories[category] = error_categories.get(category, 0) + 1
+        
+        # File size vs processing time correlation
+        size_time_correlation = []
+        for doc in completed_docs:
+            if doc.file_size and doc.processing_time_seconds:
+                size_time_correlation.append({
+                    'file_size_mb': doc.file_size / (1024 * 1024),
+                    'processing_time': doc.processing_time_seconds,
+                    'document_type': doc.document_type or 'unknown'
+                })
+        
+        # OCR confidence analysis
+        ocr_confidence_stats = None
+        confidence_docs = [d for d in completed_docs if d.ocr_confidence is not None]
+        if confidence_docs:
+            confidences = [d.ocr_confidence for d in confidence_docs]
+            ocr_confidence_stats = {
+                'average': sum(confidences) / len(confidences),
+                'minimum': min(confidences),
+                'maximum': max(confidences),
+                'below_90_percent': len([c for c in confidences if c < 0.9]) / len(confidences) * 100
+            }
+        
+        # Processing method effectiveness
+        method_stats = {}
+        for doc in completed_docs:
+            method = doc.processing_method or 'unknown'
+            if method not in method_stats:
+                method_stats[method] = {'count': 0, 'avg_time': 0, 'avg_confidence': 0}
+            
+            method_stats[method]['count'] += 1
+            if doc.processing_time_seconds:
+                method_stats[method]['avg_time'] += doc.processing_time_seconds
+            if doc.ocr_confidence:
+                method_stats[method]['avg_confidence'] += doc.ocr_confidence
+        
+        # Calculate averages
+        for method, stats in method_stats.items():
+            if stats['count'] > 0:
+                stats['avg_time'] /= stats['count']
+                stats['avg_confidence'] /= stats['count']
+        
+        performance_data = {
+            'analysis_period': {
+                'days': days,
+                'start_date': start_date.isoformat(),
+                'end_date': end_date.isoformat()
+            },
+            'document_counts': {
+                'total': len(documents),
+                'completed': len(completed_docs),
+                'failed': len(failed_docs),
+                'processing': len([d for d in documents if d.processing_status == 'processing']),
+                'queued': len([d for d in documents if d.processing_status == 'queued'])
+            },
+            'processing_times': {
+                'average_seconds': avg_time,
+                'min_seconds': min_time,
+                'max_seconds': max_time,
+                'p50_seconds': p50,
+                'p95_seconds': p95
+            },
+            'error_analysis': {
+                'total_errors': len(failed_docs),
+                'error_rate_percent': (len(failed_docs) / len(documents) * 100) if documents else 0,
+                'error_categories': error_categories
+            },
+            'ocr_confidence': ocr_confidence_stats,
+            'processing_methods': method_stats,
+            'size_time_correlation': size_time_correlation[:50]  # Limit to 50 data points
+        }
+        
+        return api_success(performance_data)
+        
+    except Exception as e:
+        logger.error(f"Error getting performance metrics: {e}")
+        return server_error('Failed to get performance metrics')
 
 def calculate_analytics_data(documents, start_date, end_date, view='weekly'):
     """Calculate analytics data for filtered documents."""

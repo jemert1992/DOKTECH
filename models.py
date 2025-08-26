@@ -69,6 +69,17 @@ class Document(db.Model):
     dna_created_at = db.Column(db.DateTime)
     dna_updated_at = db.Column(db.DateTime)
     
+    # Async processing fields
+    processing_status = db.Column(db.String(50), default='pending')  # pending, queued, processing, completed, failed
+    processing_task_id = db.Column(db.String(255))  # Celery task ID
+    processing_started_at = db.Column(db.DateTime)
+    processing_completed_at = db.Column(db.DateTime)
+    processing_time_seconds = db.Column(db.Float)
+    processing_error = db.Column(db.Text)
+    processing_method = db.Column(db.String(50))  # google_vision, tesseract, etc.
+    ocr_confidence = db.Column(db.Float)  # OCR confidence score
+    file_size = db.Column(db.Integer)  # File size in bytes
+    
     # Relationships
     sections = db.relationship('DocumentSection', backref='document', cascade='all, delete-orphan', lazy=True)
     document_chat_sessions = db.relationship('ChatSession', backref='document', cascade='all, delete-orphan', lazy=True)

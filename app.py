@@ -54,7 +54,20 @@ with app.app_context():
     import models
     import auth
     import routes
-    import routes_health  # Health and diagnostic endpoints
+    
+    # Import health routes only if psutil is available
+    try:
+        import routes_health  # Health and diagnostic endpoints
+    except ImportError as e:
+        logger.warning(f"Health monitoring not available: {e}")
+    
+    # Start cleanup service
+    try:
+        from cleanup_service import start_cleanup_service
+        start_cleanup_service()
+        print("Background cleanup service started")
+    except Exception as e:
+        print(f"Could not start cleanup service: {e}")
     
     # Create all tables
     db.create_all()
