@@ -13,7 +13,7 @@
     <button class="btn btn-outline-warning" onclick="showOCRFeedbackModal()">
         <i class="fas fa-flag me-2"></i>Report OCR Error
     </button>
-    <a href="{{ url_for('chat', document_id=document.id) }}" class="btn btn-primary-gradient">
+    <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-primary-gradient">
         <i class="fas fa-comments me-2"></i>Chat with AI
     </a>
 </div>
@@ -236,7 +236,7 @@
                             <div class="mb-4">
                                 <h6 class="mb-3" style="color: var(--text-primary); font-weight: 600;">Quick Actions</h6>
                                 <div class="d-grid gap-2">
-                                    <a href="{{ url_for('chat', document_id=document.id) }}" class="btn btn-primary-gradient">
+                                    <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-primary-gradient">
                                         <i class="fas fa-comments me-2"></i>Chat with Document
                                     </a>
                                     <button class="btn btn-outline-secondary" onclick="downloadDocument()">
@@ -690,7 +690,7 @@
                                             <p class="mb-3 small" style="color: var(--text-muted);">
                                                 Ask questions about your document and get instant, context-aware answers powered by our proprietary AI.
                                             </p>
-                                            <a href="{{ url_for('chat', document_id=document.id) }}" class="btn btn-success btn-sm">
+                                            <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-success btn-sm">
                                                 <i class="fas fa-play me-1"></i>Start Chatting
                                             </a>
                                         </div>

@@ -19,7 +19,7 @@
                     <button class="btn btn-warning" onclick="findLenderRequirements()">
                         <i class="fas fa-list-check me-1"></i>Find Lender Requirements
                     </button>
-                    <a href="/chat/{{ document.id }}" class="btn btn-success">
+                    <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-success">
                         <i class="fas fa-comments me-1"></i>Chat with Document
                     </a>
                     <button class="btn btn-primary" onclick="showExtractDialog()">
