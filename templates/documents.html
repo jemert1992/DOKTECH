@@ -267,6 +267,60 @@
     font-weight: normal;
 }
 
+/* Global overrides to prevent gaps at all screen sizes */
+.main-content .content-header {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.main-content .data-table-container {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* Force seamless connection between header and content */
+.main-content > .content-header + * {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* Ensure seamless flow on all devices */
+@media (min-width: 768px) {
+    .content-header {
+        margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
+    }
+    
+    .data-table-container {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+}
+
+@media (min-width: 992px) {
+    .content-header {
+        margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
+    }
+    
+    .data-table-container {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+}
+
+@media (min-width: 1200px) {
+    .content-header {
+        margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
+    }
+    
+    .data-table-container {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+}
+
 .filters-section {
     margin-bottom: 0;
 }
