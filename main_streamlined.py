@@ -490,6 +490,110 @@ def api_analytics_overview():
     }
     return jsonify(analytics_data)
 
+@app.route('/analytics')
+def analytics_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+    
+    # Mock analytics data for demonstration
+    analytics_data = {
+        "summary": {
+            "total_documents": 15,
+            "total_pages": 342,
+            "total_chats": 28,
+            "avg_processing_time": 2.3,
+            "processing_rate": 94.2,
+            "ocr_accuracy": "99.1%"
+        },
+        "documents_by_type": {
+            "Real Estate & Lending": 8,
+            "Financial Services": 3,
+            "Legal": 2,
+            "Healthcare": 1,
+            "General Documents": 1
+        },
+        "processing_timeline": [
+            {"date": "08/20", "documents": 2, "pages": 45},
+            {"date": "08/21", "documents": 3, "pages": 67},
+            {"date": "08/22", "documents": 4, "pages": 89},
+            {"date": "08/23", "documents": 1, "pages": 23},
+            {"date": "08/24", "documents": 3, "pages": 56},
+            {"date": "08/25", "documents": 2, "pages": 34},
+            {"date": "08/26", "documents": 0, "pages": 0}
+        ],
+        "quality": {
+            "success_rate": "97.8%",
+            "avg_file_size": "2.4MB",
+            "error_rate": "2.2%",
+            "user_satisfaction": "4.8/5"
+        }
+    }
+    
+    try:
+        return render_template('analytics.html', analytics=analytics_data)
+    except Exception as e:
+        return render_template('error_fallback.html',
+                             error_message="Analytics page temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
+
+@app.route('/extractions')
+def extractions_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+    
+    # Mock extractions data for demonstration
+    sample_extractions = [
+        {
+            "id": 1,
+            "document_id": 1001,
+            "field_name": "Loan Amount",
+            "extracted_value": "$450,000",
+            "confidence": 0.95,
+            "created_at": "2025-08-26T10:30:00Z",
+            "document_name": "Loan_Package_Smith.pdf"
+        },
+        {
+            "id": 2,
+            "document_id": 1001,
+            "field_name": "Borrower Name",
+            "extracted_value": "John Smith",
+            "confidence": 0.98,
+            "created_at": "2025-08-26T10:30:00Z",
+            "document_name": "Loan_Package_Smith.pdf"
+        },
+        {
+            "id": 3,
+            "document_id": 1002,
+            "field_name": "Property Address",
+            "extracted_value": "123 Main Street, Anytown, CA 90210",
+            "confidence": 0.92,
+            "created_at": "2025-08-26T09:15:00Z",
+            "document_name": "Appraisal_Report_123Main.pdf"
+        },
+        {
+            "id": 4,
+            "document_id": 1002,
+            "field_name": "Appraised Value",
+            "extracted_value": "$420,000",
+            "confidence": 0.96,
+            "created_at": "2025-08-26T09:15:00Z",
+            "document_name": "Appraisal_Report_123Main.pdf"
+        }
+    ]
+    
+    try:
+        return render_template('extractions.html', 
+                             extractions=sample_extractions,
+                             total=len(sample_extractions))
+    except Exception as e:
+        return render_template('error_fallback.html',
+                             error_message="Extractions page temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
+
 @app.route('/api/stats')
 def api_stats():
     return jsonify({
@@ -680,83 +784,7 @@ def chat_sessions_page():
         return redirect('/login')
     return chat_interface()  # Use same functionality as main chat route
 
-@app.route('/extractions')
-def extractions_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-        
-    # Sample extractions with document sections
-    sample_extractions = [
-        {
-            "id": 1,
-            "document_name": "Loan_Package_Smith.pdf",
-            "field_name": "Loan Amount",
-            "extracted_value": "$450,000",
-            "confidence": 95,
-            "section": "Loan Details",
-            "page_number": 1
-        },
-        {
-            "id": 2,
-            "document_name": "Loan_Package_Smith.pdf",
-            "field_name": "Borrower Name",
-            "extracted_value": "John Smith",
-            "confidence": 98,
-            "section": "Borrower Information",
-            "page_number": 1
-        }
-    ]
-    
-    try:
-        return render_template('extractions.html', extractions=sample_extractions, total_extractions=len(sample_extractions))
-    except Exception as e:
-        # Graceful fallback for template errors
-        return render_template('error_fallback.html', 
-                             error_message="Extractions page temporarily unavailable", 
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
 
-@app.route('/analytics')
-def analytics_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-        
-    # Provide comprehensive analytics data
-    analytics_data = {
-        'summary': {
-            'total_documents': 15,
-            'processed_documents': 12,
-            'accuracy_score': 94.2,
-            'processing_time_avg': 45,
-            'total_pages': 127,
-            'total_extractions': 187,
-            'confidence_avg': 94.2,
-            'processing_rate': 80.0,
-            'ocr_accuracy': 94.2,
-            'total_chats': 42
-        },
-        'performance_metrics': [
-            {'name': 'OCR Accuracy', 'value': 94.2, 'trend': 'up'},
-            {'name': 'Processing Speed', 'value': 45, 'trend': 'down'},
-            {'name': 'User Satisfaction', 'value': 4.2, 'trend': 'up'}
-        ],
-        'recent_activity': [
-            {'date': '2025-08-26', 'documents_processed': 5, 'accuracy': 95.1},
-            {'date': '2025-08-25', 'documents_processed': 8, 'accuracy': 93.8},
-            {'date': '2025-08-24', 'documents_processed': 3, 'accuracy': 96.2}
-        ]
-    }
-    
-    try:
-        return render_template('analytics.html', analytics=analytics_data, analytics_data=analytics_data, performance_metrics=analytics_data['performance_metrics'])
-    except Exception as e:
-        # Graceful fallback for template errors
-        return render_template('error_fallback.html', 
-                             error_message="Analytics dashboard temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
 
 @app.route('/feedback') 
 def feedback_page():
