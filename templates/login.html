@@ -36,6 +36,7 @@
             max-width: 400px;
             width: 100%;
             padding: 2rem;
+            margin: 0 auto;
         }
 
         .login-card {
@@ -158,13 +159,101 @@
             font-size: 0.9rem;
         }
 
-        @media (max-width: 576px) {
+        /* Comprehensive Mobile Responsive Design */
+        @media (max-width: 768px) {
             .login-container {
                 padding: 1rem;
+                max-width: 100%;
+                margin: 0;
             }
             
             .login-card {
-                padding: 1.5rem;
+                padding: 2rem 1.5rem;
+                border-radius: 0.75rem;
+                margin: 0 0.5rem;
+            }
+            
+            .login-title {
+                font-size: 1.75rem;
+            }
+            
+            .login-subtitle {
+                font-size: 0.875rem;
+            }
+            
+            .form-control {
+                padding: 1rem;
+                font-size: 1rem;
+            }
+            
+            .btn-login {
+                padding: 1rem;
+                font-size: 1rem;
+                font-weight: 600;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            body {
+                padding: 1rem 0.5rem;
+            }
+            
+            .login-container {
+                padding: 0.5rem;
+            }
+            
+            .login-card {
+                padding: 1.5rem 1rem;
+                border-radius: 0.5rem;
+                margin: 0;
+            }
+            
+            .login-title {
+                font-size: 1.5rem;
+            }
+            
+            .login-subtitle {
+                font-size: 0.8rem;
+                line-height: 1.4;
+            }
+            
+            .form-group {
+                margin-bottom: 1.25rem;
+            }
+            
+            .form-control {
+                padding: 0.875rem;
+                font-size: 1rem;
+            }
+            
+            .btn-login {
+                padding: 0.875rem;
+                font-size: 1rem;
+            }
+            
+            .security-notice {
+                padding: 0.875rem;
+                margin-top: 1.25rem;
+            }
+            
+            .security-notice h6 {
+                font-size: 0.9rem;
+            }
+            
+            .security-notice p {
+                font-size: 0.8rem;
+                line-height: 1.4;
+            }
+        }
+        
+        /* Ultra-small screens */
+        @media (max-width: 320px) {
+            .login-card {
+                padding: 1.25rem 0.75rem;
+            }
+            
+            .login-title {
+                font-size: 1.25rem;
             }
         }
     </style>
