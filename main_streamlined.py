@@ -150,14 +150,18 @@ def dashboard():
     
     # Try to get real stats from database if available
     try:
-        from models import Document
-        db_total = Document.query.count()
-        if db_total > 0:  # Only override if we have real data
-            stats['total_documents'] = db_total
-            stats['processed_documents'] = Document.query.filter_by(processed=True).count()
-            stats['pending_documents'] = Document.query.filter_by(processed=False).count()
-    except:
-        pass  # Use demonstration values if database not available
+        # Use text() for raw SQL to avoid circular import issues
+        from sqlalchemy import text
+        result = db.session.execute(text("SELECT COUNT(*) FROM documents")).scalar()
+        if result and result > 0:
+            stats['total_documents'] = result
+            processed_count = db.session.execute(text("SELECT COUNT(*) FROM documents WHERE processed = true")).scalar()
+            stats['processed_documents'] = processed_count or 0
+            stats['pending_documents'] = result - (processed_count or 0)
+    except Exception as e:
+        # Use demonstration values if database not available
+        print(f"Database query failed: {e}")
+        pass
     
     return render_template('dashboard.html', stats=stats, recent_documents=[])
 
@@ -266,7 +270,8 @@ def upload_file():
         
         # Validate file type
         allowed_extensions = {'pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp'}
-        file_extension = file.filename.lower().split('.')[-1] if '.' in file.filename else ''
+        filename = file.filename or ''
+        file_extension = filename.lower().split('.')[-1] if '.' in filename else ''
         
         if file_extension not in allowed_extensions:
             return jsonify({
