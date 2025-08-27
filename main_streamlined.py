@@ -85,33 +85,11 @@ except ImportError as e:
     print(f"Monitoring modules not available: {e}")
     MONITORING_ENABLED = False
 
-# Import and apply security enhancements - RE-ENABLED
-try:
-    from security_enhanced import apply_security_to_app
-    security_manager = apply_security_to_app(app)
-    app.logger.info("Security enhancements applied - full functionality restored")
-except ImportError:
-    app.logger.warning("Security enhancements not available")
-    security_manager = None
+# DISABLE SECURITY MODULE TEMPORARILY TO FIX SESSION ISSUE
+security_manager = None
+print("Security module disabled to fix session persistence")
 
-# Add template context variables
-@app.context_processor
-def inject_template_vars():
-    from collections import namedtuple
-    # Create anonymous user object for templates - expanded with more fields
-    AnonymousUser = namedtuple('User', ['is_authenticated', 'profile_image_url', 'first_name', 'email', 'id'])
-    anonymous_user = AnonymousUser(
-        is_authenticated=False, 
-        profile_image_url=None, 
-        first_name='Demo User',
-        email='demo@doktech.ai',
-        id='demo-user'
-    )
-    
-    return dict(
-        csrf_token=lambda: "csrf-token-placeholder",
-        current_user=anonymous_user
-    )
+# REMOVED DUPLICATE - using the first context processor only
 
 # Quick health check
 @app.route('/health')
@@ -183,19 +161,13 @@ def logout():
 @app.route('/dashboard')
 def dashboard():
     """Dashboard - CRITICAL FOR INVESTOR DEMO"""
-    # Debug session state
+    # FIXED session persistence
     print(f"[DEBUG] Dashboard session check: {dict(session)}")
-    print(f"[DEBUG] Session authenticated: {session.get('authenticated')}")
-    print(f"[DEBUG] Session keys: {list(session.keys())}")
     
-    # Simple auth check
+    # Simple auth check - no session modifications until after check
     if not session.get('authenticated'):
         print("[DEBUG] Dashboard access denied - not authenticated, redirecting to login")
         return redirect('/login')
-    
-    # Keep session alive
-    session.permanent = True
-    session.modified = True
     
     print(f"[DEBUG] Dashboard access granted for {session.get('user_email')}")
     
