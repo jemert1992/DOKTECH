@@ -14,6 +14,11 @@
 
     <!-- Upload Area -->
     <div class="upload-container">
+        <!-- Simple Form Upload (Primary Method) -->
+        <form id="uploadForm" action="/upload-file" method="post" enctype="multipart/form-data" style="display: none;">
+            <input type="file" name="file" id="formFileInput" accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp">
+        </form>
+        
         <div class="upload-zone" id="uploadZone">
             <div class="upload-content">
                 <div class="upload-icon">
@@ -296,8 +301,17 @@ document.addEventListener('DOMContentLoaded', function() {
     const fileList = document.getElementById('fileList');
     const messageArea = document.getElementById('messageArea');
 
-    // Click to upload
-    uploadZone.addEventListener('click', () => fileInput.click());
+    // Click to upload - use backup form for reliability
+    uploadZone.addEventListener('click', () => {
+        document.getElementById('formFileInput').click();
+    });
+
+    // Backup form file input change - reliable method
+    document.getElementById('formFileInput').addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            document.getElementById('uploadForm').submit();
+        }
+    });
 
     // Drag and drop handlers
     uploadZone.addEventListener('dragover', (e) => {
@@ -313,10 +327,17 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
         uploadZone.classList.remove('dragover');
         const files = Array.from(e.dataTransfer.files);
-        handleFiles(files);
+        if (files.length > 0) {
+            // Use the first file for the form
+            const formInput = document.getElementById('formFileInput');
+            const dt = new DataTransfer();
+            dt.items.add(files[0]);
+            formInput.files = dt.files;
+            document.getElementById('uploadForm').submit();
+        }
     });
 
-    // File input change
+    // Keep the advanced AJAX upload as fallback
     fileInput.addEventListener('change', (e) => {
         const files = Array.from(e.target.files);
         handleFiles(files);
