@@ -24,54 +24,38 @@
         </div>
     </div>
 
-    <!-- Filters Section -->
-    <div class="filters-section">
-        <div class="filter-card">
-            <form method="GET" class="filter-form">
-                <div class="filter-row">
-                    <div class="filter-group">
-                        <label>Search Documents</label>
-                        <input type="text" name="search" value="{{ search_query or '' }}" 
-                               placeholder="Search by filename or type..." class="form-control">
-                    </div>
-                    <div class="filter-group">
-                        <label>Status</label>
-                        <select name="status" class="form-control">
-                            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Status</option>
-                            <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
-                            <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>Processing</option>
-                            <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed</option>
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label>Document Type</label>
-                        <select name="type" class="form-control">
-                            <option value="all" {% if document_type_filter == 'all' %}selected{% endif %}>All Types</option>
-                            <option value="loan package" {% if document_type_filter == 'loan package' %}selected{% endif %}>Loan Package</option>
-                            <option value="appraisal report" {% if document_type_filter == 'appraisal report' %}selected{% endif %}>Appraisal Report</option>
-                            <option value="title report" {% if document_type_filter == 'title report' %}selected{% endif %}>Title Report</option>
-                            <option value="auto-detect" {% if document_type_filter == 'auto-detect' %}selected{% endif %}>Auto-Detect</option>
-                        </select>
-                    </div>
-                    <div class="filter-actions">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-filter"></i> Apply Filters
-                        </button>
-                        <a href="/documents" class="btn btn-secondary">
-                            <i class="fas fa-times"></i> Clear
-                        </a>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <!-- Documents Table -->
     {% if documents %}
     <div class="data-table-container" style="margin-top: 0;">
         <div class="table-header">
             <h3>Documents ({{ filtered_count }})</h3>
             <div class="table-actions">
+                <!-- Filters -->
+                <div class="filter-controls d-flex gap-2 me-3">
+                    <form method="GET" class="d-flex gap-2" style="align-items: center;">
+                        <input type="text" name="search" value="{{ search_query or '' }}" 
+                               placeholder="Search..." class="form-control form-control-sm" style="width: 150px;">
+                        <select name="status" class="form-control form-control-sm" style="width: 120px;">
+                            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Status</option>
+                            <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+                            <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>Processing</option>
+                            <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed</option>
+                        </select>
+                        <select name="type" class="form-control form-control-sm" style="width: 140px;">
+                            <option value="all" {% if document_type_filter == 'all' %}selected{% endif %}>All Types</option>
+                            <option value="loan package" {% if document_type_filter == 'loan package' %}selected{% endif %}>Loan Package</option>
+                            <option value="appraisal report" {% if document_type_filter == 'appraisal report' %}selected{% endif %}>Appraisal Report</option>
+                            <option value="title report" {% if document_type_filter == 'title report' %}selected{% endif %}>Title Report</option>
+                            <option value="auto-detect" {% if document_type_filter == 'auto-detect' %}selected{% endif %}>Auto-Detect</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="fas fa-filter"></i>
+                        </button>
+                        <a href="/documents" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-times"></i>
+                        </a>
+                    </form>
+                </div>
                 <button class="btn btn-secondary btn-sm" onclick="refreshDocuments()">
                     <i class="fas fa-sync-alt"></i> Refresh
                 </button>
