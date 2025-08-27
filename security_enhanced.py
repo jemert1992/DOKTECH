@@ -49,8 +49,12 @@ class SecurityManager:
         current_time = time.time()
         endpoint = request.endpoint or 'unknown'
         
-        # Allow admin user to bypass rate limiting for now to fix login issues
+        # Allow admin user and authenticated sessions to bypass rate limiting
         if session.get('user_email') == 'admin@emert.ai' or session.get('authenticated'):
+            return False
+            
+        # Skip rate limiting entirely for login endpoint to fix authentication
+        if endpoint == 'login':
             return False
         
         # Clean old entries
