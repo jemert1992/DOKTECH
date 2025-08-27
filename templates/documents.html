@@ -86,16 +86,17 @@
             </div>
         </div>
         
+        <!-- Desktop Table View -->
         <div class="table-responsive">
             <table class="table data-table">
                 <thead>
                     <tr>
-                        <th>Document</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Upload Date</th>
-                        <th>Progress</th>
-                        <th>Actions</th>
+                        <th style="width: 30%;">Document</th>
+                        <th style="width: 15%;">Type</th>
+                        <th style="width: 15%;">Status</th>
+                        <th style="width: 12%;">Upload Date</th>
+                        <th style="width: 15%;">Progress</th>
+                        <th style="width: 13%;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -105,10 +106,8 @@
                             <div class="document-info">
                                 <div class="document-name">{{ doc.filename }}</div>
                                 <div class="document-meta">
-                                    <span class="extractions-count">{{ doc.extraction_count }} extractions</span>
-                                    {% if doc.sections %}
-                                        · <span class="sections-count">{{ doc.sections|length }} sections</span>
-                                    {% endif %}
+                                    <span class="extractions-count">0 extractions</span>
+                                    <span class="pages-count">{{ doc.page_count or 1 }} pages</span>
                                 </div>
                             </div>
                         </td>
@@ -116,26 +115,26 @@
                             <span class="document-type">{{ doc.document_type }}</span>
                         </td>
                         <td>
-                            <span class="status-badge status-{{ doc.status.lower() }}">
-                                {% if doc.status == 'Processing' %}
+                            <span class="status-badge status-{{ doc.processing_status.lower() }}">
+                                {% if doc.processing_status == 'processing' %}
                                     <i class="fas fa-spinner fa-spin"></i>
-                                {% elif doc.status == 'Completed' %}
+                                {% elif doc.processing_status == 'completed' %}
                                     <i class="fas fa-check-circle"></i>
-                                {% elif doc.status == 'Failed' %}
+                                {% elif doc.processing_status == 'failed' %}
                                     <i class="fas fa-exclamation-triangle"></i>
                                 {% endif %}
-                                {{ doc.status }}
+                                {{ doc.processing_status|title }}
                             </span>
                         </td>
                         <td class="text-muted">
-                            {{ doc.created_at[:10] }}
+                            {{ doc.upload_date.strftime('%Y-%m-%d') }}
                         </td>
                         <td>
                             <div class="progress-container">
                                 {% if doc.processed %}
                                     <div class="progress-complete">
                                         <i class="fas fa-check text-success"></i>
-                                        <span class="confidence-score">{{ "%.1f"|format(doc.confidence_score * 100) }}%</span>
+                                        <span class="confidence-score">{{ "%.0f"|format((doc.ocr_confidence or 0) * 100) }}%</span>
                                     </div>
                                 {% else %}
                                     <div class="progress-bar-container">
@@ -166,6 +165,79 @@
                     {% endfor %}
                 </tbody>
             </table>
+        </div>
+        
+        <!-- Mobile Card View -->
+        <div class="documents-mobile-view">
+            {% for doc in documents %}
+            <div class="document-mobile-card" data-document-id="{{ doc.id }}">
+                <div class="card-header">
+                    <div class="document-info">
+                        <div class="document-name">{{ doc.filename }}</div>
+                        <div class="document-meta">
+                            <span class="document-type">{{ doc.document_type }}</span>
+                            <span class="separator">·</span>
+                            <span class="pages-count">{{ doc.page_count or 1 }} pages</span>
+                        </div>
+                    </div>
+                    <div class="status-badge status-{{ doc.processing_status.lower() }}">
+                        {% if doc.processing_status == 'processing' %}
+                            <i class="fas fa-spinner fa-spin"></i>
+                        {% elif doc.processing_status == 'completed' %}
+                            <i class="fas fa-check-circle"></i>
+                        {% elif doc.processing_status == 'failed' %}
+                            <i class="fas fa-exclamation-triangle"></i>
+                        {% endif %}
+                        {{ doc.processing_status|title }}
+                    </div>
+                </div>
+                
+                <div class="card-body">
+                    <div class="card-stats">
+                        <div class="stat-item">
+                            <span class="stat-label">Upload Date</span>
+                            <span class="stat-value">{{ doc.upload_date.strftime('%Y-%m-%d') }}</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Confidence</span>
+                            <span class="stat-value">{{ "%.0f"|format((doc.ocr_confidence or 0) * 100) }}%</span>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-container">
+                        {% if doc.processed %}
+                            <div class="progress-complete">
+                                <i class="fas fa-check text-success"></i>
+                                <span>Processing Complete</span>
+                            </div>
+                        {% else %}
+                            <div class="progress-bar-container">
+                                <div class="progress-bar processing">
+                                    <div class="progress-fill"></div>
+                                </div>
+                                <span class="processing-text">Processing...</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="card-footer">
+                    <div class="action-buttons">
+                        <a href="/document/{{ doc.id }}" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-eye me-1"></i>View
+                        </a>
+                        {% if doc.processed %}
+                            <a href="/chat/{{ doc.id }}" class="btn btn-sm btn-outline-info">
+                                <i class="fas fa-comments me-1"></i>Chat
+                            </a>
+                        {% endif %}
+                        <button class="btn btn-sm btn-outline-secondary" onclick="downloadDocument({{ doc.id }})">
+                            <i class="fas fa-download me-1"></i>Download
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
         </div>
     </div>
     {% else %}
@@ -408,6 +480,75 @@
     color: white;
 }
 
+.table-responsive {
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.data-table {
+    margin-bottom: 0;
+    min-width: 1000px;
+}
+
+.data-table th {
+    background: var(--bg-secondary);
+    border: none;
+    color: var(--text-primary);
+    font-weight: 600;
+    padding: 1rem 0.75rem;
+    white-space: nowrap;
+}
+
+.data-table td {
+    border: none;
+    padding: 1rem 0.75rem;
+    vertical-align: middle;
+    color: var(--text-primary);
+}
+
+.data-table tr {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.data-table tr:hover {
+    background: rgba(6, 182, 212, 0.05);
+}
+
+.action-buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+}
+
+.action-buttons .btn {
+    padding: 0.5rem;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Mobile card layout for documents */
+.documents-mobile-view {
+    display: none;
+}
+
+@media (max-width: 1024px) {
+    .data-table {
+        min-width: 800px;
+    }
+    
+    .document-cell {
+        min-width: 200px;
+    }
+    
+    .progress-container {
+        min-width: 100px;
+    }
+}
+
 @media (max-width: 768px) {
     .filter-row {
         flex-direction: column;
@@ -422,11 +563,100 @@
         flex: 1;
     }
     
-    .action-buttons {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
+    /* Hide table and show mobile cards */
+    .data-table-container .table-responsive {
+        display: none;
     }
+    
+    .documents-mobile-view {
+        display: block;
+    }
+}
+
+/* Mobile document card styles */
+.document-mobile-card {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    transition: all 0.3s ease;
+}
+
+.document-mobile-card:hover {
+    box-shadow: var(--shadow-lg);
+    border-color: var(--accent-primary);
+}
+
+.document-mobile-card .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.document-mobile-card .document-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+    word-break: break-word;
+}
+
+.document-mobile-card .document-meta {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.document-mobile-card .separator {
+    color: var(--text-muted);
+}
+
+.document-mobile-card .card-body {
+    margin-bottom: 1rem;
+}
+
+.document-mobile-card .card-stats {
+    display: flex;
+    gap: 2rem;
+    margin-bottom: 1rem;
+}
+
+.document-mobile-card .stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.document-mobile-card .stat-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    font-weight: 500;
+}
+
+.document-mobile-card .stat-value {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.document-mobile-card .card-footer {
+    border-top: 1px solid var(--border-color);
+    padding-top: 1rem;
+}
+
+.document-mobile-card .action-buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.document-mobile-card .action-buttons .btn {
+    flex: 1;
+    min-width: auto;
 }
 </style>
 

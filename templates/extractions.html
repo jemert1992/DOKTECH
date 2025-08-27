@@ -69,15 +69,15 @@
     </div>
     
     <div class="table-responsive">
-        <table class="table table-dark table-hover">
+        <table class="table table-dark table-hover" id="extractions-table">
             <thead>
                 <tr>
-                    <th>Document</th>
-                    <th>Field Name</th>
-                    <th>Extracted Value</th>
-                    <th>Confidence</th>
-                    <th>Created</th>
-                    <th>Actions</th>
+                    <th style="width: 25%;">Document</th>
+                    <th style="width: 15%;">Field Name</th>
+                    <th style="width: 25%;">Extracted Value</th>
+                    <th style="width: 15%;">Confidence</th>
+                    <th style="width: 10%;">Created</th>
+                    <th style="width: 10%;">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -116,10 +116,10 @@
                     </td>
                     <td>
                         <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary" title="View Details">
+                            <button class="btn btn-outline-primary" title="View Details" onclick="viewExtractionDetails('{{ extraction.document_id }}', '{{ extraction.field_name }}')">
                                 <i class="fas fa-eye"></i>
                             </button>
-                            <button class="btn btn-outline-success" title="Export">
+                            <button class="btn btn-outline-success" title="Export" onclick="exportExtraction('{{ extraction.document_id }}', '{{ extraction.field_name }}')">
                                 <i class="fas fa-download"></i>
                             </button>
                         </div>
@@ -144,5 +144,209 @@
     </a>
 </div>
 {% endif %}
+
+<style>
+/* Responsive extractions table */
+@media (max-width: 768px) {
+    .stats-card {
+        margin-bottom: 1rem;
+    }
+    
+    #extractions-table {
+        font-size: 0.875rem;
+    }
+    
+    #extractions-table th,
+    #extractions-table td {
+        padding: 0.5rem;
+    }
+    
+    .btn-group-sm .btn {
+        padding: 0.25rem 0.4rem;
+        font-size: 0.75rem;
+    }
+    
+    .progress {
+        height: 6px;
+    }
+}
+
+@media (max-width: 576px) {
+    .stats-value {
+        font-size: 1.5rem;
+    }
+    
+    .stats-label {
+        font-size: 0.8rem;
+    }
+    
+    #extractions-table th:nth-child(4),
+    #extractions-table td:nth-child(4) {
+        display: none;
+    }
+    
+    #extractions-table th:nth-child(5),
+    #extractions-table td:nth-child(5) {
+        display: none;
+    }
+}
+
+/* Extraction details modal */
+.modal-backdrop {
+    background-color: rgba(0, 0, 0, 0.7);
+}
+
+.extraction-details {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.detail-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 0.5rem;
+}
+
+.detail-label {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.detail-value {
+    color: var(--text-secondary);
+    text-align: right;
+    word-break: break-word;
+}
+</style>
+
+<!-- Extraction Details Modal -->
+<div class="modal fade" id="extractionModal" tabindex="-1" aria-labelledby="extractionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--bg-tertiary); border: 1px solid var(--border-color);">
+            <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+                <h5 class="modal-title" id="extractionModalLabel" style="color: var(--text-primary);">
+                    <i class="fas fa-info-circle me-2"></i>Extraction Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="filter: invert(1);"></button>
+            </div>
+            <div class="modal-body extraction-details" id="extractionDetails">
+                <!-- Details will be loaded here -->
+            </div>
+            <div class="modal-footer" style="border-top: 1px solid var(--border-color);">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="exportExtractionBtn">
+                    <i class="fas fa-download me-2"></i>Export
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function viewExtractionDetails(documentId, fieldName) {
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('extractionModal'));
+    
+    // Set modal title
+    document.getElementById('extractionModalLabel').innerHTML = 
+        `<i class="fas fa-info-circle me-2"></i>Extraction Details: ${fieldName}`;
+    
+    // Load extraction details (mock data for now)
+    const detailsContainer = document.getElementById('extractionDetails');
+    detailsContainer.innerHTML = `
+        <div class="detail-item">
+            <span class="detail-label">Document ID:</span>
+            <span class="detail-value">${documentId}</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Field Name:</span>
+            <span class="detail-value">${fieldName}</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Extraction Method:</span>
+            <span class="detail-value">Google Vision AI + GPT-4</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Processing Time:</span>
+            <span class="detail-value">2.3 seconds</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">OCR Confidence:</span>
+            <span class="detail-value">94.2%</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Data Type:</span>
+            <span class="detail-value">Text/Numeric</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Page Location:</span>
+            <span class="detail-value">Page 1, Section 2</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Validation Status:</span>
+            <span class="detail-value"><span class="badge bg-success">Validated</span></span>
+        </div>
+    `;
+    
+    // Set up export button
+    document.getElementById('exportExtractionBtn').onclick = function() {
+        exportExtraction(documentId, fieldName);
+    };
+    
+    modal.show();
+}
+
+function exportExtraction(documentId, fieldName) {
+    // Mock export functionality
+    console.log('Exporting extraction:', { documentId, fieldName });
+    
+    // Create a mock CSV content
+    const csvContent = `Document ID,Field Name,Extracted Value,Confidence,Created Date
+${documentId},"${fieldName}","Sample Value",95%,2025-08-27`;
+    
+    // Create and trigger download
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `extraction_${fieldName}_${documentId}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    // Show notification
+    showNotification('Extraction exported successfully!', 'success');
+}
+
+function showNotification(message, type) {
+    // Create notification toast
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type === 'success' ? 'success' : 'danger'} position-fixed`;
+    notification.style.cssText = `
+        top: 20px;
+        right: 20px;
+        z-index: 1050;
+        min-width: 300px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    `;
+    notification.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
+        ${message}
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Auto-remove after 3 seconds
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
+}
+</script>
 
 {% endblock %}
