@@ -1451,15 +1451,18 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 500);
         
         // Submit form
-        fetch('/upload', {
+        fetch('/upload-file', {
             method: 'POST',
-            body: formData
+            body: formData,
+            headers: {
+                'Accept': 'application/json'
+            }
         })
         .then(response => response.json())
         .then(data => {
             clearInterval(progressInterval);
             
-            if (data.success) {
+            if (data.ok) {
                 progressBar.style.width = '100%';
                 progressPercent.textContent = '100%';
                 updateProgressStep('step4', 'Complete', 'success');
@@ -1470,7 +1473,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     window.location.href = data.redirect || '/dashboard';
                 }, 2000);
             } else {
-                throw new Error(data.message || 'Upload failed');
+                throw new Error(data.error || 'Upload failed');
             }
         })
         .catch(error => {
