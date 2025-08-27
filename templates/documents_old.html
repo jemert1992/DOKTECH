@@ -42,7 +42,7 @@
                                 <i class="fas fa-eye me-1"></i>View
                             </a>
                             {% if doc.processed %}
-                            <a href="{{ url_for('chat_interface', document_id=doc.id) }}" class="btn btn-outline-primary btn-sm">
+                            <a href="{{ url_for('chat', document_id=doc.id) }}" class="btn btn-outline-primary btn-sm">
                                 <i class="fas fa-comments me-1"></i>Chat
                             </a>
                             {% endif %}

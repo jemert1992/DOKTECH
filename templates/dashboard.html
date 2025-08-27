@@ -356,7 +356,7 @@
                                                     <li><a class="dropdown-item" href="{{ url_for('document_detail', document_id=document.id) }}" style="border-radius: 8px; margin: 2px;">
                                                         <i class="fas fa-eye me-2"></i>View Details
                                                     </a></li>
-                                                    <li><a class="dropdown-item" href="{{ url_for('chat_interface', document_id=document.id) }}" style="border-radius: 8px; margin: 2px;">
+                                                    <li><a class="dropdown-item" href="{{ url_for('chat', document_id=document.id) }}" style="border-radius: 8px; margin: 2px;">
                                                         <i class="fas fa-comments me-2"></i>Chat
                                                     </a></li>
                                                     <li><hr class="dropdown-divider"></li>
@@ -399,7 +399,7 @@
                                         <!-- Action Buttons -->
                                         {% if document.processed %}
                                         <div class="d-grid gap-2">
-                                            <a href="{{ url_for('chat_interface', document_id=document.id) }}" class="btn btn-primary-gradient btn-sm py-2" style="border-radius: 10px; font-weight: 500;">
+                                            <a href="{{ url_for('chat', document_id=document.id) }}" class="btn btn-primary-gradient btn-sm py-2" style="border-radius: 10px; font-weight: 500;">
                                                 <i class="fas fa-comments me-2"></i>Chat with AI
                                             </a>
                                             <a href="{{ url_for('document_detail', document_id=document.id) }}" class="btn btn-sm py-2" style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 10px; color: var(--text-secondary); font-weight: 500;">
@@ -503,7 +503,7 @@
                                             <td style="border: none; padding: 12px;">
                                                 <div class="btn-group" role="group">
                                                     {% if document.processed %}
-                                                        <a href="{{ url_for('chat_interface', document_id=document.id) }}" 
+                                                        <a href="{{ url_for('chat', document_id=document.id) }}" 
                                                            class="btn btn-sm btn-outline-primary" style="border-radius: 8px; font-size: 12px;">
                                                             <i class="fas fa-comments"></i>
                                                         </a>
