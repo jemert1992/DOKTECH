@@ -315,15 +315,15 @@ def upload_page():
 def upload_file():
     # Check authentication - only JSON responses
     if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
+        return jsonify({"ok": False, "error": "Authentication required"}), 401
     
     try:
         if 'file' not in request.files:
-            return jsonify({"success": False, "error": "No file selected"}), 400
+            return jsonify({"ok": False, "error": "No file selected"}), 400
         
         file = request.files['file']
         if file.filename == '':
-            return jsonify({"success": False, "error": "No file selected"}), 400
+            return jsonify({"ok": False, "error": "No file selected"}), 400
         
         # Validate file type
         allowed_extensions = {'pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp'}
@@ -332,7 +332,7 @@ def upload_file():
         
         if file_extension not in allowed_extensions:
             return jsonify({
-                "success": False, 
+                "ok": False, 
                 "error": f"File type .{file_extension} not supported. Please upload PDF, PNG, JPG, JPEG, TIFF, or BMP files."
             }), 400
         
@@ -365,20 +365,11 @@ def upload_file():
         session['uploaded_documents'].append(new_document)
         session.modified = True
         
-        # Check if this is a no-JS fallback (no Accept header indicates form submission)
-        accept_header = request.headers.get('Accept', '')
-        user_agent = request.headers.get('User-Agent', '')
-        
-        # Only redirect for no-JS scenarios (basic form submissions)
-        if ('text/html' in accept_header and 'application/json' not in accept_header and 
-            'XMLHttpRequest' not in request.headers.get('X-Requested-With', '')):
-            # No-JS fallback - redirect to documents page
-            return redirect('/documents?uploaded=true')
-        
-        # Default JSON response for all modern browsers/AJAX
+        # Always return JSON for uploads - no redirects
         return jsonify({
-            "success": True,
-            "message": "File uploaded successfully",
+            "ok": True,
+            "doc_id": document_id,
+            "message": "Upload complete",
             "document": {
                 "id": document_id,
                 "filename": file.filename,
@@ -388,9 +379,9 @@ def upload_file():
         })
         
     except Exception as e:
-        # Always return JSON - no HTML/redirects except for no-JS fallback
+        # Always return JSON - no redirects
         return jsonify({
-            "success": False, 
+            "ok": False, 
             "error": f"Upload failed: {str(e)}"
         }), 500
 

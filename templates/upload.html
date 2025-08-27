@@ -415,7 +415,7 @@ document.addEventListener('DOMContentLoaded', function() {
             clearInterval(progressInterval);
             progressBar.style.width = '100%';
 
-            if (data.success) {
+            if (data.ok) {
                 statusIcon.className = 'status-icon fas fa-check-circle status-success';
                 statusText.textContent = 'Complete';
                 showMessage('success', `${file.name} uploaded successfully! Processing will begin shortly.`);
