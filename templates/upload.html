@@ -300,13 +300,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Prevent all form submissions (AJAX-only mode)
     document.addEventListener('submit', (e) => {
+        console.log('SUBMIT EVENT DETECTED - PREVENTING:', e);
         e.preventDefault();
+        e.stopPropagation();
         return false;
     });
 
     // Click to upload - AJAX only
     uploadZone.addEventListener('click', (e) => {
         e.preventDefault();
+        console.log('Upload zone clicked - triggering file input');
         fileInput.click();
     });
 
@@ -330,11 +333,16 @@ document.addEventListener('DOMContentLoaded', function() {
     // File input change - AJAX only
     fileInput.addEventListener('change', (e) => {
         e.preventDefault();
+        e.stopPropagation();
+        console.log('=== FILE INPUT CHANGE EVENT ===');
         console.log('File input changed, files:', e.target.files);
+        console.log('Event object:', e);
         const files = Array.from(e.target.files);
         if (files.length > 0) {
             console.log('Handling files via AJAX:', files.map(f => f.name));
             handleFiles(files);
+        } else {
+            console.log('No files selected');
         }
     });
 
@@ -369,6 +377,7 @@ document.addEventListener('DOMContentLoaded', function() {
             progressBar.style.width = progress + '%';
         }, 200);
 
+        console.log('About to send fetch request to /upload-file');
         fetch('/upload-file', {
             method: 'POST',
             body: formData,
@@ -376,8 +385,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 'Accept': 'application/json'
             }
         })
-        .then(response => response.json())
+        .then(response => {
+            console.log('Fetch response received:', response);
+            return response.json();
+        })
         .then(data => {
+            console.log('JSON data received:', data);
             clearInterval(progressInterval);
             progressBar.style.width = '100%';
 
