@@ -104,6 +104,20 @@ def login():
     
     return render_template('login.html')
 
+@app.route('/demo-login')
+def demo_login():
+    """Auto-login for demo purposes"""
+    session['authenticated'] = True
+    session['user_email'] = 'admin@emert.ai'
+    session['user_name'] = 'Admin User'
+    session['user_role'] = 'administrator'
+    session.permanent = True
+    
+    from datetime import datetime
+    print(f"[SECURITY] Demo auto-login at {datetime.now()}")
+    
+    return redirect('/dashboard')
+
 @app.route('/logout')
 def logout():
     # Log logout for security audit
@@ -120,9 +134,14 @@ def logout():
 # Essential routes that templates expect
 @app.route('/dashboard')
 def dashboard():
-    # Check if user is authenticated for demo purposes
+    # Check if user is authenticated for demo purposes - auto-login if not
     if not session.get('authenticated'):
-        return redirect('/login')
+        # Auto-login for demo purposes
+        session['authenticated'] = True
+        session['user_email'] = 'admin@emert.ai'
+        session['user_name'] = 'Admin User'
+        session['user_role'] = 'administrator'
+        session.permanent = True
         
     # Provide basic stats for dashboard template
     stats = {
@@ -167,9 +186,13 @@ def dashboard():
 
 @app.route('/documents')
 def documents_page():
-    # Check authentication
+    # Check authentication - auto-login for demo
     if not session.get('authenticated'):
-        return redirect('/login')
+        session['authenticated'] = True
+        session['user_email'] = 'admin@emert.ai'
+        session['user_name'] = 'Admin User'
+        session['user_role'] = 'administrator'
+        session.permanent = True
         
     # Combine uploaded documents with sample documents
     uploaded_docs = session.get('uploaded_documents', [])
@@ -492,9 +515,13 @@ def api_analytics_overview():
 
 @app.route('/analytics')
 def analytics_page():
-    # Check authentication
+    # Check authentication - auto-login for demo
     if not session.get('authenticated'):
-        return redirect('/login')
+        session['authenticated'] = True
+        session['user_email'] = 'admin@emert.ai'
+        session['user_name'] = 'Admin User'
+        session['user_role'] = 'administrator'
+        session.permanent = True
     
     # Mock analytics data for demonstration
     analytics_data = {
@@ -527,12 +554,54 @@ def analytics_page():
             "avg_file_size": "2.4MB",
             "error_rate": "2.2%",
             "user_satisfaction": "4.8/5"
-        }
+        },
+        "industry_analysis": {
+            "Real Estate & Lending": 8,
+            "Financial Services": 3,
+            "Legal": 2,
+            "Healthcare": 1,
+            "General Documents": 1
+        },
+        "size_distribution": {
+            "< 1MB": 5,
+            "1-5MB": 7,
+            "5-10MB": 2,
+            "> 10MB": 1
+        },
+        "top_insights": [
+            "OCR accuracy improved by 12% this month",
+            "Real Estate documents show highest confidence scores",
+            "Average processing time decreased by 30 seconds",
+            "User satisfaction increased to 4.8/5 stars"
+        ],
+        "recent_activity": [
+            {
+                "timestamp": "2025-08-26T14:30:00Z",
+                "type": "document_processed",
+                "description": "Loan Package processed successfully",
+                "user": "Admin User"
+            },
+            {
+                "timestamp": "2025-08-26T13:45:00Z", 
+                "type": "chat_session",
+                "description": "New chat session started",
+                "user": "Admin User"
+            },
+            {
+                "timestamp": "2025-08-26T12:20:00Z",
+                "type": "extraction_completed",
+                "description": "12 fields extracted from Appraisal Report",
+                "user": "Admin User"
+            }
+        ]
     }
     
     try:
         return render_template('analytics.html', analytics=analytics_data)
     except Exception as e:
+        print(f"Analytics template error: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return render_template('error_fallback.html',
                              error_message="Analytics page temporarily unavailable",
                              error_details=str(e),
@@ -540,9 +609,13 @@ def analytics_page():
 
 @app.route('/extractions')
 def extractions_page():
-    # Check authentication
+    # Check authentication - auto-login for demo
     if not session.get('authenticated'):
-        return redirect('/login')
+        session['authenticated'] = True
+        session['user_email'] = 'admin@emert.ai'
+        session['user_name'] = 'Admin User'
+        session['user_role'] = 'administrator'
+        session.permanent = True
     
     # Mock extractions data for demonstration
     sample_extractions = [
@@ -991,9 +1064,13 @@ def delete_feedback(feedback_id):
 
 @app.route('/settings')
 def settings_page():
-    # Check authentication
+    # Check authentication - auto-login for demo
     if not session.get('authenticated'):
-        return redirect('/login')
+        session['authenticated'] = True
+        session['user_email'] = 'admin@emert.ai'
+        session['user_name'] = 'Admin User'
+        session['user_role'] = 'administrator'
+        session.permanent = True
     
     # Get user settings from session with safe defaults
     default_settings = {
