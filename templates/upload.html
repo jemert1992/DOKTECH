@@ -31,16 +31,6 @@
             </div>
         </div>
 
-        <!-- No-JS Fallback Form (hidden by default) -->
-        <noscript>
-            <form action="/upload-file" method="post" enctype="multipart/form-data" class="no-js-upload-form">
-                <div class="form-group">
-                    <label for="noJsFileInput">Select File:</label>
-                    <input type="file" id="noJsFileInput" name="file" accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp" required>
-                </div>
-                <button type="submit" class="btn btn-primary">Upload File</button>
-            </form>
-        </noscript>
 
         <!-- Progress Section -->
         <div id="progressSection" class="progress-section" style="display: none;">
@@ -298,35 +288,6 @@
     }
 }
 
-/* No-JS Fallback Form Styles */
-.no-js-upload-form {
-    background: var(--bg-secondary);
-    border: 2px solid var(--border-color);
-    border-radius: 12px;
-    padding: 2rem;
-    margin-top: 1rem;
-    text-align: center;
-}
-
-.no-js-upload-form .form-group {
-    margin-bottom: 1.5rem;
-}
-
-.no-js-upload-form label {
-    display: block;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 0.5rem;
-}
-
-.no-js-upload-form input[type="file"] {
-    width: 100%;
-    padding: 0.75rem;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--bg-primary);
-    color: var(--text-primary);
-}
 </style>
 
 <script>
@@ -369,8 +330,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // File input change - AJAX only
     fileInput.addEventListener('change', (e) => {
         e.preventDefault();
+        console.log('File input changed, files:', e.target.files);
         const files = Array.from(e.target.files);
-        handleFiles(files);
+        if (files.length > 0) {
+            console.log('Handling files via AJAX:', files.map(f => f.name));
+            handleFiles(files);
+        }
     });
 
     function handleFiles(files) {
@@ -385,6 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function uploadFile(file) {
+        console.log('Starting AJAX upload for:', file.name);
         const fileItem = createFileItem(file);
         fileList.appendChild(fileItem);
 
