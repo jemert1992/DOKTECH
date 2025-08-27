@@ -115,19 +115,19 @@
                             <span class="document-type">{{ doc.document_type }}</span>
                         </td>
                         <td>
-                            <span class="status-badge status-{{ doc.processing_status.lower() }}">
-                                {% if doc.processing_status == 'processing' %}
+                            <span class="status-badge status-{{ doc.status.lower() }}">
+                                {% if doc.status == 'Processing' %}
                                     <i class="fas fa-spinner fa-spin"></i>
-                                {% elif doc.processing_status == 'completed' %}
+                                {% elif doc.status == 'Completed' %}
                                     <i class="fas fa-check-circle"></i>
-                                {% elif doc.processing_status == 'failed' %}
+                                {% elif doc.status == 'Failed' %}
                                     <i class="fas fa-exclamation-triangle"></i>
                                 {% endif %}
-                                {{ doc.processing_status|title }}
+                                {{ doc.status }}
                             </span>
                         </td>
                         <td class="text-muted">
-                            {{ doc.upload_date.strftime('%Y-%m-%d') }}
+                            {{ doc.created_at[:10] }}
                         </td>
                         <td>
                             <div class="progress-container">
@@ -180,15 +180,15 @@
                             <span class="pages-count">{{ doc.page_count or 1 }} pages</span>
                         </div>
                     </div>
-                    <div class="status-badge status-{{ doc.processing_status.lower() }}">
-                        {% if doc.processing_status == 'processing' %}
+                    <div class="status-badge status-{{ doc.status.lower() }}">
+                        {% if doc.status == 'Processing' %}
                             <i class="fas fa-spinner fa-spin"></i>
-                        {% elif doc.processing_status == 'completed' %}
+                        {% elif doc.status == 'Completed' %}
                             <i class="fas fa-check-circle"></i>
-                        {% elif doc.processing_status == 'failed' %}
+                        {% elif doc.status == 'Failed' %}
                             <i class="fas fa-exclamation-triangle"></i>
                         {% endif %}
-                        {{ doc.processing_status|title }}
+                        {{ doc.status }}
                     </div>
                 </div>
                 
@@ -196,7 +196,7 @@
                     <div class="card-stats">
                         <div class="stat-item">
                             <span class="stat-label">Upload Date</span>
-                            <span class="stat-value">{{ doc.upload_date.strftime('%Y-%m-%d') }}</span>
+                            <span class="stat-value">{{ doc.created_at[:10] }}</span>
                         </div>
                         <div class="stat-item">
                             <span class="stat-label">Confidence</span>
