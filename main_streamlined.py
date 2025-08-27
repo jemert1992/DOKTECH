@@ -90,31 +90,41 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    # Skip authentication if already logged in
+    if session.get('authenticated'):
+        return redirect('/dashboard')
+    
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '').strip()
         
         # Strict admin-only authentication - only admin@emert.ai with admin123
-        # This is the exclusive admin account and cannot be accessed by others
         if email == 'admin@emert.ai' and password == 'admin123':
+            # Clear any existing session data
+            session.clear()
+            
+            # Set authentication data
             session['authenticated'] = True
             session['user_email'] = email
             session['user_name'] = 'Admin User'
             session['user_role'] = 'administrator'
-            session.permanent = True  # Make session persistent
+            session.permanent = True
             
-            # Log successful admin login (in production, this would go to audit logs)
+            # Force session to be saved
+            session.modified = True
+            
+            # Log successful admin login
             from datetime import datetime
             print(f"[SECURITY] Admin login successful: {email} at {datetime.now()}")
             
             return redirect('/dashboard')
         else:
-            # Log failed login attempts (in production, implement rate limiting)
+            # Log failed login attempts
             from datetime import datetime
             print(f"[SECURITY] Failed login attempt: {email} with password length {len(password)} at {datetime.now()}")
             
             return render_template('login.html', 
-                                 error='Access denied. This system is restricted to authorized personnel only.',
+                                 error='Invalid credentials. Please check your email and password.',
                                  email=email if email == 'admin@emert.ai' else '')
     
     return render_template('login.html')
