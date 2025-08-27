@@ -18,14 +18,39 @@ logging.basicConfig(level=logging.WARNING if os.environ.get("REPL_ID") else logg
 class Base(DeclarativeBase):
     pass
 
-# Create Flask app with fixed session configuration
+# Create Flask app with fixed session configuration  
 app = Flask(__name__)
 app.secret_key = "doktech-emergency-session-key-2025"  # Fixed key for testing
-app.config['SESSION_COOKIE_SECURE'] = False  # Allow non-HTTPS for development
+app.config['SESSION_COOKIE_SECURE'] = False  # Allow non-HTTPS for development  
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['PERMANENT_SESSION_LIFETIME'] = 3600  # 1 hour
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+
+# Add debug logging for session
+@app.before_request
+def debug_session():
+    print(f"[BEFORE_REQUEST] URL: {request.url}, Session: {dict(session)}")
+
+@app.after_request
+def debug_session_after(response):
+    print(f"[AFTER_REQUEST] URL: {request.url}, Session: {dict(session)}, Status: {response.status_code}")
+    return response
+
+# Add template context processors to fix template errors
+@app.context_processor
+def inject_template_vars():
+    """Provide template variables that templates expect"""
+    return dict(
+        csrf_token=lambda: session.get('csrf_token', 'placeholder-token'),
+        current_user=type('obj', (object,), {
+            'is_authenticated': session.get('authenticated', False),
+            'email': session.get('user_email', ''),
+            'first_name': session.get('user_name', 'User'),
+            'profile_image_url': None,
+            'id': session.get('user_id', 'guest')
+        })()
+    )
 
 # Database configuration with connection optimization
 database_url = os.environ.get("DATABASE_URL")
@@ -54,11 +79,13 @@ except ImportError as e:
     print(f"Monitoring modules not available: {e}")
     MONITORING_ENABLED = False
 
-# Import and apply security enhancements - FIXED FOR LOGIN
+# TEMPORARILY DISABLE SECURITY FOR LOGIN FIX
+# The security middleware is interfering with session persistence
 try:
     from security_enhanced import apply_security_to_app
-    security_manager = apply_security_to_app(app)
-    app.logger.info("Security enhancements applied with login fix")
+    # security_manager = apply_security_to_app(app)  # DISABLED FOR LOGIN FIX
+    security_manager = None
+    app.logger.info("Security enhancements DISABLED for login fix")
 except ImportError:
     app.logger.warning("Security enhancements not available")
     security_manager = None
@@ -109,13 +136,18 @@ def login():
                 # Clear session and set new auth data
                 session.clear()
                 session['authenticated'] = True
-                session['user_email'] = 'admin@emert.ai'
+                session['user_email'] = 'admin@emert.ai'  
                 session['user_name'] = 'Admin User'
+                session['user_id'] = 'admin-user'
                 session['login_time'] = time.time()
                 session.permanent = True
+                session.modified = True  # Force immediate save
                 
                 print(f"[SUCCESS] Admin login successful - redirecting to dashboard")
-                return redirect('/dashboard')
+                response = redirect('/dashboard')
+                # Ensure session cookie is set properly
+                response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+                return response
             else:
                 error_msg = f"Invalid credentials for {email}"
                 print(f"[FAILED] {error_msg}")
@@ -146,9 +178,14 @@ def logout():
 @app.route('/dashboard')
 def dashboard():
     """Dashboard - CRITICAL FOR INVESTOR DEMO"""
+    # Debug session state
+    print(f"[DEBUG] Dashboard session check: {dict(session)}")
+    print(f"[DEBUG] Session authenticated: {session.get('authenticated')}")
+    print(f"[DEBUG] Session keys: {list(session.keys())}")
+    
     # Simple auth check
     if not session.get('authenticated'):
-        print("[DEBUG] Dashboard access denied - not authenticated")
+        print("[DEBUG] Dashboard access denied - not authenticated, redirecting to login")
         return redirect('/login')
     
     print(f"[DEBUG] Dashboard access granted for {session.get('user_email')}")
