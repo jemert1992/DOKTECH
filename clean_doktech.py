@@ -65,7 +65,7 @@ def dashboard():
         'avg_processing_time': 2.4
     }
     
-    return render_template('dashboard.html', stats=stats, recent_documents=[])
+    return render_template('simple_dashboard.html', stats=stats, recent_documents=[])
 
 @app.route('/documents')
 def documents_page():
@@ -149,6 +149,20 @@ def support():
         return redirect('/login')
     
     return render_template('support.html', feedback_items=[])
+
+@app.route('/feedback')
+def feedback_page():
+    if not require_auth():
+        return redirect('/login')
+    
+    return render_template('support.html', feedback_items=[])
+
+@app.route('/settings')
+def settings_page():
+    if not require_auth():
+        return redirect('/login')
+    
+    return render_template('support.html', settings={})
 
 @app.route('/upload', methods=['GET', 'POST'])
 def upload():

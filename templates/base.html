@@ -599,13 +599,13 @@
                 </a>
             </div>
             <div class="nav-item">
-                <a href="{{ url_for('feedback_page') }}" class="nav-link {% if request.endpoint == 'feedback_page' %}active{% endif %}">
+                <a href="{{ url_for("support") }}" class="nav-link {% if request.endpoint == 'feedback_page' %}active{% endif %}">
                     <i class="fas fa-flag"></i>
                     Feedback
                 </a>
             </div>
             <div class="nav-item">
-                <a href="{{ url_for('settings_page') }}" class="nav-link {% if request.endpoint == 'settings_page' %}active{% endif %}">
+                <a href="{{ url_for("settings_page") }}" class="nav-link {% if request.endpoint == 'settings_page' %}active{% endif %}">
                     <i class="fas fa-cog"></i>
                     Settings
                 </a>
