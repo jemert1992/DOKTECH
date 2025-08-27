@@ -20,11 +20,12 @@ class Base(DeclarativeBase):
 
 # Create Flask app with fixed session configuration  
 app = Flask(__name__)
-app.secret_key = "doktech-emergency-session-key-2025"  # Fixed key for testing
+app.secret_key = os.environ.get("SESSION_SECRET", "doktech-secure-key-2025-production")
 app.config['SESSION_COOKIE_SECURE'] = False  # Allow non-HTTPS for development  
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-app.config['PERMANENT_SESSION_LIFETIME'] = 3600  # 1 hour
+app.config['PERMANENT_SESSION_LIFETIME'] = 86400  # 24 hours
+app.config['SESSION_TYPE'] = 'filesystem'  # Use filesystem sessions for persistence
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 # Add debug logging for session
@@ -136,21 +137,22 @@ def login():
             
             # Admin authentication
             if email == 'admin@emert.ai' and password == 'admin123':
-                # Clear session and set new auth data
+                # Set session as permanent FIRST
+                session.permanent = True
+                
+                # Clear and set new auth data
                 session.clear()
+                session.permanent = True  # Set again after clear
                 session['authenticated'] = True
                 session['user_email'] = 'admin@emert.ai'  
                 session['user_name'] = 'Admin User'
                 session['user_id'] = 'admin-user'
                 session['login_time'] = time.time()
-                session.permanent = True
+                session['_permanent'] = True  # Flask internal flag
                 session.modified = True  # Force immediate save
                 
                 print(f"[SUCCESS] Admin login successful - redirecting to dashboard")
-                response = redirect('/dashboard')
-                # Ensure session cookie is set properly
-                response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-                return response
+                return redirect('/dashboard')
             else:
                 error_msg = f"Invalid credentials for {email}"
                 print(f"[FAILED] {error_msg}")
@@ -190,6 +192,10 @@ def dashboard():
     if not session.get('authenticated'):
         print("[DEBUG] Dashboard access denied - not authenticated, redirecting to login")
         return redirect('/login')
+    
+    # Keep session alive
+    session.permanent = True
+    session.modified = True
     
     print(f"[DEBUG] Dashboard access granted for {session.get('user_email')}")
     
