@@ -285,6 +285,7 @@ def documents_page():
                              document_type_filter=document_type_filter)
     except Exception as e:
         # Graceful fallback for template errors
+        print(f"DOCUMENTS ERROR: {str(e)}")  # Debug logging
         return render_template('error_fallback.html', 
                              error_message="Documents page temporarily unavailable",
                              error_details=str(e),
@@ -977,7 +978,7 @@ def reply_to_feedback(feedback_id):
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        reply_message = request.json.get('message', '').strip()
+        reply_message = (request.json or {}).get('message', '').strip()
         if not reply_message:
             return jsonify({"success": False, "error": "Reply message is required"}), 400
         
@@ -1022,7 +1023,7 @@ def update_feedback_status(feedback_id):
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        new_status = request.json.get('status', '').strip()
+        new_status = (request.json or {}).get('status', '').strip()
         valid_statuses = ['Open', 'In Progress', 'Under Review', 'Completed', 'Closed']
         
         if new_status not in valid_statuses:
@@ -1153,7 +1154,7 @@ def update_settings():
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        settings_data = request.json
+        settings_data = request.json or {}
         category = settings_data.get('category')
         updates = settings_data.get('updates', {})
         
@@ -1183,9 +1184,9 @@ def change_password():
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        current_password = request.json.get('current_password')
-        new_password = request.json.get('new_password')
-        confirm_password = request.json.get('confirm_password')
+        current_password = (request.json or {}).get('current_password')
+        new_password = (request.json or {}).get('new_password')
+        confirm_password = (request.json or {}).get('confirm_password')
         
         # Validate current password (in demo, check against admin123)
         if current_password != 'admin123':
@@ -1223,7 +1224,7 @@ def update_api_keys():
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        api_data = request.json
+        api_data = request.json or {}
         key_type = api_data.get('key_type')  # 'openai' or 'google'
         api_key = api_data.get('api_key', '').strip()
         
