@@ -365,21 +365,16 @@ def upload_file():
         session['uploaded_documents'].append(new_document)
         session.modified = True
         
-        # Check if this is an AJAX request (has Accept: application/json)
-        if 'application/json' in request.headers.get('Accept', ''):
-            return jsonify({
-                "success": True,
-                "message": "File uploaded successfully",
-                "document": {
-                    "id": document_id,
-                    "filename": file.filename,
-                    "status": "Processing",
-                    "processing_time_estimate": "2-3 minutes"
-                }
-            })
-        else:
-            # Regular form submission - redirect to documents page
-            return redirect('/documents')
+        return jsonify({
+            "success": True,
+            "message": "File uploaded successfully",
+            "document": {
+                "id": document_id,
+                "filename": file.filename,
+                "status": "Processing",
+                "processing_time_estimate": "2-3 minutes"
+            }
+        })
         
     except Exception as e:
         return jsonify({

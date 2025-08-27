@@ -14,11 +14,6 @@
 
     <!-- Upload Area -->
     <div class="upload-container">
-        <!-- Simple Form Upload (Primary Method) -->
-        <form id="uploadForm" action="/upload-file" method="post" enctype="multipart/form-data" style="display: none;">
-            <input type="file" name="file" id="formFileInput" accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp">
-        </form>
-        
         <div class="upload-zone" id="uploadZone">
             <div class="upload-content">
                 <div class="upload-icon">
@@ -301,19 +296,19 @@ document.addEventListener('DOMContentLoaded', function() {
     const fileList = document.getElementById('fileList');
     const messageArea = document.getElementById('messageArea');
 
-    // Click to upload - use backup form for reliability
-    uploadZone.addEventListener('click', () => {
-        document.getElementById('formFileInput').click();
+    // Prevent all form submissions (AJAX-only mode)
+    document.addEventListener('submit', (e) => {
+        e.preventDefault();
+        return false;
     });
 
-    // Backup form file input change - reliable method
-    document.getElementById('formFileInput').addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-            document.getElementById('uploadForm').submit();
-        }
+    // Click to upload - AJAX only
+    uploadZone.addEventListener('click', (e) => {
+        e.preventDefault();
+        fileInput.click();
     });
 
-    // Drag and drop handlers
+    // Drag and drop handlers - AJAX only
     uploadZone.addEventListener('dragover', (e) => {
         e.preventDefault();
         uploadZone.classList.add('dragover');
@@ -327,18 +322,12 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
         uploadZone.classList.remove('dragover');
         const files = Array.from(e.dataTransfer.files);
-        if (files.length > 0) {
-            // Use the first file for the form
-            const formInput = document.getElementById('formFileInput');
-            const dt = new DataTransfer();
-            dt.items.add(files[0]);
-            formInput.files = dt.files;
-            document.getElementById('uploadForm').submit();
-        }
+        handleFiles(files);
     });
 
-    // Keep the advanced AJAX upload as fallback
+    // File input change - AJAX only
     fileInput.addEventListener('change', (e) => {
+        e.preventDefault();
         const files = Array.from(e.target.files);
         handleFiles(files);
     });
@@ -375,7 +364,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         fetch('/upload-file', {
             method: 'POST',
-            body: formData
+            body: formData,
+            headers: {
+                'Accept': 'application/json'
+            }
         })
         .then(response => response.json())
         .then(data => {
