@@ -47,19 +47,33 @@ db = SQLAlchemy(app, model_class=Base)
 @app.context_processor
 def inject_template_vars():
     from collections import namedtuple
-    # Create anonymous user object for templates - expanded with more fields
-    AnonymousUser = namedtuple('User', ['is_authenticated', 'profile_image_url', 'first_name', 'email', 'id'])
-    anonymous_user = AnonymousUser(
-        is_authenticated=False, 
-        profile_image_url=None, 
-        first_name='Demo User',
-        email='demo@doktech.ai',
-        id='demo-user'
-    )
+    User = namedtuple('User', ['is_authenticated', 'profile_image_url', 'first_name', 'email', 'id'])
+    
+    # Check if user is authenticated
+    if session.get('authenticated'):
+        # Return admin user info when logged in
+        admin_user = User(
+            is_authenticated=True,
+            profile_image_url=None,  # Could add admin avatar later
+            first_name='Administrator',
+            email=session.get('user_email', 'admin@emert.ai'),
+            id='admin-user'
+        )
+        current_user = admin_user
+    else:
+        # Anonymous user for non-authenticated sessions
+        anonymous_user = User(
+            is_authenticated=False, 
+            profile_image_url=None, 
+            first_name='Guest',
+            email='',
+            id='anonymous'
+        )
+        current_user = anonymous_user
     
     return dict(
         csrf_token=lambda: "csrf-token-placeholder",
-        current_user=anonymous_user
+        current_user=current_user
     )
 
 # Quick health check
@@ -103,7 +117,6 @@ def login():
                                  email=email if email == 'admin@emert.ai' else '')
     
     return render_template('login.html')
-
 
 @app.route('/logout')
 def logout():

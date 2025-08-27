@@ -385,6 +385,71 @@
             font-size: 16px;
         }
 
+        /* Sidebar Footer */
+        .sidebar-footer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 16px 20px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .user-avatar-placeholder {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+        }
+
+        .user-details {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .user-name {
+            display: block;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 14px;
+            line-height: 1.2;
+        }
+
+        .logout-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 12px;
+            margin-top: 2px;
+            transition: color 0.2s ease;
+        }
+
+        .logout-link:hover {
+            color: var(--accent-primary);
+            text-decoration: none;
+        }
+
         /* Main Content */
         .main-content {
             margin-left: 280px;
@@ -655,7 +720,7 @@
                 <div class="user-details">
                     <span class="user-name">{{ current_user.first_name or 'User' }}</span>
                     {% if current_user.is_authenticated %}
-                    <a href="#" class="logout-link">
+                    <a href="#" class="logout-link" onclick="logout()">
                         <i class="fas fa-sign-out-alt"></i> Sign Out
                     </a>
                     {% endif %}
@@ -799,6 +864,13 @@
                 closeSidebar();
             }
         });
+
+        // Logout function
+        function logout() {
+            if (confirm('Are you sure you want to sign out?')) {
+                window.location.href = '/logout';
+            }
+        }
     </script>
 
     {% block scripts %}{% endblock %}
