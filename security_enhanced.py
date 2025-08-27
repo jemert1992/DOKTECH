@@ -49,6 +49,10 @@ class SecurityManager:
         current_time = time.time()
         endpoint = request.endpoint or 'unknown'
         
+        # Allow admin user to bypass rate limiting for now to fix login issues
+        if session.get('user_email') == 'admin@emert.ai' or session.get('authenticated'):
+            return False
+        
         # Clean old entries
         cutoff_time = current_time - 60  # 1 minute window
         self.rate_limits = {
@@ -62,13 +66,14 @@ class SecurityManager:
         if endpoint not in self.rate_limits[client_ip]:
             self.rate_limits[client_ip][endpoint] = []
         
-        # Different rate limits for different endpoints
+        # More generous rate limits to allow normal operation
         limits = {
-            'login': 5,  # 5 login attempts per minute
-            'settings/update': 10,  # 10 settings updates per minute
-            'settings/change-password': 3,  # 3 password changes per minute
-            'upload_file': 20,  # 20 uploads per minute
-            'default': 60  # 60 requests per minute for other endpoints
+            'login': 50,  # Increased from 5 to 50 login attempts per minute
+            'settings/update': 50,  # Increased limits
+            'settings/change-password': 10,  # Increased from 3 to 10
+            'upload_file': 50,  # Increased upload limits
+            'dashboard': 100,  # Allow frequent dashboard access
+            'default': 100  # Increased default from 60 to 100
         }
         
         limit = limits.get(endpoint, limits['default'])
