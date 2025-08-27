@@ -379,10 +379,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 statusText.textContent = 'Complete';
                 showMessage('success', `${file.name} uploaded successfully! Processing will begin shortly.`);
                 
-                // Redirect to documents page after short delay
-                setTimeout(() => {
-                    window.location.href = '/documents';
-                }, 2000);
+                // Fetch updated documents list immediately and redirect
+                fetchUpdatedDocuments().then(() => {
+                    setTimeout(() => {
+                        window.location.href = '/documents';
+                    }, 1500);
+                });
             } else {
                 statusIcon.className = 'status-icon fas fa-exclamation-triangle status-error';
                 statusText.textContent = 'Failed';
@@ -435,6 +437,28 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert.remove();
             }, 5000);
         }
+    }
+
+    // Fetch updated documents list for immediate UI refresh
+    function fetchUpdatedDocuments() {
+        return fetch('/documents', {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => {
+            if (response.ok) {
+                console.log('Documents list refreshed successfully');
+                return response;
+            } else {
+                console.warn('Could not refresh documents list');
+                return response;
+            }
+        })
+        .catch(error => {
+            console.warn('Error refreshing documents:', error);
+        });
     }
 });
 </script>
