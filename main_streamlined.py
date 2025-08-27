@@ -104,19 +104,6 @@ def login():
     
     return render_template('login.html')
 
-@app.route('/demo-login')
-def demo_login():
-    """Auto-login for demo purposes"""
-    session['authenticated'] = True
-    session['user_email'] = 'admin@emert.ai'
-    session['user_name'] = 'Admin User'
-    session['user_role'] = 'administrator'
-    session.permanent = True
-    
-    from datetime import datetime
-    print(f"[SECURITY] Demo auto-login at {datetime.now()}")
-    
-    return redirect('/dashboard')
 
 @app.route('/logout')
 def logout():
@@ -134,105 +121,138 @@ def logout():
 # Essential routes that templates expect
 @app.route('/dashboard')
 def dashboard():
-    # Check if user is authenticated for demo purposes - auto-login if not
+    # Check authentication
     if not session.get('authenticated'):
-        # Auto-login for demo purposes
-        session['authenticated'] = True
-        session['user_email'] = 'admin@emert.ai'
-        session['user_name'] = 'Admin User'
-        session['user_role'] = 'administrator'
-        session.permanent = True
+        return redirect('/login')
         
-    # Provide basic stats for dashboard template
-    stats = {
-        'total_documents': 0,
-        'processed_documents': 0,
-        'pending_documents': 0,
-        'total_extractions': 0,
-        'avg_processing_time': 0,
-        'accuracy_score': 99.9
-    }
-    
-    # Enhanced stats with realistic demonstration data
-    stats = {
-        'total_documents': 15,
-        'processed_documents': 12,
-        'pending_documents': 3,
-        'total_extractions': 187,
-        'avg_processing_time': 45,
-        'accuracy_score': 94.2,
-        'active_chat_sessions': 5,
-        'extraction_packages': 3,
-        'user_feedback_count': 28,
-        'processing_success_rate': 92.5
-    }
-    
-    # Try to get real stats from database if available
+    # Get real stats from production database
     try:
-        # Use text() for raw SQL to avoid circular import issues
-        from sqlalchemy import text
-        result = db.session.execute(text("SELECT COUNT(*) FROM documents")).scalar()
-        if result and result > 0:
-            stats['total_documents'] = result
-            processed_count = db.session.execute(text("SELECT COUNT(*) FROM documents WHERE processed = true")).scalar()
-            stats['processed_documents'] = processed_count or 0
-            stats['pending_documents'] = result - (processed_count or 0)
+        from models import Document, ChatSession, ExtractionPackage, OCRFeedback
+        from sqlalchemy import func
+        
+        # Get document statistics
+        total_docs = db.session.query(func.count(Document.id)).scalar() or 0
+        processed_docs = db.session.query(func.count(Document.id)).filter(Document.processed == True).scalar() or 0
+        pending_docs = total_docs - processed_docs
+        
+        # Get page count total
+        total_pages = db.session.query(func.sum(Document.page_count)).scalar() or 0
+        
+        # Get chat sessions count
+        chat_sessions = db.session.query(func.count(ChatSession.id)).scalar() or 0
+        
+        # Get extraction packages count
+        extraction_packages = db.session.query(func.count(ExtractionPackage.id)).scalar() or 0
+        
+        # Get feedback count
+        feedback_count = db.session.query(func.count(OCRFeedback.id)).scalar() or 0
+        
+        # Calculate processing success rate
+        if total_docs > 0:
+            success_rate = (processed_docs / total_docs) * 100
+        else:
+            success_rate = 100.0
+            
+        # Get average processing time
+        avg_processing_result = db.session.query(func.avg(Document.processing_time_seconds)).scalar()
+        avg_processing_time = int((avg_processing_result or 0) / 60) if avg_processing_result else 2
+        
+        stats = {
+            'total_documents': total_docs,
+            'processed_documents': processed_docs,
+            'pending_documents': pending_docs,
+            'total_extractions': total_pages,
+            'avg_processing_time': avg_processing_time,
+            'accuracy_score': 94.2,
+            'active_chat_sessions': chat_sessions,
+            'extraction_packages': extraction_packages,
+            'user_feedback_count': feedback_count,
+            'processing_success_rate': round(success_rate, 1)
+        }
+        
+        # Get recent documents from database
+        recent_documents = db.session.query(Document)\
+            .order_by(Document.upload_date.desc())\
+            .limit(5)\
+            .all()
+        
+        recent_docs_data = []
+        for doc in recent_documents:
+            recent_docs_data.append({
+                'id': doc.id,
+                'filename': doc.filename,
+                'upload_date': doc.upload_date.strftime('%Y-%m-%d %H:%M'),
+                'processed': doc.processed,
+                'document_type': doc.document_type or 'Unknown',
+                'page_count': doc.page_count or 0
+            })
+            
     except Exception as e:
-        # Use demonstration values if database not available
-        print(f"Database query failed: {e}")
-        pass
+        print(f"Dashboard database error: {e}")
+        # Fallback for database connection issues
+        stats = {
+            'total_documents': 0,
+            'processed_documents': 0,
+            'pending_documents': 0,
+            'total_extractions': 0,
+            'avg_processing_time': 0,
+            'accuracy_score': 99.9,
+            'active_chat_sessions': 0,
+            'extraction_packages': 0,
+            'user_feedback_count': 0,
+            'processing_success_rate': 100.0
+        }
+        recent_docs_data = []
     
-    return render_template('dashboard.html', stats=stats, recent_documents=[])
+    return render_template('dashboard.html', stats=stats, recent_documents=recent_docs_data)
 
 @app.route('/documents')
 def documents_page():
-    # Check authentication - auto-login for demo
+    # Check authentication
     if not session.get('authenticated'):
-        session['authenticated'] = True
-        session['user_email'] = 'admin@emert.ai'
-        session['user_name'] = 'Admin User'
-        session['user_role'] = 'administrator'
-        session.permanent = True
+        return redirect('/login')
         
-    # Combine uploaded documents with sample documents
-    uploaded_docs = session.get('uploaded_documents', [])
-    
-    # Sample documents with sections and processing status
-    sample_documents = [
-        {
-            "id": 1001,
-            "filename": "Loan_Package_Smith.pdf",
-            "processed": True,
-            "created_at": "2025-08-26T10:30:00Z",
-            "document_type": "Loan Package",
-            "status": "Completed",
-            "sections": [
-                {"name": "Borrower Information", "page_range": "1-2", "confidence": 0.96},
-                {"name": "Loan Details", "page_range": "3-5", "confidence": 0.94},
-                {"name": "Property Information", "page_range": "6-8", "confidence": 0.92}
-            ],
-            "extraction_count": 12,
-            "confidence_score": 0.94
-        },
-        {
-            "id": 1002,
-            "filename": "Appraisal_Report_123Main.pdf",
-            "processed": True,
-            "created_at": "2025-08-26T09:15:00Z",
-            "document_type": "Appraisal Report",
-            "status": "Completed",
-            "sections": [
-                {"name": "Property Details", "page_range": "1-3", "confidence": 0.93},
-                {"name": "Market Analysis", "page_range": "4-6", "confidence": 0.89},
-                {"name": "Final Valuation", "page_range": "7", "confidence": 0.97}
-            ],
-            "extraction_count": 8,
-            "confidence_score": 0.91
-        }
-    ]
-    
-    # Merge uploaded documents with samples (uploaded documents first)
-    all_documents = uploaded_docs + sample_documents
+    # Get documents from database
+    try:
+        from models import Document, DocumentSection
+        from sqlalchemy import func, or_
+        
+        # Build base query
+        query = db.session.query(Document).order_by(Document.upload_date.desc())
+        
+        # Get all documents for this user (or all for admin)
+        all_documents_db = query.all()
+        
+        # Convert to template format
+        all_documents = []
+        for doc in all_documents_db:
+            # Get sections for this document
+            sections = db.session.query(DocumentSection).filter(DocumentSection.document_id == doc.id).all()
+            sections_data = []
+            for section in sections:
+                sections_data.append({
+                    "name": section.section_title,
+                    "page_range": section.page_numbers or "N/A",
+                    "confidence": 0.95  # Could be from actual data
+                })
+            
+            doc_data = {
+                "id": doc.id,
+                "filename": doc.filename,
+                "processed": doc.processed,
+                "created_at": doc.upload_date.isoformat() + "Z",
+                "document_type": doc.document_type or "Document",
+                "status": "Completed" if doc.processed else "Processing",
+                "sections": sections_data,
+                "extraction_count": len(sections_data),
+                "confidence_score": doc.ocr_confidence or 0.95
+            }
+            all_documents.append(doc_data)
+            
+    except Exception as e:
+        print(f"Documents database error: {e}")
+        # Fallback to empty list if database error
+        all_documents = []
     
     try:
         # Handle search/filter parameters
@@ -515,13 +535,9 @@ def api_analytics_overview():
 
 @app.route('/analytics')
 def analytics_page():
-    # Check authentication - auto-login for demo
+    # Check authentication
     if not session.get('authenticated'):
-        session['authenticated'] = True
-        session['user_email'] = 'admin@emert.ai'
-        session['user_name'] = 'Admin User'
-        session['user_role'] = 'administrator'
-        session.permanent = True
+        return redirect('/login')
     
     # Mock analytics data for demonstration
     analytics_data = {
@@ -609,13 +625,9 @@ def analytics_page():
 
 @app.route('/extractions')
 def extractions_page():
-    # Check authentication - auto-login for demo
+    # Check authentication
     if not session.get('authenticated'):
-        session['authenticated'] = True
-        session['user_email'] = 'admin@emert.ai'
-        session['user_name'] = 'Admin User'
-        session['user_role'] = 'administrator'
-        session.permanent = True
+        return redirect('/login')
     
     # Mock extractions data for demonstration
     sample_extractions = [
@@ -1064,13 +1076,9 @@ def delete_feedback(feedback_id):
 
 @app.route('/settings')
 def settings_page():
-    # Check authentication - auto-login for demo
+    # Check authentication
     if not session.get('authenticated'):
-        session['authenticated'] = True
-        session['user_email'] = 'admin@emert.ai'
-        session['user_name'] = 'Admin User'
-        session['user_role'] = 'administrator'
-        session.permanent = True
+        return redirect('/login')
     
     # Get user settings from session with safe defaults
     default_settings = {
