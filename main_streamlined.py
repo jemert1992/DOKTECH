@@ -313,7 +313,7 @@ def upload_page():
 
 @app.route('/upload-file', methods=['POST'])
 def upload_file():
-    # Check authentication
+    # Check authentication - only JSON responses
     if not session.get('authenticated'):
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
@@ -365,6 +365,17 @@ def upload_file():
         session['uploaded_documents'].append(new_document)
         session.modified = True
         
+        # Check if this is a no-JS fallback (no Accept header indicates form submission)
+        accept_header = request.headers.get('Accept', '')
+        user_agent = request.headers.get('User-Agent', '')
+        
+        # Only redirect for no-JS scenarios (basic form submissions)
+        if ('text/html' in accept_header and 'application/json' not in accept_header and 
+            'XMLHttpRequest' not in request.headers.get('X-Requested-With', '')):
+            # No-JS fallback - redirect to documents page
+            return redirect('/documents?uploaded=true')
+        
+        # Default JSON response for all modern browsers/AJAX
         return jsonify({
             "success": True,
             "message": "File uploaded successfully",
@@ -377,6 +388,7 @@ def upload_file():
         })
         
     except Exception as e:
+        # Always return JSON - no HTML/redirects except for no-JS fallback
         return jsonify({
             "success": False, 
             "error": f"Upload failed: {str(e)}"
