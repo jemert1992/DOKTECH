@@ -115,14 +115,63 @@ def chat_sessions_page():
     return render_template('chat_sessions.html', sessions=sessions, user=current_user)
 
 @app.route('/extractions')
-@login_required
 def extractions_page():
     """Extractions management page."""
-    extractions = ExtractionPackage.query.filter_by(user_id=current_user.id).order_by(ExtractionPackage.created_date.desc()).all()
-    return render_template('extractions.html', extractions=extractions, user=current_user)
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
+    # Sample extraction data for investor demo
+    extractions = [
+        {
+            "id": "EXT_001",
+            "document_name": "Loan_Application_Smith.pdf", 
+            "extraction_type": "Loan Details",
+            "status": "Completed",
+            "confidence": 0.94,
+            "created_at": "2025-08-26T10:30:00Z",
+            "fields_extracted": 23,
+            "processing_time": "2.3s",
+            "extracted_data": {
+                "borrower_name": "John Smith",
+                "loan_amount": "$450,000",
+                "property_address": "123 Main Street",
+                "credit_score": "742"
+            }
+        },
+        {
+            "id": "EXT_002", 
+            "document_name": "Bank_Statement_Q3.pdf",
+            "extraction_type": "Financial Data",
+            "status": "Completed",
+            "confidence": 0.92,
+            "created_at": "2025-08-26T09:15:00Z", 
+            "fields_extracted": 18,
+            "processing_time": "1.8s",
+            "extracted_data": {
+                "account_balance": "$12,450.67",
+                "monthly_deposits": "$3,200",
+                "account_type": "Checking"
+            }
+        },
+        {
+            "id": "EXT_003",
+            "document_name": "Tax_Return_2024.pdf",
+            "extraction_type": "Tax Information", 
+            "status": "In Progress",
+            "confidence": 0.89,
+            "created_at": "2025-08-26T11:45:00Z",
+            "fields_extracted": 15,
+            "processing_time": "3.1s",
+            "extracted_data": {
+                "gross_income": "$85,400",
+                "filing_status": "Married Filing Jointly"
+            }
+        }
+    ]
+    
+    return render_template('extractions.html', extractions=extractions)
 
 @app.route('/analytics')
-@login_required
 def analytics_page():
     """Analytics and reporting page."""
     user_documents = Document.query.filter_by(user_id=current_user.id).all()

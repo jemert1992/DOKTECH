@@ -38,7 +38,7 @@ def debug_session_after(response):
     return response
 
 # Add template context processors to fix template errors
-@app.context_processor
+@app.context_processor  
 def inject_template_vars():
     """Provide template variables that templates expect"""
     # Create a proper current_user object
@@ -54,6 +54,8 @@ def inject_template_vars():
         csrf_token=session.get('csrf_token', 'placeholder-token'),
         current_user=current_user
     )
+
+# Routes will be added after finding and fixing conflicts
 
 # Database configuration with connection optimization
 database_url = os.environ.get("DATABASE_URL")
@@ -226,75 +228,7 @@ def dashboard():
     except:
         pass  # Use demonstration values if database not available
     
-    try:
-        return render_template('dashboard.html', stats=stats, recent_documents=[])
-    except Exception as e:
-        print(f"[ERROR] Dashboard template error: {e}")
-        import traceback
-        traceback.print_exc()
-        # Show professional looking error but maintain functionality
-        return f'''
-<!DOCTYPE html>
-<html lang="en" data-theme="dark">
-<head>
-    <meta charset="UTF-8">
-    <title>DOKTECH Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <style>
-        body {{ background: #0f1419; color: #ffffff; font-family: 'Inter', sans-serif; }}
-        .container {{ margin-top: 3rem; }}
-        .stats-card {{ background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-radius: 12px; padding: 1.5rem; border: 1px solid #334155; }}
-        .nav-link {{ color: #64748b; text-decoration: none; margin: 0 1rem; }}
-        .nav-link:hover {{ color: #6366f1; }}
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="mb-4">
-            <h1><i class="fas fa-brain me-2"></i>DOKTECH - Universal Document Intelligence</h1>
-            <p class="text-muted">Welcome, {session.get('user_email', 'admin@emert.ai')} | Powered by emert.ai</p>
-        </div>
-        <div class="row mb-4">
-            <div class="col-md-3 mb-3">
-                <div class="stats-card text-center">
-                    <h3 class="text-primary">{stats['total_documents']}</h3>
-                    <p class="mb-0">Total Documents</p>
-                </div>
-            </div>
-            <div class="col-md-3 mb-3">
-                <div class="stats-card text-center">
-                    <h3 class="text-success">{stats['processed_documents']}</h3>
-                    <p class="mb-0">Processed</p>
-                </div>
-            </div>
-            <div class="col-md-3 mb-3">
-                <div class="stats-card text-center">
-                    <h3 class="text-info">{stats['active_chat_sessions']}</h3>
-                    <p class="mb-0">AI Conversations</p>
-                </div>
-            </div>
-            <div class="col-md-3 mb-3">
-                <div class="stats-card text-center">
-                    <h3 class="text-warning">{stats['accuracy_score']}%</h3>
-                    <p class="mb-0">Accuracy Score</p>
-                </div>
-            </div>
-        </div>
-        <div class="mb-4">
-            <a href="/documents" class="nav-link"><i class="fas fa-file-alt me-2"></i>Documents</a>
-            <a href="/support" class="nav-link"><i class="fas fa-headset me-2"></i>Support Center</a>
-            <a href="/admin/error-reports" class="nav-link"><i class="fas fa-chart-line me-2"></i>Admin Monitoring</a>
-            <a href="/logout" class="nav-link text-danger"><i class="fas fa-sign-out-alt me-2"></i>Logout</a>
-        </div>
-        <div class="alert alert-success">
-            <i class="fas fa-check-circle me-2"></i>Login successful! Full DOKTECH platform ready for investor demonstration.
-            <br><small>Template optimization in progress - all functionality available.</small>
-        </div>
-    </div>
-</body>
-</html>
-        '''
+    return render_template('dashboard.html', stats=stats, recent_documents=[])
 
 @app.route('/documents')
 def documents_page():
