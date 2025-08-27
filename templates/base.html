@@ -56,8 +56,8 @@
             --bg-secondary: #1a1f2e;
             --bg-tertiary: #232937;
             --text-primary: #f8fafc;
-            --text-secondary: #cbd5e1;
-            --text-muted: #94a3b8;
+            --text-secondary: #94a3b8;  /* Made brighter */
+            --text-muted: #64748b;      /* Made brighter */
             --border-color: #334155;
             --accent-primary: #818cf8;
             --accent-secondary: #a78bfa;
@@ -67,7 +67,7 @@
             --info: #22d3ee;
             
             /* Glass effect for dark */
-            --glass-bg: rgba(0, 0, 0, 0.2);
+            --glass-bg: rgba(255, 255, 255, 0.1);  /* Made brighter */
             --glass-border: rgba(255, 255, 255, 0.1);
             --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.2);
             --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
@@ -357,25 +357,36 @@
         }
 
         .nav-link {
-            display: flex;
+            display: flex !important;
             align-items: center;
             padding: 12px 16px;
-            color: var(--text-secondary);
-            text-decoration: none;
+            color: var(--text-secondary) !important;
+            text-decoration: none !important;
             border-radius: 12px;
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             font-weight: 500;
+            opacity: 1 !important;
+            visibility: visible !important;
+            position: relative;
         }
 
         .nav-link:hover {
-            background: var(--glass-bg);
-            color: var(--text-primary);
+            background: var(--glass-bg) !important;
+            color: var(--text-primary) !important;
             transform: translateX(4px);
+            text-decoration: none !important;
+        }
+
+        .nav-link:focus,
+        .nav-link:active {
+            color: var(--text-primary) !important;
+            text-decoration: none !important;
+            background: var(--glass-bg) !important;
         }
 
         .nav-link.active {
-            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-            color: white;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)) !important;
+            color: white !important;
             box-shadow: var(--shadow-md);
         }
 
@@ -837,13 +848,14 @@
             });
         });
 
-        // Close sidebar when clicking outside on mobile
+        // Close sidebar when clicking outside on mobile (but not on nav links)
         document.addEventListener('click', function(e) {
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('sidebar-overlay');
             const toggleBtn = e.target.closest('[onclick="toggleSidebar()"]');
+            const navLink = e.target.closest('.nav-link');
             
-            if (window.innerWidth <= 992 && !sidebar.contains(e.target) && !toggleBtn) {
+            if (window.innerWidth <= 992 && !sidebar.contains(e.target) && !toggleBtn && !navLink) {
                 sidebar.classList.remove('mobile-open');
                 if (overlay) {
                     overlay.classList.remove('show');
