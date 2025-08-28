@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}Batch Chat - {{ batch_info.batch_id }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.batch-chat-container {
+    height: calc(100vh - 120px);
+    display: flex;
+    flex-direction: column;
+}
+
+.batch-info-panel {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    color: white;
+}
+
+.chat-area {
+    flex: 1;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.chat-messages {
+    flex: 1;
+    padding: 1rem;
+    overflow-y: auto;
+    max-height: 500px;
+}
+
+.chat-input-area {
+    padding: 1rem;
+    border-top: 1px solid var(--border-color);
+    background: var(--glass-bg);
+}
+
+.message-bubble {
+    margin-bottom: 1rem;
+    max-width: 80%;
+}
+
+.user-message {
+    margin-left: auto;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    border-radius: 18px 18px 4px 18px;
+    padding: 12px 16px;
+}
+
+.ai-message {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px 18px 18px 4px;
+    padding: 12px 16px;
+    color: var(--text-primary);
+}
+
+.document-list {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.document-chip {
+    display: inline-block;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 4px 12px;
+    margin: 2px;
+    font-size: 12px;
+    color: var(--text-primary);
+}
+
+.quick-questions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 1rem;
+}
+
+.quick-question-btn {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    padding: 8px 16px;
+    color: var(--text-primary);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.quick-question-btn:hover {
+    background: var(--accent-primary);
+    color: white;
+    transform: translateY(-1px);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Batch Info Header -->
+    <div class="batch-info-panel">
+        <div class="d-flex align-items-center justify-content-between">
+            <div>
+                <h4 class="mb-2">
+                    <i class="fas fa-comments me-2"></i>Batch Chat Analysis
+                </h4>
+                <p class="mb-0">AI-powered analysis of {{ batch_info.total_documents }} documents uploaded together</p>
+            </div>
+            <div class="text-end">
+                <small class="opacity-75 d-block">Batch ID</small>
+                <code>{{ batch_info.batch_id }}</code>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Document List Sidebar -->
+        <div class="col-lg-3">
+            <div class="document-list">
+                <h6 class="mb-3" style="color: var(--text-primary);">
+                    <i class="fas fa-folder-open me-2"></i>Documents in Batch
+                </h6>
+                {% for doc in batch_documents %}
+                <div class="document-chip" title="{{ doc.original_filename }}">
+                    <i class="fas fa-file-pdf me-1"></i>
+                    {{ doc.original_filename[:20] + '...' if doc.original_filename|length > 20 else doc.original_filename }}
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Quick Questions -->
+            <div class="document-list">
+                <h6 class="mb-3" style="color: var(--text-primary);">
+                    <i class="fas fa-lightbulb me-2"></i>Quick Questions
+                </h6>
+                <div class="quick-questions">
+                    <button class="quick-question-btn" onclick="askQuickQuestion('What are the key findings across all documents?')">
+                        Key Findings
+                    </button>
+                    <button class="quick-question-btn" onclick="askQuickQuestion('Summarize each document briefly')">
+                        Document Summary
+                    </button>
+                    <button class="quick-question-btn" onclick="askQuickQuestion('What financial data is present across all documents?')">
+                        Financial Data
+                    </button>
+                    <button class="quick-question-btn" onclick="askQuickQuestion('Are there any inconsistencies between documents?')">
+                        Inconsistencies
+                    </button>
+                    <button class="quick-question-btn" onclick="askQuickQuestion('What are the next steps based on these documents?')">
+                        Next Steps
+                    </button>
+                    <button class="quick-question-btn" onclick="askQuickQuestion('Extract all important dates and deadlines')">
+                        Dates & Deadlines
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="col-lg-9">
+            <div class="batch-chat-container">
+                <div class="chat-area">
+                    <div class="chat-messages" id="chatMessages">
+                        <!-- Welcome message -->
+                        <div class="message-bubble ai-message">
+                            <div class="d-flex align-items-start">
+                                <div class="me-3">
+                                    <i class="fas fa-robot fa-lg" style="color: var(--accent-primary);"></i>
+                                </div>
+                                <div>
+                                    <strong>AI Assistant</strong>
+                                    <div class="mt-2">
+                                        Hello! I'm ready to analyze your batch of {{ batch_info.total_documents }} documents together. 
+                                        I can help you find patterns, inconsistencies, key information, and insights across all your documents.
+                                        <br><br>
+                                        <strong>Documents I'm analyzing:</strong><br>
+                                        {% for doc in batch_documents %}
+                                        • {{ doc.original_filename }}<br>
+                                        {% endfor %}
+                                        <br>
+                                        What would you like to know about these documents?
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="chat-input-area">
+                        <div class="d-flex gap-2">
+                            <input type="text" 
+                                   id="chatInput" 
+                                   class="form-control" 
+                                   placeholder="Ask anything about your documents..."
+                                   style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 25px; padding: 12px 16px;"
+                                   onkeypress="if(event.key==='Enter') sendMessage()">
+                            <button class="btn btn-primary" 
+                                    onclick="sendMessage()" 
+                                    style="border-radius: 50%; width: 48px; height: 48px; background: linear-gradient(135deg, #667eea, #764ba2);">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted mt-2 d-block">
+                            <i class="fas fa-info-circle me-1"></i>
+                            This AI can analyze all {{ batch_info.total_documents }} documents together as a complete package.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const batchId = '{{ batch_info.batch_id }}';
+const sessionId = {{ session_id }};
+
+async function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const question = input.value.trim();
+    
+    if (!question) return;
+    
+    // Add user message to chat
+    addMessage('user', question);
+    input.value = '';
+    
+    // Show typing indicator
+    const typingId = addMessage('ai', '<i class="fas fa-spinner fa-spin me-2"></i>Analyzing documents...', true);
+    
+    try {
+        const response = await fetch('/api/batch-question', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                batch_id: batchId,
+                session_id: sessionId,
+                question: question
+            })
+        });
+        
+        const result = await response.json();
+        
+        // Remove typing indicator
+        document.getElementById(typingId).remove();
+        
+        if (result.success) {
+            addMessage('ai', result.answer);
+        } else {
+            addMessage('ai', `Sorry, I encountered an error: ${result.error}`);
+        }
+        
+    } catch (error) {
+        document.getElementById(typingId).remove();
+        addMessage('ai', 'Sorry, I encountered an error while processing your question. Please try again.');
+        console.error('Chat error:', error);
+    }
+}
+
+function askQuickQuestion(question) {
+    document.getElementById('chatInput').value = question;
+    sendMessage();
+}
+
+function addMessage(type, content, isTemporary = false) {
+    const messagesContainer = document.getElementById('chatMessages');
+    const messageId = 'msg-' + Date.now();
+    
+    const messageHtml = `
+        <div class="message-bubble ${type}-message" id="${messageId}">
+            <div class="d-flex align-items-start">
+                <div class="me-3">
+                    ${type === 'user' 
+                        ? '<i class="fas fa-user fa-lg" style="color: white;"></i>' 
+                        : '<i class="fas fa-robot fa-lg" style="color: var(--accent-primary);"></i>'
+                    }
+                </div>
+                <div>
+                    <strong>${type === 'user' ? 'You' : 'AI Assistant'}</strong>
+                    <div class="mt-2">${content}</div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    messagesContainer.insertAdjacentHTML('beforeend', messageHtml);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    
+    return isTemporary ? messageId : null;
+}
+
+// Auto-focus chat input
+document.getElementById('chatInput').focus();
+</script>
+{% endblock %}

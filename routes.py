@@ -2328,4 +2328,176 @@ def create_loan_package_api(document_id):
         return jsonify({'error': str(e)}), 500
 
 
+# ========================= BATCH ANALYSIS ROUTES =========================
 
+@app.route('/batch-analysis/<batch_id>')
+@require_login
+def batch_analysis(batch_id):
+    """View and analyze all documents in a batch collectively."""
+    try:
+        # Get all documents in this batch
+        batch_documents = Document.query.filter_by(
+            user_id=current_user.id, 
+            batch_id=batch_id
+        ).order_by(Document.upload_date.desc()).all()
+        
+        if not batch_documents:
+            flash("Batch not found or no documents in this batch", "error")
+            return redirect(url_for('dashboard'))
+        
+        # Calculate batch statistics
+        total_pages = sum(doc.page_count or 1 for doc in batch_documents)
+        processed_count = sum(1 for doc in batch_documents if doc.processed)
+        processing_percentage = (processed_count / len(batch_documents)) * 100 if batch_documents else 0
+        
+        # Get all document types in batch
+        document_types = list(set(doc.document_type for doc in batch_documents if doc.document_type))
+        
+        batch_info = {
+            'batch_id': batch_id,
+            'total_documents': len(batch_documents),
+            'total_pages': total_pages,
+            'processed_count': processed_count,
+            'processing_percentage': processing_percentage,
+            'document_types': document_types,
+            'upload_date': batch_documents[0].upload_date if batch_documents else None
+        }
+        
+        return render_template('batch_analysis.html', 
+                             documents=batch_documents,
+                             batch_info=batch_info)
+                             
+    except Exception as e:
+        logger.error(f"Error viewing batch analysis {batch_id}: {e}")
+        flash("Error loading batch analysis", "error")
+        return redirect(url_for('dashboard'))
+
+@app.route('/batch-chat/<batch_id>')
+@require_login
+def batch_chat(batch_id):
+    """Chat interface for analyzing entire document batch."""
+    try:
+        # Get all documents in this batch
+        batch_documents = Document.query.filter_by(
+            user_id=current_user.id, 
+            batch_id=batch_id
+        ).order_by(Document.upload_date.desc()).all()
+        
+        if not batch_documents:
+            flash("Batch not found", "error")
+            return redirect(url_for('dashboard'))
+        
+        # Create or get batch chat session
+        existing_session = ChatSession.query.filter_by(
+            user_id=current_user.id,
+            document_id=None,  # Batch sessions don't have a single document_id
+            session_name=f"Batch {batch_id} Analysis"
+        ).first()
+        
+        if not existing_session:
+            session = ChatSession()
+            session.user_id = current_user.id
+            session.document_id = None  # This is a batch session
+            session.session_name = f"Batch {batch_id} Analysis"
+            session.created_at = datetime.now()
+            db.session.add(session)
+            db.session.commit()
+            session_id = session.id
+        else:
+            session_id = existing_session.id
+        
+        batch_info = {
+            'batch_id': batch_id,
+            'total_documents': len(batch_documents),
+            'document_names': [doc.original_filename for doc in batch_documents]
+        }
+        
+        return render_template('batch_chat.html', 
+                             session_id=session_id,
+                             batch_documents=batch_documents,
+                             batch_info=batch_info)
+                             
+    except Exception as e:
+        logger.error(f"Error creating batch chat {batch_id}: {e}")
+        flash("Error creating batch chat", "error")
+        return redirect(url_for('dashboard'))
+
+@app.route('/api/batch-question', methods=['POST'])
+@require_login 
+@limiter.limit("30 per minute")
+def api_batch_question():
+    """Answer questions about an entire document batch."""
+    try:
+        data = request.get_json()
+        batch_id = data.get('batch_id')
+        question = data.get('question')
+        session_id = data.get('session_id')
+        
+        if not batch_id or not question:
+            return jsonify({'error': 'Batch ID and question are required'}), 400
+        
+        # Get all documents in batch
+        batch_documents = Document.query.filter_by(
+            user_id=current_user.id,
+            batch_id=batch_id
+        ).all()
+        
+        if not batch_documents:
+            return jsonify({'error': 'Batch not found'}), 404
+        
+        # Combine all document content for analysis
+        combined_content = []
+        for doc in batch_documents:
+            if doc.extracted_text:
+                combined_content.append(f"=== {doc.original_filename} ===\n{doc.extracted_text}\n")
+        
+        if not combined_content:
+            return jsonify({'error': 'No processed documents found in batch'}), 400
+        
+        # Use existing answer_document_question function with combined content
+        from ai_service import answer_document_question
+        
+        batch_content = "\n".join(combined_content)
+        context_note = f"You are analyzing a batch of {len(batch_documents)} financial documents uploaded together. "
+        context_note += f"Document names: {', '.join([doc.original_filename for doc in batch_documents])}. "
+        context_note += "Please provide analysis that considers all documents as a complete package."
+        
+        enhanced_question = f"{context_note}\n\nUser Question: {question}"
+        
+        answer = answer_document_question(batch_content, enhanced_question)
+        
+        # Save the conversation if session provided
+        if session_id:
+            try:
+                # Save user message
+                user_message = ChatMessage()
+                user_message.session_id = session_id
+                user_message.message_type = 'user'
+                user_message.content = question
+                user_message.timestamp = datetime.now()
+                db.session.add(user_message)
+                
+                # Save AI response
+                ai_message = ChatMessage()
+                ai_message.session_id = session_id
+                ai_message.message_type = 'assistant'
+                ai_message.content = answer
+                ai_message.timestamp = datetime.now()
+                db.session.add(ai_message)
+                
+                db.session.commit()
+            except Exception as save_error:
+                logger.warning(f"Failed to save batch chat messages: {save_error}")
+        
+        return jsonify({
+            'success': True,
+            'answer': answer,
+            'batch_info': {
+                'documents_analyzed': len(batch_documents),
+                'document_names': [doc.original_filename for doc in batch_documents]
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Batch question API error: {e}")
+        return jsonify({'error': str(e)}), 500

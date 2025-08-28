@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+
+{% block title %}Batch Analysis - {{ batch_info.batch_id }}{% endblock %}
+
+{% block extra_head %}
+<style>
+:root {
+    --batch-primary: #667eea;
+    --batch-secondary: #764ba2;
+    --batch-accent: #f093fb;
+    --batch-success: #4facfe;
+    --batch-warning: #f6d55c;
+}
+
+.batch-header {
+    background: linear-gradient(135deg, var(--batch-primary) 0%, var(--batch-secondary) 100%);
+    border-radius: 20px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    color: white;
+}
+
+.batch-stats {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.document-batch-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    margin-bottom: 1rem;
+    transition: all 0.3s ease;
+}
+
+.document-batch-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.batch-progress-ring {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: conic-gradient(
+        var(--batch-success) 0deg, 
+        var(--batch-success) calc(var(--percentage) * 3.6deg), 
+        var(--bg-tertiary) calc(var(--percentage) * 3.6deg), 
+        var(--bg-tertiary) 360deg
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.batch-progress-ring::before {
+    content: '';
+    width: 60px;
+    height: 60px;
+    background: var(--bg-secondary);
+    border-radius: 50%;
+    position: absolute;
+}
+
+.batch-progress-text {
+    z-index: 1;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Batch Header -->
+    <div class="batch-header">
+        <div class="d-flex align-items-center justify-content-between">
+            <div>
+                <div class="d-flex align-items-center mb-3">
+                    <i class="fas fa-layer-group fa-2x me-3"></i>
+                    <div>
+                        <h2 class="mb-0">Batch Analysis</h2>
+                        <p class="mb-0 opacity-75">ID: {{ batch_info.batch_id }}</p>
+                    </div>
+                </div>
+                <p class="mb-0">Analyzing {{ batch_info.total_documents }} documents uploaded together</p>
+            </div>
+            <div class="text-end">
+                {% if batch_info.upload_date %}
+                <small class="opacity-75 d-block">Uploaded</small>
+                <span>{{ batch_info.upload_date.strftime('%b %d, %Y at %I:%M %p') }}</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Batch Statistics -->
+        <div class="col-12">
+            <div class="batch-stats">
+                <h5 class="mb-3" style="color: var(--text-primary);">
+                    <i class="fas fa-chart-bar me-2"></i>Batch Statistics
+                </h5>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <div class="d-flex align-items-center">
+                            <div class="batch-progress-ring me-3" 
+                                 style="--percentage: {{ batch_info.processing_percentage }}">
+                                <div class="batch-progress-text">{{ "%.0f"|format(batch_info.processing_percentage) }}%</div>
+                            </div>
+                            <div>
+                                <h6 class="mb-1" style="color: var(--text-primary);">Processing Complete</h6>
+                                <small class="text-muted">{{ batch_info.processed_count }}/{{ batch_info.total_documents }} processed</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <i class="fas fa-files fa-2x mb-2" style="color: var(--batch-primary);"></i>
+                            <h4 class="mb-0" style="color: var(--text-primary);">{{ batch_info.total_documents }}</h4>
+                            <small class="text-muted">Documents</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <i class="fas fa-file-pdf fa-2x mb-2" style="color: var(--batch-secondary);"></i>
+                            <h4 class="mb-0" style="color: var(--text-primary);">{{ batch_info.total_pages }}</h4>
+                            <small class="text-muted">Total Pages</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <i class="fas fa-tags fa-2x mb-2" style="color: var(--batch-accent);"></i>
+                            <h4 class="mb-0" style="color: var(--text-primary);">{{ batch_info.document_types|length }}</h4>
+                            <small class="text-muted">Document Types</small>
+                        </div>
+                    </div>
+                </div>
+
+                {% if batch_info.document_types %}
+                <div class="mt-4">
+                    <h6 style="color: var(--text-primary); margin-bottom: 1rem;">Document Types Found:</h6>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for doc_type in batch_info.document_types %}
+                        <span class="badge" style="background: linear-gradient(135deg, var(--batch-primary), var(--batch-secondary)); padding: 8px 12px; border-radius: 20px;">
+                            {{ doc_type.title() if doc_type else 'Unknown' }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Batch Actions -->
+        <div class="col-12">
+            <div class="d-flex gap-3 mb-4">
+                <a href="{{ url_for('batch_chat', batch_id=batch_info.batch_id) }}" class="btn btn-lg" 
+                   style="background: linear-gradient(135deg, var(--batch-primary), var(--batch-secondary)); color: white; border-radius: 12px; padding: 12px 24px;">
+                    <i class="fas fa-comments me-2"></i>Chat with Batch AI
+                </a>
+                <button class="btn btn-outline-primary btn-lg" onclick="generateBatchReport()" style="border-radius: 12px; padding: 12px 24px;">
+                    <i class="fas fa-file-export me-2"></i>Generate Batch Report
+                </button>
+                <button class="btn btn-outline-secondary btn-lg" onclick="exportBatchData()" style="border-radius: 12px; padding: 12px 24px;">
+                    <i class="fas fa-download me-2"></i>Export Data
+                </button>
+            </div>
+        </div>
+
+        <!-- Documents in Batch -->
+        <div class="col-12">
+            <h5 class="mb-3" style="color: var(--text-primary);">
+                <i class="fas fa-folder-open me-2"></i>Documents in Batch
+            </h5>
+            
+            {% for document in documents %}
+            <div class="document-batch-card p-3">
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="me-3">
+                                {% if document.file_type == 'pdf' %}
+                                <i class="fas fa-file-pdf fa-2x" style="color: var(--error);"></i>
+                                {% else %}
+                                <i class="fas fa-image fa-2x" style="color: var(--warning);"></i>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <h6 class="mb-1" style="color: var(--text-primary);">
+                                    {{ document.original_filename or document.filename }}
+                                </h6>
+                                <div class="d-flex align-items-center">
+                                    {% if document.processed %}
+                                    <span class="badge bg-success me-2">
+                                        <i class="fas fa-check me-1"></i>Processed
+                                    </span>
+                                    {% else %}
+                                    <span class="badge bg-warning me-2">
+                                        <i class="fas fa-clock me-1"></i>Processing
+                                    </span>
+                                    {% endif %}
+                                    
+                                    {% if document.document_type %}
+                                    <span class="badge" style="background: var(--glass-bg); color: var(--text-primary);">
+                                        {{ document.document_type.title() }}
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Pages: {{ document.page_count or 1 }}</small>
+                        <small class="text-muted d-block">Uploaded: {{ document.upload_date.strftime('%m/%d/%Y %I:%M %p') }}</small>
+                        {% if document.confidence_score %}
+                        <small class="text-muted d-block">Confidence: {{ "%.0f"|format(document.confidence_score * 100) }}%</small>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-3 text-end">
+                        <div class="btn-group">
+                            <a href="{{ url_for('document_detail', document_id=document.id) }}" 
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-eye me-1"></i>View
+                            </a>
+                            {% if document.processed %}
+                            <a href="{{ url_for('chat_interface', document_id=document.id) }}" 
+                               class="btn btn-sm btn-outline-secondary">
+                                <i class="fas fa-comment me-1"></i>Chat
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+async function generateBatchReport() {
+    try {
+        showLoading('Generating comprehensive batch report...');
+        
+        const response = await fetch(`/api/batch-question`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                batch_id: '{{ batch_info.batch_id }}',
+                question: 'Generate a comprehensive analysis report of all documents in this batch. Include key findings, document types, important data points, and overall insights.'
+            })
+        });
+        
+        const result = await response.json();
+        hideLoading();
+        
+        if (result.success) {
+            // Create a modal to show the report
+            const reportModal = `
+                <div class="modal fade" id="batchReportModal" tabindex="-1">
+                    <div class="modal-dialog modal-xl">
+                        <div class="modal-content" style="background: var(--bg-secondary); border-radius: 20px;">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Batch Analysis Report</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="report-content" style="line-height: 1.6;">
+                                    ${result.answer.replace(/\n/g, '<br>')}
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-primary" onclick="downloadReport()">
+                                    <i class="fas fa-download me-1"></i>Download Report
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', reportModal);
+            new bootstrap.Modal(document.getElementById('batchReportModal')).show();
+        } else {
+            showError('Error', result.error || 'Failed to generate report');
+        }
+    } catch (error) {
+        hideLoading();
+        showError('Error', 'Failed to generate batch report');
+    }
+}
+
+function exportBatchData() {
+    showInfo('Export', 'Batch data export feature coming soon!');
+}
+
+function downloadReport() {
+    const reportContent = document.querySelector('.report-content').textContent;
+    const blob = new Blob([reportContent], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `batch-report-{{ batch_info.batch_id }}.txt`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
+// Utility functions
+function showLoading(message) {
+    const loadingHtml = `
+        <div class="alert alert-info" id="loadingAlert">
+            <i class="fas fa-spinner fa-spin me-2"></i>${message}
+        </div>
+    `;
+    document.body.insertAdjacentHTML('afterbegin', loadingHtml);
+}
+
+function hideLoading() {
+    const loading = document.getElementById('loadingAlert');
+    if (loading) loading.remove();
+}
+
+function showError(title, message) {
+    alert(`${title}: ${message}`);
+}
+
+function showInfo(title, message) {
+    alert(`${title}: ${message}`);
+}
+</script>
+{% endblock %}
