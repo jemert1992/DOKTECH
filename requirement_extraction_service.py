@@ -371,7 +371,7 @@ def get_pattern_based_requirements(text):
                         'text': clean_item,
                         'type': 'structured_procedure',
                         'source': 'pattern_matching',
-                        'confidence': 'high'
+                        'confidence': 0.9
                     })
     
     # Look for bullet points and action items
@@ -389,7 +389,7 @@ def get_pattern_based_requirements(text):
                     'text': clean_match,
                     'type': 'action_item',
                     'source': 'pattern_matching',
-                    'confidence': 'medium'
+                    'confidence': 0.7
                 })
     
     return requirements
@@ -420,7 +420,7 @@ def parse_ai_response_to_requirements(ai_response):
                         'text': item_text,
                         'type': 'ai_identified',
                         'source': 'ai_analysis',
-                        'confidence': 'high'
+                        'confidence': 0.9
                     })
             
             current_item = [line]
