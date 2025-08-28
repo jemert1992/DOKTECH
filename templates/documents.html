@@ -90,13 +90,19 @@
                             <div class="document-info">
                                 <div class="document-name">{{ doc.filename }}</div>
                                 <div class="document-meta">
-                                    <span class="extractions-count">0 extractions</span>
-                                    <span class="pages-count">{{ doc.page_count or 1 }} pages</span>
+                                    <span class="extractions-count">{{ doc.extraction_count or 0 }} extractions</span>
+                                    <span class="pages-count">1 pages</span>
                                 </div>
                             </div>
                         </td>
                         <td>
-                            <span class="document-type">{{ doc.document_type }}</span>
+                            <span class="document-type">
+                                {% if doc.document_type == "Auto-Detect" %}
+                                    Auto-Detect
+                                {% else %}
+                                    {{ doc.document_type or "Auto-Detect" }}
+                                {% endif %}
+                            </span>
                         </td>
                         <td>
                             <span class="status-badge status-{{ doc.status.lower() }}">
@@ -370,11 +376,50 @@
     font-weight: 600;
     color: var(--text-primary);
     margin-bottom: 0.25rem;
+    font-size: 0.95rem;
 }
 
 .document-meta {
-    font-size: 0.875rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
+}
+
+/* Fix table row height */
+.data-table tbody tr {
+    height: auto !important;
+    min-height: 60px;
+}
+
+.data-table td {
+    padding: 1rem 0.75rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border-color);
+}
+
+/* Mobile responsive fixes */
+@media (max-width: 768px) {
+    .table-responsive {
+        overflow-x: auto;
+    }
+    
+    .data-table th,
+    .data-table td {
+        padding: 0.5rem;
+        font-size: 0.85rem;
+    }
+    
+    .document-name {
+        font-size: 0.9rem;
+    }
+    
+    .document-meta {
+        font-size: 0.75rem;
+    }
+    
+    .status-badge {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+    }
 }
 
 .extractions-count, .sections-count {
