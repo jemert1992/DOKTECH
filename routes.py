@@ -288,10 +288,10 @@ def settings_page():
     """User settings page."""
     return render_template('settings.html', user=current_user)
 
-@app.route('/upload', methods=['POST'])
-@login_required
+@app.route('/upload-document', methods=['POST'])
+@login_required  
 @limiter.limit("10 per hour")
-def upload_file():
+def upload_document():
     """Handle PDF file upload and OCR processing."""
     try:
         if 'file' not in request.files:
