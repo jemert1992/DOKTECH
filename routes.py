@@ -296,7 +296,12 @@ def upload_file():
                             requirement.requirement_text = req.get('text', str(req))
                             requirement.page_numbers = req.get('page_numbers', '1-5')
                             requirement.priority = req.get('priority', 'medium')
-                            requirement.confidence_score = req.get('confidence', 0.5)
+                            # Convert confidence to numeric value
+                            confidence_val = req.get('confidence', 0.5)
+                            if isinstance(confidence_val, str):
+                                confidence_map = {'high': 0.9, 'medium': 0.7, 'low': 0.3}
+                                confidence_val = confidence_map.get(confidence_val.lower(), 0.5)
+                            requirement.confidence_score = float(confidence_val)
                             db.session.add(requirement)
                             
                             # Track which pages have requirements
@@ -582,7 +587,12 @@ def process_document_with_passwords(document, file_path, password_attempts):
                     requirement.requirement_text = req.get('text', str(req))
                     requirement.page_numbers = req.get('page_numbers', '1-5')
                     requirement.priority = req.get('priority', 'medium')
-                    requirement.confidence_score = req.get('confidence', 0.5)
+                    # Convert confidence to numeric value
+                    confidence_val = req.get('confidence', 0.5)
+                    if isinstance(confidence_val, str):
+                        confidence_map = {'high': 0.9, 'medium': 0.7, 'low': 0.3}
+                        confidence_val = confidence_map.get(confidence_val.lower(), 0.5)
+                    requirement.confidence_score = float(confidence_val)
                     db.session.add(requirement)
                 
                 document.package_recommendation = 'sections'
