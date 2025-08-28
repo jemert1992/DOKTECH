@@ -30,11 +30,7 @@
                                             {% endif %}
                                         </div>
                                         <div class="message-text">
-                                            {% if message.message_type == 'assistant' %}
-                                                <div class="formatted-response" data-raw-content="{{ message.content }}"></div>
-                                            {% else %}
-                                                <p>{{ message.content }}</p>
-                                            {% endif %}
+                                            <p>{{ message.content }}</p>
                                             <small class="text-muted">{{ message.timestamp.strftime('%H:%M') }}</small>
                                         </div>
                                     </div>
@@ -140,19 +136,13 @@ function addMessage(content, isUser) {
     const now = new Date();
     const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     
-    // Format AI responses with markdown-like formatting
-    let formattedContent = content;
-    if (!isUser) {
-        formattedContent = formatMarkdown(content);
-    }
-    
     messageDiv.innerHTML = `
         <div class="message-content">
             <div class="message-avatar">
                 <i class="fas fa-${isUser ? 'user' : 'robot'}"></i>
             </div>
             <div class="message-text">
-                ${isUser ? `<p>${content}</p>` : `<div class="formatted-response">${formattedContent}</div>`}
+                <p>${content}</p>
                 <small class="text-muted">${timeString}</small>
             </div>
         </div>
@@ -160,28 +150,6 @@ function addMessage(content, isUser) {
     
     messagesContainer.appendChild(messageDiv);
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
-}
-
-function formatMarkdown(text) {
-    return text
-        // Convert **bold** to <strong>
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        // Convert bullet points to list items
-        .replace(/^• (.+)$/gm, '<li>$1</li>')
-        // Convert numbered lists
-        .replace(/^(\d+)\. (.+)$/gm, '<div class="numbered-item"><strong>$1.</strong> $2</div>')
-        // Convert line breaks
-        .replace(/\n\n/g, '</p><p>')
-        .replace(/\n/g, '<br>')
-        // Wrap in paragraph if no existing structure
-        .replace(/^(?!<)/, '<p>')
-        .replace(/(?!>)$/, '</p>')
-        // Clean up list formatting
-        .replace(/(<li>.*?<\/li>)/gs, '<ul>$1</ul>')
-        .replace(/<\/ul>\s*<ul>/g, '')
-        // Clean up empty paragraphs
-        .replace(/<p><\/p>/g, '')
-        .replace(/<p><br><\/p>/g, '<br>');
 }
 
 function showTypingIndicator() {
@@ -229,14 +197,5 @@ function askQuestion(question) {
 
 // Auto-focus on message input
 document.getElementById('messageInput').focus();
-
-// Format existing assistant messages on page load
-document.addEventListener('DOMContentLoaded', function() {
-    const assistantMessages = document.querySelectorAll('.formatted-response[data-raw-content]');
-    assistantMessages.forEach(function(messageElement) {
-        const rawContent = messageElement.getAttribute('data-raw-content');
-        messageElement.innerHTML = formatMarkdown(rawContent);
-    });
-});
 </script>
 {% endblock %}

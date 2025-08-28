@@ -28,7 +28,7 @@ def analyze_document_structure(text):
 
         Return a JSON object with this format:
         {{
-            "document_type": "Lender Package/Real Estate Document/Loan Application/Closing Instructions/Title Document",
+            "document_type": "title_doc/lender_requirements/closing_instructions/loan_package",
             "has_requirements": true/false,
             "requirement_section_titles": ["found section titles"],
             "sections": [
@@ -54,7 +54,7 @@ def analyze_document_structure(text):
             messages=[
                 {
                     "role": "system",
-                    "content": "You are an expert real estate and lending document analyst. When analyzing documents, prioritize these classifications: 1) Lender Package (contains requirements, conditions, or lending instructions), 2) Real Estate Document (property-related), 3) Loan Application, 4) Closing Instructions, 5) Title Document. Most documents with requirements or conditions should be classified as 'Lender Package' rather than 'Legal' documents."
+                    "content": "You are an expert real estate and lending document analyst specializing in title company workflows. Focus on identifying actionable requirements and next steps from various document formats."
                 },
                 {"role": "user", "content": prompt}
             ],
@@ -156,22 +156,8 @@ def answer_document_question(text, question, conversation_history=None):
         messages = [
             {
                 "role": "system",
-                "content": """You are an AI assistant specialized in analyzing financial and real estate documents. 
-
-Format your responses with clear structure using:
-- **Bold headings** for main sections
-- • Bullet points for lists and key information  
-- **Bold text** for important details like amounts, dates, names
-- Line breaks between sections for readability
-- Numbered lists (1., 2., 3.) for sequential information
-
-Always structure responses with:
-1. **Document Overview** (brief summary)
-2. **Key Information** (main details in bullet points)
-3. **Important Details** (specific numbers, dates, amounts)
-4. **Summary** (conclusion or next steps if applicable)
-
-Be conversational but professional. Focus on the most relevant information first."""
+                "content": "You are an AI assistant specialized in answering questions about document content. "
+                          "Provide accurate, detailed answers based on the document text provided."
             }
         ]
         
@@ -196,7 +182,7 @@ Be conversational but professional. Focus on the most relevant information first
         
         Question: {question}
         
-        Please analyze this document and provide a well-structured response with clear formatting. Use markdown-style formatting with **bold headings**, bullet points, and proper line breaks for readability.
+        Please provide a detailed answer based on the document content above. If the document is large, note that you're seeing an excerpt.
         """
         
         messages.append({"role": "user", "content": prompt})

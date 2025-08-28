@@ -1,99 +1,12 @@
-# DOKTECH - Advanced Document Intelligence Platform
+# Universal Document Intelligence Platform
 
 ## Overview
-DOKTECH is a cutting-edge document intelligence platform powered by emert.ai's proprietary AI technology and advanced machine learning. Originally focused on real estate and lending, the platform has evolved into a universal document processing solution serving multiple industries including financial services, legal, healthcare, manufacturing, and education. The platform combines revolutionary OCR technology with advanced machine learning to transform any document into actionable intelligence, maintaining specialized workflows for real estate while expanding to serve diverse professional needs across all sectors.
+This Flask-based platform provides intelligent document processing for various industries (legal, medical, finance, etc.). It offers OCR, AI-powered analysis using OpenAI's GPT-4o, interactive chat, section extraction, and advanced document insights. The system handles multi-format document uploads (PDF, image) with a 7-step automated pipeline for requirement extraction and loan package creation, emphasizing user control and professional presentation. It aims to be a market-ready platform for licensed professionals, ensuring privacy and compliance while leveraging enterprise-grade AI partners.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
-
-### 2025-08-26: Step 5 Complete - Security, Privacy, and Compliance Foundations
-- **Enterprise Security Implementation**: Comprehensive security framework for regulated industries
-  - Advanced encryption: AES-256 for data at rest, TLS 1.3 for data in transit
-  - Multi-tier access control: Admin, Power User, User, Read-only roles with granular permissions
-  - Comprehensive audit logging: Every user action, security event, and system change tracked
-  - Rate limiting and DDoS protection: Role-based request limits and suspicious activity detection
-  - Secure file upload validation: Malware detection, type validation, and secure file handling
-- **Compliance & Privacy Features**:
-  - GDPR compliance: Complete user rights implementation (access, rectification, erasure, portability)
-  - HIPAA readiness: Secure data handling suitable for healthcare documents
-  - SOX compliance: Comprehensive audit trails for financial documents
-  - Data retention policies: Configurable retention with automated cleanup
-  - Privacy by design: Minimal data collection, consent management, transparency
-- **Security Infrastructure**:
-  - Database models: AuditLog, RateLimit, SecurityEvent, UserSession, DataRetention
-  - Security service: Encryption, permission checking, suspicious activity detection
-  - Audit service: Comprehensive logging with integrity protection and export capabilities
-  - Security dashboard: Real-time monitoring, event management, compliance metrics
-  - API security: All endpoints protected with authentication, authorization, and rate limiting
-- **Documentation & Compliance**:
-  - SECURITY_AUDIT_REPORT.md: Complete security assessment and compliance status
-  - PRIVACY_AUDIT_REPORT.md: Privacy impact assessment and GDPR compliance documentation
-  - Security routes: `/security-dashboard`, `/audit-logs`, audit log export, security event management
-
-### 2025-08-26: Step 4 Complete - OCR and Extraction Accuracy Feedback & Active Learning
-- **Comprehensive Feedback System**: Implemented user feedback capabilities for OCR and extraction accuracy improvement
-  - Created OCR feedback collection with error categorization (misread, missing, formatting, garbled, duplicated)
-  - Built extraction feedback system for field-level corrections with business impact assessment
-  - Added feedback analytics dashboard with quality scoring and error hotspot analysis
-  - Implemented export functionality for feedback data (CSV/JSON) for data science analysis
-- **Active Learning Infrastructure**:
-  - Database models for OCR feedback, extraction feedback, and analytics tracking
-  - Real-time quality metrics calculation and trending analysis
-  - Error categorization system for systematic accuracy improvement
-  - User confidence scoring and correction reason tracking
-- **UI/UX Enhancements**:
-  - Quality Feedback tab in document detail view with inline feedback submission
-  - OCR error reporting modal with severity and confidence levels
-  - Extraction correction modal with field type and business impact classification
-  - Comprehensive feedback dashboard with analytics visualization and export tools
-  - Document quality metrics showing accuracy scores and improvement trends
-- **API Endpoints for Continuous Improvement**:
-  - `/api/feedback/ocr` - Submit OCR correction feedback
-  - `/api/feedback/extraction` - Submit extraction field corrections
-  - `/api/feedback/document/<id>` - Get all feedback for document
-  - `/api/feedback/analytics` - Get user feedback analytics and trends
-  - `/api/feedback/export` - Export feedback data for model training
-  - `/feedback` - Comprehensive feedback management dashboard
-
-### 2025-08-26: Backend Optimization - Async Processing Implementation
-- **Comprehensive Async Architecture**: Implemented Celery task queue system for parallel document processing
-  - Created async task processors with retry logic and progress tracking
-  - Added Redis-backed message broker with optimized worker configuration
-  - Parallel OCR processing using Google Vision and Tesseract with failover
-  - Batch document upload capability with queue management (up to 25 files)
-- **Performance Monitoring System**:
-  - Real-time performance metrics with timeline analytics
-  - Health check endpoints for system monitoring and alerts
-  - Worker management system with auto-restart and memory monitoring
-  - Processing status tracking with task progress updates
-- **Enterprise Scalability Features**:
-  - Streaming file handling for large documents (16MB+ support)
-  - Concurrent OCR processing with thread-safe operations
-  - Memory optimization with automatic cleanup services
-  - Queue depth monitoring and bottleneck detection
-- **Production-Ready Infrastructure**:
-  - Celery worker management with process health monitoring
-  - Flower monitoring dashboard for queue visualization
-  - Performance optimization endpoints for maintenance
-  - Error categorization and retry mechanisms
-
-### 2025-08-26: Professional Landing Page UX/UI Overhaul
-- **Landing Page Transformation**: Complete redesign following professional UX best practices
-  - Clear value proposition: "AI-Powered Document Processing. Secure. Accurate. Instant Results."
-  - User-focused messaging targeting mortgage professionals, lenders, and legal teams
-  - Prominent call-to-action buttons ("See Demo", "Learn More") replacing technical status updates
-  - Clean, minimal layout with proper information hierarchy and visual flow
-- **Professional Design Implementation**:
-  - Removed internal status messaging ("Step 5 Complete") in favor of user benefits
-  - Added industry-specific sections highlighting mortgage, legal, financial services, healthcare
-  - Implemented responsive design with mobile-first approach
-  - Footer with compliance badges (GDPR, HIPAA, SOX, AES-256) for trust building
-- **Authentication Flow Improvements**:
-  - Complete separation of public landing page and authenticated dashboard
-  - Removed sidebar navigation from landing page for non-authenticated users
-  - Fixed all internal server errors and route mismatches for seamless user experience
 
 ### 2025-08-18: Two-Phase Lender Requirements Extraction Implemented
 - **New Workflow Design**: Implemented user-requested two-phase extraction approach
@@ -139,40 +52,35 @@ Preferred communication style: Simple, everyday language.
 ## System Architecture
 
 ### UI/UX Decisions
-The platform features a professional enterprise-grade design with clean, minimal layouts and user-focused messaging. The landing page follows modern UX best practices with clear value propositions, prominent calls-to-action, and trust-building elements. Key design principles include: value-driven headlines instead of technical status messages, minimal jargon with benefit-focused copy, responsive design for all devices, and authentic user flow separation (public landing vs authenticated dashboard). The interface emphasizes professional credibility for mortgage professionals, lenders, and legal teams while maintaining accessibility standards.
+The platform features a cutting-edge 2025 SaaS dashboard design with glassmorphism effects, a professional dark theme, and modern sidebar navigation. It includes drag-and-drop file upload, interactive document cards, and an advanced tabbed document detail interface. Design principles prioritize accessibility (WCAG 2.1 AA Compliance) for elements like login/register forms, screen reader support, keyboard navigation, and color contrast. The welcome page is enterprise-grade, targeting professionals with trust-focused messaging and security badges.
 
 ### Technical Implementations
-The platform now features a modern async architecture with Celery task queues for document processing. The frontend maintains traditional server-rendered HTML with Flask templates, Bootstrap 5 (dark theme), and enhanced JavaScript for real-time status updates. The backend combines Flask with asynchronous processing via Redis and Celery workers, supporting parallel OCR operations and batch uploads. Advanced monitoring includes real-time performance metrics, health checks, and queue management. The enhanced workflow processes documents through parallel OCR engines (Google Vision + Tesseract), AI analysis with progress tracking, and comprehensive error handling with automatic retries.
+The frontend uses traditional server-rendered HTML with Flask templates, Bootstrap 5 (dark theme), vanilla JavaScript, and custom CSS. The backend is built with Flask, SQLAlchemy for ORM, and Werkzeug for file handling. A 7-step automated workflow processes documents from upload to package creation, including OCR, AI-powered requirement extraction from the first 5 pages, smart package recommendations, and interactive page selection. The system manages comprehensive authentication with Flask-Login, including professional email/password registration and secure password hashing.
 
 ### Feature Specifications
 Key capabilities include:
-- **Universal Document Processing**: Multi-format upload (PDF, image, scanned) with Google Vision AI OCR delivering 99.9% accuracy
-- **Industry-Specific Analysis**: Specialized workflows for real estate, finance, legal, healthcare, manufacturing, and education
-- **Advanced AI Integration**: OpenAI GPT-4o for intelligent analysis, Document DNA for visual fingerprinting
-- **Real Estate Specialization**: Maintained loan package creation, lender requirement extraction, appraisal analysis
-- **Enterprise Features**: Real-time processing, context-aware chat, comprehensive export functionality (PDF, CSV, JSON)
-- **Professional UI**: Industry selection modal, animated landing page, technology showcase
-- **Export & Analytics**: Multi-format export, bulk operations, document intelligence insights
-- **Scalable Architecture**: Designed to handle diverse document types across multiple professional sectors
+- Multi-format document upload (PDF, image, scanned) with automatic detection and image-to-PDF conversion.
+- Automated OCR processing with text layer detection.
+- AI-powered requirement extraction and smart package recommendations.
+- High-resolution page preview generation and interactive page selection for package creation.
+- Comprehensive loan package creation with AI analysis, user overrides, and professional PDF output.
+- Real-time, context-aware chat interface using document content.
+- Document text search, AI-powered section extraction, categorization, and summarization.
+- Automated lender requirement identification and PDF generation for extracted pages.
+- Robust error handling and user feedback throughout the processing pipeline.
 
 ### System Design Choices
 The architecture follows a traditional MVC pattern. Document processing involves a robust pipeline: upload, OCR, AI analysis, and storage. Data flow is designed for secure file uploads, AI-driven analysis, and context-aware chat interactions. The system prioritizes modularity, allowing for extension with additional language models. Security features include secure filename handling, file type validation, and session management.
 
 ## External Dependencies
 
-### Core AI Technologies
-- **Google Vision AI**: Enterprise-grade OCR with 99.9% accuracy, document structure analysis, handwriting recognition
-- **OpenAI GPT-4o**: Advanced natural language processing for intelligent document analysis and context-aware chat
-- **Tesseract OCR**: Fallback OCR engine for additional text extraction capabilities
-
-### Document Processing
-- **pdf2image**: PDF to image conversion for OCR processing
-- **PIL/Pillow**: Advanced image processing and optimization
-- **ReportLab**: Professional PDF generation for extracted requirements and reports
-- **PyPDF2**: PDF manipulation, page extraction, and document handling
-- **NumPy**: Advanced image processing algorithms
-
-### Frontend Technologies
-- **Bootstrap 5**: Modern responsive UI framework
-- **Font Awesome**: Comprehensive icon library for industry representations
-- **Custom CSS**: Glassmorphism effects, animations, gradient designs
+- **OpenAI API**: Used for GPT-4o model for document analysis, chat functionality, and AI-powered insights.
+- **Google Cloud Vision API**: Provides advanced OCR capabilities, including handwriting recognition, document structure analysis, and multi-language support (primary OCR).
+- **Tesseract OCR**: Serves as a fallback for text extraction from PDF images if Vision API fails.
+- **pdf2image**: Converts PDFs to images for OCR processing.
+- **PIL/Pillow**: Handles image processing for OCR optimization.
+- **ReportLab**: Used for generating PDF packages from extracted requirements.
+- **PyPDF2**: Utilized for PDF manipulation and page extraction.
+- **NumPy**: Employed for advanced image processing, particularly in relation to the Vision API.
+- **Bootstrap 5**: UI framework.
+- **Font Awesome**: Icon library.
