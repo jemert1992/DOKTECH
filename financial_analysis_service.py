@@ -300,7 +300,7 @@ class FinancialAnalysisService:
                 ],
                 response_format={"type": "json_object"},
                 max_completion_tokens=3000,
-                temperature=0.1
+                temperature=1
             )
             
             content = response.choices[0].message.content
