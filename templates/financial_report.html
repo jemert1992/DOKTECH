@@ -1,0 +1,302 @@
+{% extends "base_layout.html" %}
+
+{% block title %}Financial Analysis Report{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2 class="text-white mb-0">
+                        <i class="fas fa-chart-line me-2 text-primary"></i>Financial Analysis Report
+                    </h2>
+                    <p class="text-muted mb-0">Batch ID: {{ batch_id[:16] }}...</p>
+                </div>
+                <div>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary me-2">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+                    </a>
+                    <button class="btn btn-primary" onclick="window.print()">
+                        <i class="fas fa-print me-2"></i>Print Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Executive Summary Card -->
+            <div class="card bg-dark border-secondary mb-4">
+                <div class="card-header border-secondary">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-chart-bar me-2 text-primary"></i>Executive Summary
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="table-responsive">
+                                <table class="table table-dark table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Metric</th>
+                                            <th>Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>Total Documents Analyzed</strong></td>
+                                            <td><span class="badge bg-primary">{{ report.summary.total_docs }}</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Documents with Financial Analysis</strong></td>
+                                            <td><span class="badge bg-success">{{ report.summary.docs_with_analysis }}</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Combined True Revenue</strong></td>
+                                            <td><span class="text-success fw-bold">${{ "{:,.2f}".format(report.summary.total_revenue) }}</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Existing Cash Advances Detected</strong></td>
+                                            <td>
+                                                {% if report.summary.total_mcas > 0 %}
+                                                    <span class="badge bg-warning">{{ report.summary.total_mcas }}</span>
+                                                {% else %}
+                                                    <span class="badge bg-success">0</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>High Risk Documents</strong></td>
+                                            <td>
+                                                {% if report.summary.high_risk_docs > 0 %}
+                                                    <span class="badge bg-danger">{{ report.summary.high_risk_docs }}</span>
+                                                {% else %}
+                                                    <span class="badge bg-success">0</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>SBA Recommended</strong></td>
+                                            <td><span class="badge bg-info">{{ report.summary.sba_recommended }}</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>MCA Recommended</strong></td>
+                                            <td><span class="badge bg-warning">{{ report.summary.mca_recommended }}</span></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="text-primary mb-3">Key Financial Insights</h6>
+                            {% for insight in report.key_insights %}
+                                <div class="d-flex align-items-start mb-2">
+                                    <i class="fas fa-arrow-right text-primary me-2 mt-1"></i>
+                                    <small class="text-light">{{ insight }}</small>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Financial Analysis -->
+            <div class="card bg-dark border-secondary mb-4">
+                <div class="card-header border-secondary">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-calculator me-2 text-success"></i>Detailed Financial Analysis
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% for doc_analysis in report.document_analyses %}
+                        {% if doc_analysis.has_analysis %}
+                            <div class="row mb-4 p-3 border border-secondary rounded">
+                                <div class="col-12">
+                                    <h6 class="text-primary mb-3">
+                                        <i class="fas fa-file-alt me-2"></i>{{ doc_analysis.filename }}
+                                    </h6>
+                                    
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <table class="table table-sm table-dark">
+                                                <tr>
+                                                    <td><strong>Lending Recommendation:</strong></td>
+                                                    <td>
+                                                        {% set rec = doc_analysis.analysis_data.get('lending_type_recommendation', 'N/A') %}
+                                                        {% if rec == 'sba' %}
+                                                            <span class="badge bg-info">{{ rec.upper() }}</span>
+                                                        {% elif rec == 'mca' %}
+                                                            <span class="badge bg-warning">{{ rec.upper() }}</span>
+                                                        {% else %}
+                                                            <span class="badge bg-secondary">{{ rec.upper() }}</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>True Revenue:</strong></td>
+                                                    <td class="text-success">${{ "{:,.2f}".format(doc_analysis.analysis_data.get('revenue_analysis', {}).get('true_revenue', 0)) }}</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Monthly Revenue:</strong></td>
+                                                    <td class="text-success">${{ "{:,.2f}".format(doc_analysis.analysis_data.get('revenue_analysis', {}).get('monthly_true_revenue', 0)) }}</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Revenue Consistency:</strong></td>
+                                                    <td>{{ "{:.1%}".format(doc_analysis.analysis_data.get('revenue_analysis', {}).get('revenue_consistency_score', 0)) }}</td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <table class="table table-sm table-dark">
+                                                <tr>
+                                                    <td><strong>Existing MCAs:</strong></td>
+                                                    <td>{{ doc_analysis.analysis_data.get('cash_advance_detection', {}).get('detected_mcas', [])|length }}</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Daily Remittance:</strong></td>
+                                                    <td>${{ "{:.2f}".format(doc_analysis.analysis_data.get('cash_advance_detection', {}).get('total_daily_remittance', 0)) }}</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Risk Level:</strong></td>
+                                                    <td>
+                                                        {% set risk = doc_analysis.analysis_data.get('financial_health', {}).get('risk_level', 'unknown') %}
+                                                        {% if risk in ['high', 'critical'] %}
+                                                            <span class="badge bg-danger">{{ risk.upper() }}</span>
+                                                        {% elif risk == 'medium' %}
+                                                            <span class="badge bg-warning">{{ risk.upper() }}</span>
+                                                        {% else %}
+                                                            <span class="badge bg-success">{{ risk.upper() }}</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Confidence Score:</strong></td>
+                                                    <td>{{ "{:.1%}".format(doc_analysis.analysis_data.get('confidence_score', 0)) }}</td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    <!-- Red Flags -->
+                                    {% set red_flags = doc_analysis.analysis_data.get('red_flags', []) %}
+                                    {% if red_flags %}
+                                        <div class="mt-3">
+                                            <h6 class="text-warning mb-2">
+                                                <i class="fas fa-exclamation-triangle me-2"></i>Red Flags
+                                            </h6>
+                                            <div class="row">
+                                                {% for flag in red_flags[:6] %}
+                                                    <div class="col-md-6 mb-1">
+                                                        <small class="text-warning">
+                                                            <i class="fas fa-warning me-1"></i>{{ flag }}
+                                                        </small>
+                                                    </div>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                    {% endif %}
+
+                                    <!-- Underwriting Recommendation -->
+                                    {% set recommendation = doc_analysis.analysis_data.get('underwriting_recommendation', '') %}
+                                    {% if recommendation %}
+                                        <div class="mt-3 p-3 bg-secondary rounded">
+                                            <h6 class="text-primary mb-2">
+                                                <i class="fas fa-lightbulb me-2"></i>Underwriting Recommendation
+                                            </h6>
+                                            <p class="text-light mb-0">{{ recommendation }}</p>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Document Breakdown -->
+            <div class="card bg-dark border-secondary mb-4">
+                <div class="card-header border-secondary">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-files me-2 text-info"></i>Document Breakdown
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Document Name</th>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                    <th>Pages</th>
+                                    <th>Upload Date</th>
+                                    <th>Analysis</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for doc in report.document_analyses %}
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <i class="fas fa-file-alt me-2 text-primary"></i>
+                                                {{ doc.filename[:40] }}{% if doc.filename|length > 40 %}...{% endif %}
+                                            </div>
+                                        </td>
+                                        <td>{{ doc.document_type }}</td>
+                                        <td>
+                                            {% if doc.status == 'Processed' %}
+                                                <span class="badge bg-success">{{ doc.status }}</span>
+                                            {% else %}
+                                                <span class="badge bg-warning">{{ doc.status }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ doc.page_count }}</td>
+                                        <td>{{ doc.upload_date }}</td>
+                                        <td>
+                                            {% if doc.has_analysis %}
+                                                <span class="badge bg-success">
+                                                    <i class="fas fa-check me-1"></i>Complete
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">
+                                                    <i class="fas fa-clock me-1"></i>Pending
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Footer -->
+            <div class="card bg-dark border-secondary">
+                <div class="card-body text-center">
+                    <p class="text-muted mb-1">
+                        <strong>Report Generated:</strong> {{ report.generated_date }}
+                    </p>
+                    <p class="text-muted mb-1">
+                        <strong>System:</strong> DokTech Financial Intelligence Platform
+                    </p>
+                    <p class="text-muted mb-0">
+                        <strong>Analysis Version:</strong> SBA/MCA Comprehensive v2.0
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@media print {
+    .no-print { display: none !important; }
+    .card { border: 1px solid #333 !important; }
+    body { background: white !important; color: black !important; }
+    .table-dark { background: white !important; color: black !important; }
+    .text-light, .text-white { color: black !important; }
+    .bg-dark { background: white !important; }
+}
+</style>
+{% endblock %}

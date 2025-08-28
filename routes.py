@@ -2670,13 +2670,12 @@ def api_batch_question():
             'error': str(e)
         }), 500
 
-@app.route('/api/batch/<batch_id>/generate-report', methods=['POST'])
-@csrf.exempt  # API endpoint with custom CSRF handling
+@app.route('/batch/<batch_id>/financial-report')
 @login_required
-def generate_batch_report(batch_id):
-    """Generate comprehensive financial analysis report for batch"""
+def view_batch_financial_report(batch_id):
+    """Display comprehensive financial analysis report in dashboard"""
     try:
-        current_app.logger.info(f"Generating comprehensive financial report for batch {batch_id}")
+        current_app.logger.info(f"Loading financial report for batch {batch_id}")
         
         # Get all documents in the batch
         batch_documents = Document.query.filter_by(
@@ -2685,19 +2684,115 @@ def generate_batch_report(batch_id):
         ).all()
         
         if not batch_documents:
-            return jsonify({'error': 'Batch not found or no documents'}), 404
+            flash('Batch not found or no documents', 'error')
+            return redirect(url_for('dashboard'))
         
-        # Generate the PDF report
-        pdf_buffer = generate_financial_analysis_pdf(batch_documents, batch_id)
+        # Compile financial analysis data
+        report_data = compile_financial_report_data(batch_documents, batch_id)
         
-        # Return PDF as downloadable file
-        return send_file(
-            pdf_buffer,
-            as_attachment=True,
-            download_name=f'financial-analysis-report-{batch_id[:8]}.pdf',
-            mimetype='application/pdf'
-        )
+        return render_template('financial_report.html', 
+                             report=report_data, 
+                             batch_id=batch_id,
+                             documents=batch_documents)
         
     except Exception as e:
-        current_app.logger.error(f"Error generating batch report: {e}")
-        return jsonify({'error': 'Failed to generate report'}), 500
+        current_app.logger.error(f"Error loading batch report: {e}")
+        flash('Error loading financial report', 'error')
+        return redirect(url_for('dashboard'))
+
+def compile_financial_report_data(documents, batch_id):
+    """Compile financial analysis data for web display"""
+    
+    total_docs = len(documents)
+    docs_with_analysis = 0
+    total_revenue = 0
+    total_mcas = 0
+    high_risk_docs = 0
+    
+    lending_recommendations = {'sba': 0, 'mca': 0, 'unknown': 0}
+    document_analyses = []
+    
+    for doc in documents:
+        doc_analysis = {
+            'filename': doc.original_filename,
+            'upload_date': doc.upload_date.strftime('%m/%d/%Y') if doc.upload_date else 'N/A',
+            'page_count': doc.page_count or 'N/A',
+            'status': 'Processed' if doc.processed else 'Processing',
+            'document_type': doc.document_type or 'Auto-detected',
+            'has_analysis': False,
+            'analysis_data': {}
+        }
+        
+        if doc.financial_analysis_result:
+            docs_with_analysis += 1
+            doc_analysis['has_analysis'] = True
+            
+            try:
+                analysis = json.loads(doc.financial_analysis_result)
+                doc_analysis['analysis_data'] = analysis
+                
+                # Revenue data
+                revenue_data = analysis.get('revenue_analysis', {})
+                total_revenue += revenue_data.get('true_revenue', 0)
+                
+                # MCA detection
+                mca_data = analysis.get('cash_advance_detection', {})
+                total_mcas += len(mca_data.get('detected_mcas', []))
+                
+                # Risk assessment
+                health_data = analysis.get('financial_health', {})
+                if health_data.get('risk_level') in ['high', 'critical']:
+                    high_risk_docs += 1
+                
+                # Lending recommendations
+                lending_type = analysis.get('lending_type_recommendation', 'unknown')
+                lending_recommendations[lending_type] = lending_recommendations.get(lending_type, 0) + 1
+                
+            except Exception as e:
+                current_app.logger.warning(f"Error parsing analysis for {doc.original_filename}: {e}")
+        
+        document_analyses.append(doc_analysis)
+    
+    # Generate key insights
+    key_insights = []
+    if docs_with_analysis > 0:
+        avg_revenue = total_revenue / docs_with_analysis if docs_with_analysis else 0
+        key_insights.append(f"Average true revenue per document: ${avg_revenue:,.2f}")
+        
+        if total_mcas > 0:
+            key_insights.append(f"{total_mcas} existing MCA obligations detected across portfolio")
+        else:
+            key_insights.append("No existing cash advance stacking detected")
+            
+        if high_risk_docs > 0:
+            key_insights.append(f"{high_risk_docs} documents flagged as high risk requiring careful review")
+        else:
+            key_insights.append("No critical risk flags identified in financial analysis")
+            
+        sba_count = lending_recommendations.get('sba', 0)
+        mca_count = lending_recommendations.get('mca', 0)
+        
+        if sba_count > mca_count:
+            key_insights.append(f"Portfolio shows strong SBA lending characteristics ({sba_count} documents)")
+        elif mca_count > sba_count:
+            key_insights.append(f"Portfolio suited for MCA products ({mca_count} documents)")
+        else:
+            key_insights.append("Mixed lending recommendations require individual document review")
+    else:
+        key_insights.append("Financial analysis pending - comprehensive insights will be available upon completion")
+    
+    return {
+        'batch_id': batch_id,
+        'summary': {
+            'total_docs': total_docs,
+            'docs_with_analysis': docs_with_analysis,
+            'total_revenue': total_revenue,
+            'total_mcas': total_mcas,
+            'high_risk_docs': high_risk_docs,
+            'sba_recommended': lending_recommendations.get('sba', 0),
+            'mca_recommended': lending_recommendations.get('mca', 0)
+        },
+        'key_insights': key_insights,
+        'document_analyses': document_analyses,
+        'generated_date': datetime.now().strftime('%B %d, %Y at %I:%M %p')
+    }

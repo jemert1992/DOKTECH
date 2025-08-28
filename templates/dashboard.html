@@ -185,9 +185,9 @@
                                     <a href="{{ url_for('batch_chat', batch_id=batch.batch_id) }}" class="btn btn-sm py-2" style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-secondary); font-weight: 500;">
                                         <i class="fas fa-comments me-2"></i>Chat with All
                                     </a>
-                                    <button onclick="generateBatchReport('{{ batch.batch_id }}')" class="btn btn-sm py-2" style="background: linear-gradient(135deg, var(--warning), #d97706); color: white; border-radius: 8px; font-weight: 500; border: none;">
+                                    <a href="{{ url_for('view_batch_financial_report', batch_id=batch.batch_id) }}" class="btn btn-sm py-2" style="background: linear-gradient(135deg, var(--warning), #d97706); color: white; border-radius: 8px; font-weight: 500; border: none; text-decoration: none;">
                                         <i class="fas fa-file-alt me-2"></i>Financial Report
-                                    </button>
+                                    </a>
                                 </div>
                             </div>
                         </div>
