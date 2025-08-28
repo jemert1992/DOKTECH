@@ -40,7 +40,7 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
 }
 
 # File upload configuration
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+app.config['MAX_CONTENT_LENGTH'] = 150 * 1024 * 1024  # 150MB max for bulk uploads
 app.config['UPLOAD_FOLDER'] = 'uploads'
 
 # Create upload directory if it doesn't exist
