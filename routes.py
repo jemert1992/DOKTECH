@@ -23,10 +23,14 @@ from ai_service import analyze_document_structure, extract_section_by_query, ans
 from export_service import exporter
 from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
 from requirement_extraction_service import extract_comprehensive_requirements
+from financial_analysis_service import FinancialAnalysisService
 # Import auth blueprint is handled in auth.py
 from flask_login import current_user, login_required
 
 logger = logging.getLogger(__name__)
+
+# Initialize financial analysis service
+financial_analyzer = FinancialAnalysisService()
 
 # Global cache for lender requirements during extraction process
 lender_requirements_cache = {}
@@ -595,6 +599,58 @@ def process_document_with_passwords(document, file_path, password_attempts, fast
         document.processed = True
         if password_used:
             document.processing_notes = f"Unlocked with provided password"
+        
+        # Run financial analysis for financial documents (skip in fast mode)
+        if not fast_mode and extracted_text and len(extracted_text.strip()) > 100:
+            try:
+                logger.info(f"Running comprehensive financial analysis for document {document.id}")
+                financial_analysis = financial_analyzer.analyze_financial_document(
+                    extracted_text, document.document_type or "unknown"
+                )
+                
+                # Store financial analysis results in document
+                document.financial_analysis_result = json.dumps({
+                    'lending_type_recommendation': financial_analysis.lending_type_recommendation.value,
+                    'revenue_analysis': {
+                        'total_deposits': financial_analysis.revenue_analysis.total_deposits,
+                        'true_revenue': financial_analysis.revenue_analysis.true_revenue,
+                        'revenue_percentage': financial_analysis.revenue_analysis.revenue_percentage,
+                        'monthly_true_revenue': financial_analysis.revenue_analysis.monthly_true_revenue,
+                        'revenue_consistency_score': financial_analysis.revenue_analysis.revenue_consistency_score,
+                        'red_flags': financial_analysis.revenue_analysis.red_flags
+                    },
+                    'cash_advance_detection': {
+                        'detected_mcas': financial_analysis.cash_advance_detection.detected_mcas,
+                        'total_daily_remittance': financial_analysis.cash_advance_detection.total_daily_remittance,
+                        'stacking_risk': financial_analysis.cash_advance_detection.stacking_risk.value,
+                        'debt_capacity_utilization': financial_analysis.cash_advance_detection.debt_capacity_utilization,
+                        'red_flags': financial_analysis.cash_advance_detection.red_flags
+                    },
+                    'financial_health': {
+                        'average_daily_balance': financial_analysis.financial_health.average_daily_balance,
+                        'nsf_incidents': financial_analysis.financial_health.nsf_incidents,
+                        'overall_risk_score': financial_analysis.financial_health.overall_risk_score,
+                        'risk_level': financial_analysis.financial_health.risk_level.value
+                    },
+                    'underwriting_recommendation': financial_analysis.underwriting_recommendation,
+                    'confidence_score': financial_analysis.confidence_score,
+                    'red_flags': financial_analysis.red_flags,
+                    'detailed_findings': financial_analysis.detailed_findings
+                })
+                
+                # Update document confidence based on financial analysis
+                document.confidence_score = financial_analysis.confidence_score
+                
+                logger.info(f"Financial analysis completed for document {document.id} with {financial_analysis.confidence_score:.2f} confidence")
+                
+            except Exception as fin_error:
+                logger.warning(f"Financial analysis failed for document {document.id}: {fin_error}")
+                document.financial_analysis_result = json.dumps({
+                    'error': str(fin_error),
+                    'analysis_attempted': True
+                })
+        else:
+            logger.info(f"Fast mode: Skipping financial analysis for document {document.id}")
         
         # Run requirement extraction for financial documents (skip in fast mode)
         if not fast_mode:
@@ -2471,24 +2527,106 @@ def api_batch_question():
         if not batch_documents:
             return jsonify({'error': 'Batch not found'}), 404
         
-        # Combine all document content for analysis
+        # Combine all document content and financial analysis for comprehensive analysis
         combined_content = []
+        financial_insights = []
+        document_summaries = []
+        
         for doc in batch_documents:
             if doc.extracted_text:
                 combined_content.append(f"=== {doc.original_filename} ===\n{doc.extracted_text}\n")
+                
+                # Add financial analysis if available
+                if doc.financial_analysis_result:
+                    try:
+                        fin_analysis = json.loads(doc.financial_analysis_result)
+                        if 'error' not in fin_analysis:
+                            financial_insights.append({
+                                'document': doc.original_filename,
+                                'lending_type': fin_analysis.get('lending_type_recommendation', 'unknown'),
+                                'revenue_analysis': fin_analysis.get('revenue_analysis', {}),
+                                'cash_advance_detection': fin_analysis.get('cash_advance_detection', {}),
+                                'financial_health': fin_analysis.get('financial_health', {}),
+                                'underwriting_recommendation': fin_analysis.get('underwriting_recommendation', ''),
+                                'confidence_score': fin_analysis.get('confidence_score', 0),
+                                'red_flags': fin_analysis.get('red_flags', []),
+                                'detailed_findings': fin_analysis.get('detailed_findings', [])
+                            })
+                            
+                            document_summaries.append(f"""
+                            Document: {doc.original_filename}
+                            - Document Type: {doc.document_type or 'unknown'}
+                            - Lending Recommendation: {fin_analysis.get('lending_type_recommendation', 'unknown')}
+                            - True Revenue: ${fin_analysis.get('revenue_analysis', {}).get('true_revenue', 0):,.2f}
+                            - Revenue Percentage: {fin_analysis.get('revenue_analysis', {}).get('revenue_percentage', 0):.1f}%
+                            - Risk Level: {fin_analysis.get('financial_health', {}).get('risk_level', 'unknown')}
+                            - Underwriting: {fin_analysis.get('underwriting_recommendation', 'No recommendation')}
+                            - Red Flags: {len(fin_analysis.get('red_flags', []))} detected
+                            """.strip())
+                    except:
+                        pass
         
         if not combined_content:
             return jsonify({'error': 'No processed documents found in batch'}), 400
         
-        # Use existing answer_document_question function with combined content
+        # Enhanced AI analysis with financial intelligence
         from ai_service import answer_document_question
         
         batch_content = "\n".join(combined_content)
-        context_note = f"You are analyzing a batch of {len(batch_documents)} financial documents uploaded together. "
-        context_note += f"Document names: {', '.join([doc.original_filename for doc in batch_documents])}. "
-        context_note += "Please provide analysis that considers all documents as a complete package."
         
-        enhanced_question = f"{context_note}\n\nUser Question: {question}"
+        # Create comprehensive financial context
+        financial_context = ""
+        if financial_insights:
+            financial_context = f"""
+            
+            COMPREHENSIVE FINANCIAL ANALYSIS AVAILABLE:
+            ===========================================
+            
+            EXECUTIVE SUMMARY:
+            {chr(10).join(document_summaries)}
+            
+            DETAILED FINANCIAL INTELLIGENCE:
+            """
+            
+            # Aggregate financial insights
+            total_revenue = sum(insight['revenue_analysis'].get('true_revenue', 0) for insight in financial_insights)
+            avg_revenue_pct = sum(insight['revenue_analysis'].get('revenue_percentage', 0) for insight in financial_insights) / len(financial_insights) if financial_insights else 0
+            mca_stacking = sum(len(insight['cash_advance_detection'].get('detected_mcas', [])) for insight in financial_insights)
+            total_red_flags = sum(len(insight['red_flags']) for insight in financial_insights)
+            
+            financial_context += f"""
+            - Combined True Revenue: ${total_revenue:,.2f}
+            - Average Revenue Percentage: {avg_revenue_pct:.1f}%
+            - MCA Stacking Detected: {mca_stacking} existing cash advances
+            - Total Red Flags: {total_red_flags} across all documents
+            
+            INDIVIDUAL DOCUMENT ANALYSIS:
+            {json.dumps(financial_insights, indent=2)}
+            """
+        
+        context_note = f"""You are a sophisticated financial underwriting expert analyzing a batch of {len(batch_documents)} documents. 
+        
+        ADVANCED CAPABILITIES:
+        - You have access to comprehensive SBA and MCA lending analysis
+        - You understand true revenue vs non-revenue detection
+        - You can identify cash advance stacking patterns
+        - You recognize financial red flags and risk indicators
+        - You provide professional underwriting recommendations
+        
+        Document Package: {', '.join([doc.original_filename for doc in batch_documents])}
+        
+        When answering, leverage the detailed financial analysis provided and give sophisticated insights about:
+        - Revenue patterns and consistency
+        - Cash advance stacking and debt capacity
+        - Financial health indicators
+        - Underwriting recommendations (SBA vs MCA appropriateness)
+        - Risk assessment and red flag analysis
+        - Specific findings from transaction pattern analysis
+        
+        Provide actionable insights that would be valuable to financial professionals making lending decisions.
+        """
+        
+        enhanced_question = f"{context_note}\n\n{financial_context}\n\nUser Question: {question}"
         
         answer = answer_document_question(batch_content, enhanced_question)
         

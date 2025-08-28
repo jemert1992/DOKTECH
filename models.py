@@ -61,6 +61,9 @@ class Document(db.Model):
     package_recommendation = db.Column(db.String(50), nullable=True)  # whole_document, sections, manual
     confidence_score = db.Column(db.Float, nullable=True)  # AI confidence in requirement detection
     
+    # Financial analysis fields
+    financial_analysis_result = db.Column(db.Text, nullable=True)  # JSON storage for comprehensive financial analysis
+    
     # Real estate specific fields
     loan_type = db.Column(db.String(50), nullable=True)  # purchase, refinance, cash_out
     property_address = db.Column(db.String(500), nullable=True)
