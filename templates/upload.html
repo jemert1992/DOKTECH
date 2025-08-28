@@ -31,7 +31,6 @@
             </div>
         </div>
 
-
         <!-- Progress Section -->
         <div id="progressSection" class="progress-section" style="display: none;">
             <h4><i class="fas fa-tasks"></i> Upload Progress</h4>
@@ -287,7 +286,6 @@
         margin: 0.5rem 0;
     }
 }
-
 </style>
 
 <script>
@@ -298,22 +296,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const fileList = document.getElementById('fileList');
     const messageArea = document.getElementById('messageArea');
 
-    // Prevent all form submissions (AJAX-only mode)
-    document.addEventListener('submit', (e) => {
-        console.log('SUBMIT EVENT DETECTED - PREVENTING:', e);
-        e.preventDefault();
-        e.stopPropagation();
-        return false;
-    });
+    // Click to upload
+    uploadZone.addEventListener('click', () => fileInput.click());
 
-    // Click to upload - AJAX only
-    uploadZone.addEventListener('click', (e) => {
-        e.preventDefault();
-        console.log('Upload zone clicked - triggering file input');
-        fileInput.click();
-    });
-
-    // Drag and drop handlers - AJAX only
+    // Drag and drop handlers
     uploadZone.addEventListener('dragover', (e) => {
         e.preventDefault();
         uploadZone.classList.add('dragover');
@@ -330,20 +316,10 @@ document.addEventListener('DOMContentLoaded', function() {
         handleFiles(files);
     });
 
-    // File input change - AJAX only
+    // File input change
     fileInput.addEventListener('change', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        console.log('=== FILE INPUT CHANGE EVENT ===');
-        console.log('File input changed, files:', e.target.files);
-        console.log('Event object:', e);
         const files = Array.from(e.target.files);
-        if (files.length > 0) {
-            console.log('Handling files via AJAX:', files.map(f => f.name));
-            handleFiles(files);
-        } else {
-            console.log('No files selected');
-        }
+        handleFiles(files);
     });
 
     function handleFiles(files) {
@@ -358,7 +334,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function uploadFile(file) {
-        console.log('Starting AJAX upload for:', file.name);
         const fileItem = createFileItem(file);
         fileList.appendChild(fileItem);
 
@@ -377,34 +352,24 @@ document.addEventListener('DOMContentLoaded', function() {
             progressBar.style.width = progress + '%';
         }, 200);
 
-        console.log('About to send fetch request to /upload-file');
         fetch('/upload-file', {
             method: 'POST',
-            body: formData,
-            headers: {
-                'Accept': 'application/json'
-            }
+            body: formData
         })
-        .then(response => {
-            console.log('Fetch response received:', response);
-            return response.json();
-        })
+        .then(response => response.json())
         .then(data => {
-            console.log('JSON data received:', data);
             clearInterval(progressInterval);
             progressBar.style.width = '100%';
 
-            if (data.ok) {
+            if (data.success) {
                 statusIcon.className = 'status-icon fas fa-check-circle status-success';
                 statusText.textContent = 'Complete';
                 showMessage('success', `${file.name} uploaded successfully! Processing will begin shortly.`);
                 
-                // Fetch updated documents list immediately and redirect
-                fetchUpdatedDocuments().then(() => {
-                    setTimeout(() => {
-                        window.location.href = '/documents';
-                    }, 1500);
-                });
+                // Redirect to documents page after short delay
+                setTimeout(() => {
+                    window.location.href = '/documents';
+                }, 2000);
             } else {
                 statusIcon.className = 'status-icon fas fa-exclamation-triangle status-error';
                 statusText.textContent = 'Failed';
@@ -457,28 +422,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert.remove();
             }, 5000);
         }
-    }
-
-    // Fetch updated documents list for immediate UI refresh
-    function fetchUpdatedDocuments() {
-        return fetch('/documents', {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/json'
-            }
-        })
-        .then(response => {
-            if (response.ok) {
-                console.log('Documents list refreshed successfully');
-                return response;
-            } else {
-                console.warn('Could not refresh documents list');
-                return response;
-            }
-        })
-        .catch(error => {
-            console.warn('Error refreshing documents:', error);
-        });
     }
 });
 </script>

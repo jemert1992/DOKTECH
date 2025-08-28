@@ -2,351 +2,53 @@
 
 {% block title %}Extractions - DOKTECH{% endblock %}
 
-{% block page_title %}Document Extractions{% endblock %}
-{% block page_subtitle %}Extracted data and insights from your processed documents{% endblock %}
-
 {% block content %}
-
-<!-- Summary Cards -->
-<div class="row mb-4">
-    <div class="col-lg-3 col-md-6 mb-3">
-        <div class="stats-card">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stats-value">{{ total or 0 }}</div>
-                    <div class="stats-label">Total Extractions</div>
-                </div>
-                <i class="fas fa-search fa-2x" style="color: var(--accent-primary); opacity: 0.8;"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-md-6 mb-3">
-        <div class="stats-card">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stats-value">{{ extractions|selectattr("confidence", "gt", 0.9)|list|length or 0 }}</div>
-                    <div class="stats-label">High Confidence</div>
-                </div>
-                <i class="fas fa-check-circle fa-2x" style="color: var(--success); opacity: 0.8;"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-md-6 mb-3">
-        <div class="stats-card">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stats-value">{{ (extractions|map(attribute='confidence')|sum / extractions|length * 100)|round(1) if extractions else 0 }}%</div>
-                    <div class="stats-label">Avg Confidence</div>
-                </div>
-                <i class="fas fa-percentage fa-2x" style="color: var(--info); opacity: 0.8;"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-md-6 mb-3">
-        <div class="stats-card">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stats-value">{{ extractions|map(attribute='document_name')|unique|list|length or 0 }}</div>
-                    <div class="stats-label">Documents</div>
-                </div>
-                <i class="fas fa-file-alt fa-2x" style="color: var(--warning); opacity: 0.8;"></i>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Extractions Table -->
-{% if extractions %}
-<div class="glass-card p-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 style="color: var(--text-primary); font-weight: 600; margin: 0;">
-            <i class="fas fa-table me-2" style="color: var(--accent-primary);"></i>
-            Extracted Data
-        </h4>
-        <button class="btn btn-outline-primary btn-sm">
-            <i class="fas fa-download me-1"></i>Export All
-        </button>
-    </div>
-    
-    <div class="table-responsive">
-        <table class="table table-dark table-hover" id="extractions-table">
-            <thead>
-                <tr>
-                    <th style="width: 25%;">Document</th>
-                    <th style="width: 15%;">Field Name</th>
-                    <th style="width: 25%;">Extracted Value</th>
-                    <th style="width: 15%;">Confidence</th>
-                    <th style="width: 10%;">Created</th>
-                    <th style="width: 10%;">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4">Document Extractions</h2>
+            
+            {% if extractions %}
+            <div class="row">
                 {% for extraction in extractions %}
-                <tr>
-                    <td>
-                        <div class="d-flex align-items-center">
-                            <i class="fas fa-file-pdf me-2" style="color: var(--error);"></i>
-                            <div>
-                                <div class="fw-bold">{{ extraction.document_name }}</div>
-                                <small class="text-muted">ID: {{ extraction.document_id }}</small>
-                            </div>
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ extraction.package_name }}</h5>
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    Type: {{ extraction.package_type.title() }}<br>
+                                    Document: {{ extraction.document.original_filename or extraction.document.filename }}<br>
+                                    Created: {{ extraction.created_date.strftime('%Y-%m-%d %H:%M') }}
+                                </small>
+                            </p>
+                            <span class="badge bg-primary">{{ extraction.package_type.title() }} Package</span>
                         </div>
-                    </td>
-                    <td>
-                        <span class="badge bg-secondary">{{ extraction.field_name }}</span>
-                    </td>
-                    <td>
-                        <div class="fw-bold">{{ extraction.extracted_value }}</div>
-                    </td>
-                    <td>
-                        <div class="d-flex align-items-center">
-                            {% set confidence_pct = (extraction.confidence * 100)|round(0)|int %}
-                            <div class="progress flex-grow-1 me-2" style="height: 8px;">
-                                <div class="progress-bar 
-                                    {% if confidence_pct >= 95 %}bg-success
-                                    {% elif confidence_pct >= 80 %}bg-warning
-                                    {% else %}bg-danger{% endif %}" 
-                                    style="width: {{ confidence_pct }}%"></div>
-                            </div>
-                            <span class="fw-bold">{{ confidence_pct }}%</span>
+                        <div class="card-footer">
+                            {% if extraction.generated_file_path %}
+                            <a href="{{ url_for('download_extraction', extraction_id=extraction.id) }}" class="btn btn-success btn-sm">
+                                <i class="fas fa-download me-1"></i>Download
+                            </a>
+                            {% endif %}
+                            <a href="{{ url_for('document_detail', document_id=extraction.document_id) }}" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-eye me-1"></i>View Source
+                            </a>
                         </div>
-                    </td>
-                    <td>
-                        <small class="text-muted">{{ extraction.created_at[:10] }}</small>
-                    </td>
-                    <td>
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary" title="View Details" onclick="viewExtractionDetails('{{ extraction.document_id }}', '{{ extraction.field_name }}')">
-                                <i class="fas fa-eye"></i>
-                            </button>
-                            <button class="btn btn-outline-success" title="Export" onclick="exportExtraction('{{ extraction.document_id }}', '{{ extraction.field_name }}')">
-                                <i class="fas fa-download"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
+                    </div>
+                </div>
                 {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-{% else %}
-<div class="glass-card p-5 text-center">
-    <div class="mb-4">
-        <i class="fas fa-search fa-4x" style="color: var(--text-muted); opacity: 0.5;"></i>
-    </div>
-    <h4 style="color: var(--text-primary);">No Extractions Yet</h4>
-    <p style="color: var(--text-secondary); margin-bottom: 2rem;">
-        Upload and process documents to see extracted data and insights here.
-    </p>
-    <a href="/upload" class="btn btn-primary-gradient">
-        <i class="fas fa-upload me-2"></i>Upload Document
-    </a>
-</div>
-{% endif %}
-
-<style>
-/* Responsive extractions table */
-@media (max-width: 768px) {
-    .stats-card {
-        margin-bottom: 1rem;
-    }
-    
-    #extractions-table {
-        font-size: 0.875rem;
-    }
-    
-    #extractions-table th,
-    #extractions-table td {
-        padding: 0.5rem;
-    }
-    
-    .btn-group-sm .btn {
-        padding: 0.25rem 0.4rem;
-        font-size: 0.75rem;
-    }
-    
-    .progress {
-        height: 6px;
-    }
-}
-
-@media (max-width: 576px) {
-    .stats-value {
-        font-size: 1.5rem;
-    }
-    
-    .stats-label {
-        font-size: 0.8rem;
-    }
-    
-    #extractions-table th:nth-child(4),
-    #extractions-table td:nth-child(4) {
-        display: none;
-    }
-    
-    #extractions-table th:nth-child(5),
-    #extractions-table td:nth-child(5) {
-        display: none;
-    }
-}
-
-/* Extraction details modal */
-.modal-backdrop {
-    background-color: rgba(0, 0, 0, 0.7);
-}
-
-.extraction-details {
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.detail-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.75rem;
-    border-bottom: 1px solid var(--border-color);
-    margin-bottom: 0.5rem;
-}
-
-.detail-label {
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.detail-value {
-    color: var(--text-secondary);
-    text-align: right;
-    word-break: break-word;
-}
-</style>
-
-<!-- Extraction Details Modal -->
-<div class="modal fade" id="extractionModal" tabindex="-1" aria-labelledby="extractionModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content" style="background: var(--bg-tertiary); border: 1px solid var(--border-color);">
-            <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
-                <h5 class="modal-title" id="extractionModalLabel" style="color: var(--text-primary);">
-                    <i class="fas fa-info-circle me-2"></i>Extraction Details
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="filter: invert(1);"></button>
             </div>
-            <div class="modal-body extraction-details" id="extractionDetails">
-                <!-- Details will be loaded here -->
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-layer-group fa-4x text-muted mb-3"></i>
+                <h4>No Extractions Yet</h4>
+                <p class="text-muted">Extract lender requirements and create professional packages from your documents.</p>
+                <a href="{{ url_for('documents_page') }}" class="btn btn-primary">
+                    <i class="fas fa-file me-2"></i>Browse Documents
+                </a>
             </div>
-            <div class="modal-footer" style="border-top: 1px solid var(--border-color);">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" id="exportExtractionBtn">
-                    <i class="fas fa-download me-2"></i>Export
-                </button>
-            </div>
+            {% endif %}
         </div>
     </div>
 </div>
-
-<script>
-function viewExtractionDetails(documentId, fieldName) {
-    // Show modal
-    const modal = new bootstrap.Modal(document.getElementById('extractionModal'));
-    
-    // Set modal title
-    document.getElementById('extractionModalLabel').innerHTML = 
-        `<i class="fas fa-info-circle me-2"></i>Extraction Details: ${fieldName}`;
-    
-    // Load extraction details (mock data for now)
-    const detailsContainer = document.getElementById('extractionDetails');
-    detailsContainer.innerHTML = `
-        <div class="detail-item">
-            <span class="detail-label">Document ID:</span>
-            <span class="detail-value">${documentId}</span>
-        </div>
-        <div class="detail-item">
-            <span class="detail-label">Field Name:</span>
-            <span class="detail-value">${fieldName}</span>
-        </div>
-        <div class="detail-item">
-            <span class="detail-label">Extraction Method:</span>
-            <span class="detail-value">Google Vision AI + GPT-4</span>
-        </div>
-        <div class="detail-item">
-            <span class="detail-label">Processing Time:</span>
-            <span class="detail-value">2.3 seconds</span>
-        </div>
-        <div class="detail-item">
-            <span class="detail-label">OCR Confidence:</span>
-            <span class="detail-value">94.2%</span>
-        </div>
-        <div class="detail-item">
-            <span class="detail-label">Data Type:</span>
-            <span class="detail-value">Text/Numeric</span>
-        </div>
-        <div class="detail-item">
-            <span class="detail-label">Page Location:</span>
-            <span class="detail-value">Page 1, Section 2</span>
-        </div>
-        <div class="detail-item">
-            <span class="detail-label">Validation Status:</span>
-            <span class="detail-value"><span class="badge bg-success">Validated</span></span>
-        </div>
-    `;
-    
-    // Set up export button
-    document.getElementById('exportExtractionBtn').onclick = function() {
-        exportExtraction(documentId, fieldName);
-    };
-    
-    modal.show();
-}
-
-function exportExtraction(documentId, fieldName) {
-    // Mock export functionality
-    console.log('Exporting extraction:', { documentId, fieldName });
-    
-    // Create a mock CSV content
-    const csvContent = `Document ID,Field Name,Extracted Value,Confidence,Created Date
-${documentId},"${fieldName}","Sample Value",95%,2025-08-27`;
-    
-    // Create and trigger download
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `extraction_${fieldName}_${documentId}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    
-    // Show notification
-    showNotification('Extraction exported successfully!', 'success');
-}
-
-function showNotification(message, type) {
-    // Create notification toast
-    const notification = document.createElement('div');
-    notification.className = `alert alert-${type === 'success' ? 'success' : 'danger'} position-fixed`;
-    notification.style.cssText = `
-        top: 20px;
-        right: 20px;
-        z-index: 1050;
-        min-width: 300px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    `;
-    notification.innerHTML = `
-        <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
-        ${message}
-    `;
-    
-    document.body.appendChild(notification);
-    
-    // Auto-remove after 3 seconds
-    setTimeout(() => {
-        notification.style.opacity = '0';
-        setTimeout(() => notification.remove(), 300);
-    }, 3000);
-}
-</script>
-
 {% endblock %}

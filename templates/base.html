@@ -56,8 +56,8 @@
             --bg-secondary: #1a1f2e;
             --bg-tertiary: #232937;
             --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;  /* Made brighter */
-            --text-muted: #64748b;      /* Made brighter */
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
             --border-color: #334155;
             --accent-primary: #818cf8;
             --accent-secondary: #a78bfa;
@@ -67,7 +67,7 @@
             --info: #22d3ee;
             
             /* Glass effect for dark */
-            --glass-bg: rgba(255, 255, 255, 0.1);  /* Made brighter */
+            --glass-bg: rgba(0, 0, 0, 0.2);
             --glass-border: rgba(255, 255, 255, 0.1);
             --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.2);
             --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
@@ -128,43 +128,24 @@
             word-break: break-word;
         }
 
-        /* Responsive Navigation - Mobile and Tablet */
+        /* Mobile navigation improvements */
         @media (max-width: 991.98px) {
             .sidebar {
                 position: fixed;
                 top: 0;
-                left: 0;
+                left: -280px;
                 width: 280px;
                 height: 100vh;
                 z-index: 1050;
-                transform: translateX(-100%);
-                transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                transition: left 0.3s ease;
                 background: var(--bg-secondary);
                 border-right: 1px solid var(--border-color);
             }
 
-            .sidebar.mobile-open {
-                transform: translateX(0);
+            .sidebar.show {
+                left: 0;
             }
 
-            .main-content {
-                margin-left: 0 !important;
-                width: 100% !important;
-            }
-
-            .main-header {
-                padding: 16px 20px;
-            }
-
-            .header-title {
-                font-size: 1.5rem;
-            }
-
-            .header-subtitle {
-                font-size: 0.875rem;
-            }
-
-            /* Add sidebar overlay for mobile */
             .sidebar-overlay {
                 position: fixed;
                 top: 0;
@@ -175,7 +156,7 @@
                 z-index: 1040;
                 opacity: 0;
                 visibility: hidden;
-                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                transition: all 0.3s ease;
             }
 
             .sidebar-overlay.show {
@@ -357,36 +338,25 @@
         }
 
         .nav-link {
-            display: flex !important;
+            display: flex;
             align-items: center;
             padding: 12px 16px;
-            color: var(--text-secondary) !important;
-            text-decoration: none !important;
+            color: var(--text-secondary);
+            text-decoration: none;
             border-radius: 12px;
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             font-weight: 500;
-            opacity: 1 !important;
-            visibility: visible !important;
-            position: relative;
         }
 
         .nav-link:hover {
-            background: var(--glass-bg) !important;
-            color: var(--text-primary) !important;
+            background: var(--glass-bg);
+            color: var(--text-primary);
             transform: translateX(4px);
-            text-decoration: none !important;
-        }
-
-        .nav-link:focus,
-        .nav-link:active {
-            color: var(--text-primary) !important;
-            text-decoration: none !important;
-            background: var(--glass-bg) !important;
         }
 
         .nav-link.active {
-            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)) !important;
-            color: white !important;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
             box-shadow: var(--shadow-md);
         }
 
@@ -396,78 +366,12 @@
             font-size: 16px;
         }
 
-        /* Sidebar Footer */
-        .sidebar-footer {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            padding: 16px 20px;
-            border-top: 1px solid var(--border-color);
-            background: var(--bg-secondary);
-        }
-
-        .user-info {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .user-avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            object-fit: cover;
-        }
-
-        .user-avatar-placeholder {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background: var(--accent-primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 18px;
-        }
-
-        .user-details {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .user-name {
-            display: block;
-            font-weight: 600;
-            color: var(--text-primary);
-            font-size: 14px;
-            line-height: 1.2;
-        }
-
-        .logout-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: var(--text-muted);
-            text-decoration: none;
-            font-size: 12px;
-            margin-top: 2px;
-            transition: color 0.2s ease;
-        }
-
-        .logout-link:hover {
-            color: var(--accent-primary);
-            text-decoration: none;
-        }
-
         /* Main Content */
         .main-content {
             margin-left: 280px;
             min-height: 100vh;
             background: var(--bg-primary);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            width: calc(100% - 280px);
         }
 
         /* Header */
@@ -581,32 +485,22 @@
             animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        /* Phone-specific optimizations */
-        @media (max-width: 576px) {
-            .main-header {
-                padding: 12px 16px;
-            }
-
-            .header-title {
-                font-size: 1.25rem;
-            }
-
-            .header-subtitle {
-                font-size: 0.8rem;
-            }
-
-            .container-fluid {
-                padding-left: 1rem;
-                padding-right: 1rem;
-            }
-
+        /* Mobile Responsiveness */
+        @media (max-width: 768px) {
             .sidebar {
-                width: 260px;
+                transform: translateX(-100%);
             }
-
-            /* Stack stats cards vertically on phones */
-            .stats-card {
-                margin-bottom: 1rem;
+            
+            .sidebar.mobile-open {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .main-header {
+                padding: 16px 20px;
             }
         }
 
@@ -731,7 +625,7 @@
                 <div class="user-details">
                     <span class="user-name">{{ current_user.first_name or 'User' }}</span>
                     {% if current_user.is_authenticated %}
-                    <a href="#" class="logout-link" onclick="logout()">
+                    <a href="#" class="logout-link">
                         <i class="fas fa-sign-out-alt"></i> Sign Out
                     </a>
                     {% endif %}
@@ -739,9 +633,6 @@
             </div>
         </div>
     </nav>
-
-    <!-- Sidebar Overlay for Mobile -->
-    <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 
     <!-- Main Content -->
     <main class="main-content">
@@ -798,24 +689,7 @@
         // Sidebar Toggle for Mobile
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebar-overlay');
-            
             sidebar.classList.toggle('mobile-open');
-            
-            if (overlay) {
-                overlay.classList.toggle('show');
-            }
-        }
-
-        // Close sidebar when clicking overlay
-        function closeSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebar-overlay');
-            
-            sidebar.classList.remove('mobile-open');
-            if (overlay) {
-                overlay.classList.remove('show');
-            }
         }
 
         // Auto-dismiss alerts
@@ -848,41 +722,15 @@
             });
         });
 
-        // Close sidebar when clicking outside on mobile (but not on nav links)
+        // Close sidebar when clicking outside on mobile
         document.addEventListener('click', function(e) {
             const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebar-overlay');
             const toggleBtn = e.target.closest('[onclick="toggleSidebar()"]');
-            const navLink = e.target.closest('.nav-link');
             
-            if (window.innerWidth <= 992 && !sidebar.contains(e.target) && !toggleBtn && !navLink) {
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggleBtn) {
                 sidebar.classList.remove('mobile-open');
-                if (overlay) {
-                    overlay.classList.remove('show');
-                }
             }
         });
-
-        // Handle escape key to close sidebar
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                closeSidebar();
-            }
-        });
-
-        // Handle window resize
-        window.addEventListener('resize', function() {
-            if (window.innerWidth > 992) {
-                closeSidebar();
-            }
-        });
-
-        // Logout function
-        function logout() {
-            if (confirm('Are you sure you want to sign out?')) {
-                window.location.href = '/logout';
-            }
-        }
     </script>
 
     {% block scripts %}{% endblock %}

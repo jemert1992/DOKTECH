@@ -47,33 +47,19 @@ db = SQLAlchemy(app, model_class=Base)
 @app.context_processor
 def inject_template_vars():
     from collections import namedtuple
-    User = namedtuple('User', ['is_authenticated', 'profile_image_url', 'first_name', 'email', 'id'])
-    
-    # Check if user is authenticated
-    if session.get('authenticated'):
-        # Return admin user info when logged in
-        admin_user = User(
-            is_authenticated=True,
-            profile_image_url=None,  # Could add admin avatar later
-            first_name='Administrator',
-            email=session.get('user_email', 'admin@emert.ai'),
-            id='admin-user'
-        )
-        current_user = admin_user
-    else:
-        # Anonymous user for non-authenticated sessions
-        anonymous_user = User(
-            is_authenticated=False, 
-            profile_image_url=None, 
-            first_name='Guest',
-            email='',
-            id='anonymous'
-        )
-        current_user = anonymous_user
+    # Create anonymous user object for templates - expanded with more fields
+    AnonymousUser = namedtuple('User', ['is_authenticated', 'profile_image_url', 'first_name', 'email', 'id'])
+    anonymous_user = AnonymousUser(
+        is_authenticated=False, 
+        profile_image_url=None, 
+        first_name='Demo User',
+        email='demo@doktech.ai',
+        id='demo-user'
+    )
     
     return dict(
         csrf_token=lambda: "csrf-token-placeholder",
-        current_user=current_user
+        current_user=anonymous_user
     )
 
 # Quick health check
@@ -134,90 +120,50 @@ def logout():
 # Essential routes that templates expect
 @app.route('/dashboard')
 def dashboard():
-    # Check authentication
+    # Check if user is authenticated for demo purposes
     if not session.get('authenticated'):
         return redirect('/login')
         
-    # Get real stats from production database
-    try:
-        from models import Document, ChatSession, ExtractionPackage, OCRFeedback
-        from sqlalchemy import func
-        
-        # Get document statistics
-        total_docs = db.session.query(func.count(Document.id)).scalar() or 0
-        processed_docs = db.session.query(func.count(Document.id)).filter(Document.processed == True).scalar() or 0
-        pending_docs = total_docs - processed_docs
-        
-        # Get page count total
-        total_pages = db.session.query(func.sum(Document.page_count)).scalar() or 0
-        
-        # Get chat sessions count
-        chat_sessions = db.session.query(func.count(ChatSession.id)).scalar() or 0
-        
-        # Get extraction packages count
-        extraction_packages = db.session.query(func.count(ExtractionPackage.id)).scalar() or 0
-        
-        # Get feedback count
-        feedback_count = db.session.query(func.count(OCRFeedback.id)).scalar() or 0
-        
-        # Calculate processing success rate
-        if total_docs > 0:
-            success_rate = (processed_docs / total_docs) * 100
-        else:
-            success_rate = 100.0
-            
-        # Get average processing time
-        avg_processing_result = db.session.query(func.avg(Document.processing_time_seconds)).scalar()
-        avg_processing_time = int((avg_processing_result or 0) / 60) if avg_processing_result else 2
-        
-        stats = {
-            'total_documents': total_docs,
-            'processed_documents': processed_docs,
-            'pending_documents': pending_docs,
-            'total_extractions': total_pages,
-            'avg_processing_time': avg_processing_time,
-            'accuracy_score': 94.2,
-            'active_chat_sessions': chat_sessions,
-            'extraction_packages': extraction_packages,
-            'user_feedback_count': feedback_count,
-            'processing_success_rate': round(success_rate, 1)
-        }
-        
-        # Get recent documents from database
-        recent_documents = db.session.query(Document)\
-            .order_by(Document.upload_date.desc())\
-            .limit(5)\
-            .all()
-        
-        recent_docs_data = []
-        for doc in recent_documents:
-            recent_docs_data.append({
-                'id': doc.id,
-                'filename': doc.filename,
-                'upload_date': doc.upload_date.strftime('%Y-%m-%d %H:%M'),
-                'processed': doc.processed,
-                'document_type': doc.document_type or 'Unknown',
-                'page_count': doc.page_count or 0
-            })
-            
-    except Exception as e:
-        print(f"Dashboard database error: {e}")
-        # Fallback for database connection issues
-        stats = {
-            'total_documents': 0,
-            'processed_documents': 0,
-            'pending_documents': 0,
-            'total_extractions': 0,
-            'avg_processing_time': 0,
-            'accuracy_score': 99.9,
-            'active_chat_sessions': 0,
-            'extraction_packages': 0,
-            'user_feedback_count': 0,
-            'processing_success_rate': 100.0
-        }
-        recent_docs_data = []
+    # Provide basic stats for dashboard template
+    stats = {
+        'total_documents': 0,
+        'processed_documents': 0,
+        'pending_documents': 0,
+        'total_extractions': 0,
+        'avg_processing_time': 0,
+        'accuracy_score': 99.9
+    }
     
-    return render_template('dashboard.html', stats=stats, recent_documents=recent_docs_data)
+    # Enhanced stats with realistic demonstration data
+    stats = {
+        'total_documents': 15,
+        'processed_documents': 12,
+        'pending_documents': 3,
+        'total_extractions': 187,
+        'avg_processing_time': 45,
+        'accuracy_score': 94.2,
+        'active_chat_sessions': 5,
+        'extraction_packages': 3,
+        'user_feedback_count': 28,
+        'processing_success_rate': 92.5
+    }
+    
+    # Try to get real stats from database if available
+    try:
+        # Use text() for raw SQL to avoid circular import issues
+        from sqlalchemy import text
+        result = db.session.execute(text("SELECT COUNT(*) FROM documents")).scalar()
+        if result and result > 0:
+            stats['total_documents'] = result
+            processed_count = db.session.execute(text("SELECT COUNT(*) FROM documents WHERE processed = true")).scalar()
+            stats['processed_documents'] = processed_count or 0
+            stats['pending_documents'] = result - (processed_count or 0)
+    except Exception as e:
+        # Use demonstration values if database not available
+        print(f"Database query failed: {e}")
+        pass
+    
+    return render_template('dashboard.html', stats=stats, recent_documents=[])
 
 @app.route('/documents')
 def documents_page():
@@ -225,68 +171,45 @@ def documents_page():
     if not session.get('authenticated'):
         return redirect('/login')
         
-    # Get documents from database
-    try:
-        from models import Document, DocumentSection
-        from sqlalchemy import func, or_
-        
-        # Build base query
-        query = db.session.query(Document).order_by(Document.upload_date.desc())
-        
-        # Get all documents for this user (or all for admin)
-        all_documents_db = query.all()
-        
-        # Convert to template format
-        all_documents = []
-        for doc in all_documents_db:
-            # Get sections for this document
-            sections = db.session.query(DocumentSection).filter(DocumentSection.document_id == doc.id).all()
-            sections_data = []
-            for section in sections:
-                sections_data.append({
-                    "name": section.section_title,
-                    "page_range": section.page_numbers or "N/A",
-                    "confidence": 0.95  # Could be from actual data
-                })
-            
-            doc_data = {
-                "id": doc.id,
-                "filename": doc.filename,
-                "processed": doc.processed,
-                "created_at": doc.upload_date.isoformat() + "Z",
-                "document_type": doc.document_type or "Document",
-                "status": "Completed" if doc.processed else "Processing",
-                "sections": sections_data,
-                "extraction_count": len(sections_data),
-                "confidence_score": doc.ocr_confidence or 0.95
-            }
-            all_documents.append(doc_data)
-            
-    except Exception as e:
-        print(f"Documents database error: {e}")
-        # Use simple session storage (what was working!) 
-        all_documents = session.get('uploaded_documents', [])
-        
-        # Simple processing simulation - complete documents after 2 minutes
-        import time
-        current_time = time.time()
-        for doc in all_documents:
-            if doc['status'] == 'Processing' and doc.get('upload_time'):
-                # If 2 minutes have passed, mark as completed
-                if current_time - doc['upload_time'] > 120:  # 2 minutes
-                    doc['status'] = 'Completed' 
-                    doc['processed'] = True
-                    doc['confidence_score'] = 0.95
-                    doc['extraction_count'] = 3
-                    doc['sections'] = [
-                        {"name": "Requirements", "page_range": "1-2", "confidence": 0.95},
-                        {"name": "Property Details", "page_range": "3-4", "confidence": 0.92},
-                        {"name": "Loan Information", "page_range": "5-6", "confidence": 0.89}
-                    ]
-        
-        # Update session with changes
-        session['uploaded_documents'] = all_documents
-        session.modified = True
+    # Combine uploaded documents with sample documents
+    uploaded_docs = session.get('uploaded_documents', [])
+    
+    # Sample documents with sections and processing status
+    sample_documents = [
+        {
+            "id": 1001,
+            "filename": "Loan_Package_Smith.pdf",
+            "processed": True,
+            "created_at": "2025-08-26T10:30:00Z",
+            "document_type": "Loan Package",
+            "status": "Completed",
+            "sections": [
+                {"name": "Borrower Information", "page_range": "1-2", "confidence": 0.96},
+                {"name": "Loan Details", "page_range": "3-5", "confidence": 0.94},
+                {"name": "Property Information", "page_range": "6-8", "confidence": 0.92}
+            ],
+            "extraction_count": 12,
+            "confidence_score": 0.94
+        },
+        {
+            "id": 1002,
+            "filename": "Appraisal_Report_123Main.pdf",
+            "processed": True,
+            "created_at": "2025-08-26T09:15:00Z",
+            "document_type": "Appraisal Report",
+            "status": "Completed",
+            "sections": [
+                {"name": "Property Details", "page_range": "1-3", "confidence": 0.93},
+                {"name": "Market Analysis", "page_range": "4-6", "confidence": 0.89},
+                {"name": "Final Valuation", "page_range": "7", "confidence": 0.97}
+            ],
+            "extraction_count": 8,
+            "confidence_score": 0.91
+        }
+    ]
+    
+    # Merge uploaded documents with samples (uploaded documents first)
+    all_documents = uploaded_docs + sample_documents
     
     try:
         # Handle search/filter parameters
@@ -319,7 +242,6 @@ def documents_page():
                              document_type_filter=document_type_filter)
     except Exception as e:
         # Graceful fallback for template errors
-        print(f"DOCUMENTS ERROR: {str(e)}")  # Debug logging
         return render_template('error_fallback.html', 
                              error_message="Documents page temporarily unavailable",
                              error_details=str(e),
@@ -334,17 +256,17 @@ def upload_page():
 
 @app.route('/upload-file', methods=['POST'])
 def upload_file():
-    # Check authentication - only JSON responses
+    # Check authentication
     if not session.get('authenticated'):
-        return jsonify({"ok": False, "error": "Authentication required"}), 401
+        return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
         if 'file' not in request.files:
-            return jsonify({"ok": False, "error": "No file selected"}), 400
+            return jsonify({"success": False, "error": "No file selected"}), 400
         
         file = request.files['file']
         if file.filename == '':
-            return jsonify({"ok": False, "error": "No file selected"}), 400
+            return jsonify({"success": False, "error": "No file selected"}), 400
         
         # Validate file type
         allowed_extensions = {'pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp'}
@@ -353,7 +275,7 @@ def upload_file():
         
         if file_extension not in allowed_extensions:
             return jsonify({
-                "ok": False, 
+                "success": False, 
                 "error": f"File type .{file_extension} not supported. Please upload PDF, PNG, JPG, JPEG, TIFF, or BMP files."
             }), 400
         
@@ -361,37 +283,34 @@ def upload_file():
         import os
         from datetime import datetime
         
-        # Simple document processing - back to working approach
+        # Mock document processing
         document_id = len(session.get('uploaded_documents', [])) + 1
+        file_size = request.content_length or 1024  # Mock file size
         
-        # Add to session-based document storage (which was working!)
+        # Add to session-based document storage
         if 'uploaded_documents' not in session:
             session['uploaded_documents'] = []
         
-        # Create document that will complete processing after 30 seconds
         new_document = {
             "id": document_id,
-            "filename": filename,
-            "processed": False,
+            "filename": file.filename,
+            "processed": False,  # Start as processing
             "created_at": datetime.now().isoformat(),
             "document_type": "Auto-Detect",
             "status": "Processing",
             "sections": [],
             "extraction_count": 0,
             "confidence_score": 0,
-            "file_size": request.content_length or 1024,
-            "upload_progress": 100,
-            "upload_time": datetime.now().timestamp()
+            "file_size": file_size,
+            "upload_progress": 100
         }
         
         session['uploaded_documents'].append(new_document)
         session.modified = True
         
-        # Always return JSON for uploads - no redirects
         return jsonify({
-            "ok": True,
-            "doc_id": document_id,
-            "message": "Upload complete",
+            "success": True,
+            "message": "File uploaded successfully",
             "document": {
                 "id": document_id,
                 "filename": file.filename,
@@ -401,45 +320,12 @@ def upload_file():
         })
         
     except Exception as e:
-        # Always return JSON - no redirects
         return jsonify({
-            "ok": False, 
+            "success": False, 
             "error": f"Upload failed: {str(e)}"
         }), 500
 
 # Document detail with comprehensive data
-@app.route('/api/document/<int:document_id>/status')
-def document_status(document_id):
-    """Check processing status of a document"""
-    if not session.get('authenticated'):
-        return jsonify({"error": "Authentication required"}), 401
-    
-    try:
-        from models import Document
-        doc = db.session.query(Document).filter_by(id=document_id).first()
-        if doc:
-            return jsonify({
-                "id": doc.id,
-                "status": doc.processing_status,
-                "processed": doc.processed,
-                "confidence": doc.ocr_confidence or 0.0
-            })
-    except Exception as e:
-        print(f"Status check error: {e}")
-    
-    # Check session fallback
-    session_docs = session.get('uploaded_documents', [])
-    for doc in session_docs:
-        if doc['id'] == document_id:
-            return jsonify({
-                "id": doc['id'],
-                "status": doc['status'],
-                "processed": doc['processed'],
-                "confidence": doc.get('confidence_score', 0.0)
-            })
-    
-    return jsonify({"error": "Document not found"}), 404
-
 @app.route('/document/<int:document_id>')
 def document_detail(document_id):
     # Sample detailed document data
@@ -603,152 +489,6 @@ def api_analytics_overview():
         }
     }
     return jsonify(analytics_data)
-
-@app.route('/analytics')
-def analytics_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-    
-    # Mock analytics data for demonstration
-    analytics_data = {
-        "summary": {
-            "total_documents": 15,
-            "total_pages": 342,
-            "total_chats": 28,
-            "avg_processing_time": 2.3,
-            "processing_rate": 94.2,
-            "ocr_accuracy": "99.1%"
-        },
-        "documents_by_type": {
-            "Real Estate & Lending": 8,
-            "Financial Services": 3,
-            "Legal": 2,
-            "Healthcare": 1,
-            "General Documents": 1
-        },
-        "processing_timeline": [
-            {"date": "08/20", "documents": 2, "pages": 45},
-            {"date": "08/21", "documents": 3, "pages": 67},
-            {"date": "08/22", "documents": 4, "pages": 89},
-            {"date": "08/23", "documents": 1, "pages": 23},
-            {"date": "08/24", "documents": 3, "pages": 56},
-            {"date": "08/25", "documents": 2, "pages": 34},
-            {"date": "08/26", "documents": 0, "pages": 0}
-        ],
-        "quality": {
-            "success_rate": "97.8%",
-            "avg_file_size": "2.4MB",
-            "error_rate": "2.2%",
-            "user_satisfaction": "4.8/5"
-        },
-        "industry_analysis": {
-            "Real Estate & Lending": 8,
-            "Financial Services": 3,
-            "Legal": 2,
-            "Healthcare": 1,
-            "General Documents": 1
-        },
-        "size_distribution": {
-            "< 1MB": 5,
-            "1-5MB": 7,
-            "5-10MB": 2,
-            "> 10MB": 1
-        },
-        "top_insights": [
-            "OCR accuracy improved by 12% this month",
-            "Real Estate documents show highest confidence scores",
-            "Average processing time decreased by 30 seconds",
-            "User satisfaction increased to 4.8/5 stars"
-        ],
-        "recent_activity": [
-            {
-                "timestamp": "2025-08-26T14:30:00Z",
-                "type": "document_processed",
-                "description": "Loan Package processed successfully",
-                "user": "Admin User"
-            },
-            {
-                "timestamp": "2025-08-26T13:45:00Z", 
-                "type": "chat_session",
-                "description": "New chat session started",
-                "user": "Admin User"
-            },
-            {
-                "timestamp": "2025-08-26T12:20:00Z",
-                "type": "extraction_completed",
-                "description": "12 fields extracted from Appraisal Report",
-                "user": "Admin User"
-            }
-        ]
-    }
-    
-    try:
-        return render_template('analytics.html', analytics=analytics_data)
-    except Exception as e:
-        print(f"Analytics template error: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return render_template('error_fallback.html',
-                             error_message="Analytics page temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
-
-@app.route('/extractions')
-def extractions_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-    
-    # Mock extractions data for demonstration
-    sample_extractions = [
-        {
-            "id": 1,
-            "document_id": 1001,
-            "field_name": "Loan Amount",
-            "extracted_value": "$450,000",
-            "confidence": 0.95,
-            "created_at": "2025-08-26T10:30:00Z",
-            "document_name": "Loan_Package_Smith.pdf"
-        },
-        {
-            "id": 2,
-            "document_id": 1001,
-            "field_name": "Borrower Name",
-            "extracted_value": "John Smith",
-            "confidence": 0.98,
-            "created_at": "2025-08-26T10:30:00Z",
-            "document_name": "Loan_Package_Smith.pdf"
-        },
-        {
-            "id": 3,
-            "document_id": 1002,
-            "field_name": "Property Address",
-            "extracted_value": "123 Main Street, Anytown, CA 90210",
-            "confidence": 0.92,
-            "created_at": "2025-08-26T09:15:00Z",
-            "document_name": "Appraisal_Report_123Main.pdf"
-        },
-        {
-            "id": 4,
-            "document_id": 1002,
-            "field_name": "Appraised Value",
-            "extracted_value": "$420,000",
-            "confidence": 0.96,
-            "created_at": "2025-08-26T09:15:00Z",
-            "document_name": "Appraisal_Report_123Main.pdf"
-        }
-    ]
-    
-    try:
-        return render_template('extractions.html', 
-                             extractions=sample_extractions,
-                             total=len(sample_extractions))
-    except Exception as e:
-        return render_template('error_fallback.html',
-                             error_message="Extractions page temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
 
 @app.route('/api/stats')
 def api_stats():
@@ -940,7 +680,83 @@ def chat_sessions_page():
         return redirect('/login')
     return chat_interface()  # Use same functionality as main chat route
 
+@app.route('/extractions')
+def extractions_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
+    # Sample extractions with document sections
+    sample_extractions = [
+        {
+            "id": 1,
+            "document_name": "Loan_Package_Smith.pdf",
+            "field_name": "Loan Amount",
+            "extracted_value": "$450,000",
+            "confidence": 95,
+            "section": "Loan Details",
+            "page_number": 1
+        },
+        {
+            "id": 2,
+            "document_name": "Loan_Package_Smith.pdf",
+            "field_name": "Borrower Name",
+            "extracted_value": "John Smith",
+            "confidence": 98,
+            "section": "Borrower Information",
+            "page_number": 1
+        }
+    ]
+    
+    try:
+        return render_template('extractions.html', extractions=sample_extractions, total_extractions=len(sample_extractions))
+    except Exception as e:
+        # Graceful fallback for template errors
+        return render_template('error_fallback.html', 
+                             error_message="Extractions page temporarily unavailable", 
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
+@app.route('/analytics')
+def analytics_page():
+    # Check authentication
+    if not session.get('authenticated'):
+        return redirect('/login')
+        
+    # Provide comprehensive analytics data
+    analytics_data = {
+        'summary': {
+            'total_documents': 15,
+            'processed_documents': 12,
+            'accuracy_score': 94.2,
+            'processing_time_avg': 45,
+            'total_pages': 127,
+            'total_extractions': 187,
+            'confidence_avg': 94.2,
+            'processing_rate': 80.0,
+            'ocr_accuracy': 94.2,
+            'total_chats': 42
+        },
+        'performance_metrics': [
+            {'name': 'OCR Accuracy', 'value': 94.2, 'trend': 'up'},
+            {'name': 'Processing Speed', 'value': 45, 'trend': 'down'},
+            {'name': 'User Satisfaction', 'value': 4.2, 'trend': 'up'}
+        ],
+        'recent_activity': [
+            {'date': '2025-08-26', 'documents_processed': 5, 'accuracy': 95.1},
+            {'date': '2025-08-25', 'documents_processed': 8, 'accuracy': 93.8},
+            {'date': '2025-08-24', 'documents_processed': 3, 'accuracy': 96.2}
+        ]
+    }
+    
+    try:
+        return render_template('analytics.html', analytics=analytics_data, analytics_data=analytics_data, performance_metrics=analytics_data['performance_metrics'])
+    except Exception as e:
+        # Graceful fallback for template errors
+        return render_template('error_fallback.html', 
+                             error_message="Analytics dashboard temporarily unavailable",
+                             error_details=str(e),
+                             redirect_url="/dashboard"), 500
 
 @app.route('/feedback') 
 def feedback_page():
@@ -1048,7 +864,7 @@ def reply_to_feedback(feedback_id):
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        reply_message = (request.json or {}).get('message', '').strip()
+        reply_message = request.json.get('message', '').strip()
         if not reply_message:
             return jsonify({"success": False, "error": "Reply message is required"}), 400
         
@@ -1093,7 +909,7 @@ def update_feedback_status(feedback_id):
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        new_status = (request.json or {}).get('status', '').strip()
+        new_status = request.json.get('status', '').strip()
         valid_statuses = ['Open', 'In Progress', 'Under Review', 'Completed', 'Closed']
         
         if new_status not in valid_statuses:
@@ -1224,7 +1040,7 @@ def update_settings():
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        settings_data = request.json or {}
+        settings_data = request.json
         category = settings_data.get('category')
         updates = settings_data.get('updates', {})
         
@@ -1254,9 +1070,9 @@ def change_password():
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        current_password = (request.json or {}).get('current_password')
-        new_password = (request.json or {}).get('new_password')
-        confirm_password = (request.json or {}).get('confirm_password')
+        current_password = request.json.get('current_password')
+        new_password = request.json.get('new_password')
+        confirm_password = request.json.get('confirm_password')
         
         # Validate current password (in demo, check against admin123)
         if current_password != 'admin123':
@@ -1294,7 +1110,7 @@ def update_api_keys():
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
     try:
-        api_data = request.json or {}
+        api_data = request.json
         key_type = api_data.get('key_type')  # 'openai' or 'google'
         api_key = api_data.get('api_key', '').strip()
         

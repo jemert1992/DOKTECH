@@ -573,7 +573,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="background: var(--glass-bg); border-radius: 50%; padding: 12px;"></button>
             </div>
             
-            <form id="uploadForm" onsubmit="return false;">
+            <form action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data" id="uploadForm">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 <div class="modal-body p-4">
                     <!-- Drag & Drop Zone -->
@@ -711,7 +711,7 @@
                             style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; color: var(--text-secondary); font-weight: 500;">
                         Cancel
                     </button>
-                    <button type="button" class="btn btn-primary-gradient px-4 py-2" id="uploadBtn" disabled style="border-radius: 12px; font-weight: 600;">
+                    <button type="submit" class="btn btn-primary-gradient px-4 py-2" id="uploadBtn" disabled style="border-radius: 12px; font-weight: 600;">
                         <i class="fas fa-magic me-2"></i>Upload & Analyze
                     </button>
                 </div>
@@ -1377,15 +1377,6 @@ function bulkExport(scope, format) {
 document.addEventListener('DOMContentLoaded', function() {
     const fileInput = document.getElementById('file');
     const uploadForm = document.getElementById('uploadForm');
-    
-    // Global form submission prevention for modal
-    document.addEventListener('submit', function(e) {
-        if (e.target.id === 'uploadForm') {
-            console.log('PREVENTING DEFAULT FORM SUBMISSION - AJAX ONLY');
-            e.preventDefault();
-            e.stopPropagation();
-        }
-    });
     const uploadBtn = document.getElementById('uploadBtn');
     const uploadZone = document.getElementById('uploadZone');
     const fileInfoCard = document.getElementById('fileInfoCard');
@@ -1429,28 +1420,12 @@ document.addEventListener('DOMContentLoaded', function() {
         handleFileSelect(e.target);
     });
     
-    // Upload button click handler (since we changed from submit to button)
-    uploadBtn.addEventListener('click', function(e) {
-        e.preventDefault();
-        console.log('Upload button clicked - triggering AJAX upload');
-        
-        if (!fileInput.files[0]) {
-            showToast('Please select a file before uploading.', 'warning');
-            return;
-        }
-        
-        // Trigger the upload process
-        performUpload();
-    });
-    
-    // Enhanced upload form handler (for form submission fallback)
+    // Enhanced upload form handler
     uploadForm.addEventListener('submit', function(e) {
         e.preventDefault();
-        e.stopPropagation();
-        console.log('Modal form submission prevented - using AJAX');
         
         if (!fileInput.files[0]) {
-            showToast('Please select a file before uploading.', 'warning');
+            showToast('Please select a PDF file before uploading.', 'warning');
             return;
         }
         
@@ -1476,18 +1451,15 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 500);
         
         // Submit form
-        fetch('/upload-file', {
+        fetch('/upload', {
             method: 'POST',
-            body: formData,
-            headers: {
-                'Accept': 'application/json'
-            }
+            body: formData
         })
         .then(response => response.json())
         .then(data => {
             clearInterval(progressInterval);
             
-            if (data.ok) {
+            if (data.success) {
                 progressBar.style.width = '100%';
                 progressPercent.textContent = '100%';
                 updateProgressStep('step4', 'Complete', 'success');
@@ -1498,7 +1470,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     window.location.href = data.redirect || '/dashboard';
                 }, 2000);
             } else {
-                throw new Error(data.error || 'Upload failed');
+                throw new Error(data.message || 'Upload failed');
             }
         })
         .catch(error => {
@@ -1510,74 +1482,6 @@ document.addEventListener('DOMContentLoaded', function() {
             uploadBtn.innerHTML = '<i class="fas fa-magic me-2"></i>Upload & Analyze';
         });
     });
-    
-    // Upload function that can be called by both form submit and button click
-    function performUpload() {
-        if (!fileInput.files[0]) {
-            showToast('Please select a file before uploading.', 'warning');
-            return;
-        }
-        
-        const formData = new FormData(uploadForm);
-        
-        // Show upload progress
-        uploadProgress.classList.remove('d-none');
-        uploadBtn.disabled = true;
-        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
-        
-        // Simulate upload progress
-        let progress = 0;
-        const progressInterval = setInterval(() => {
-            progress += Math.random() * 15;
-            if (progress > 90) progress = 90;
-            
-            progressBar.style.width = progress + '%';
-            progressPercent.textContent = Math.round(progress) + '%';
-            
-            if (progress > 25) updateProgressStep('step2', 'OCR Processing', 'success');
-            if (progress > 50) updateProgressStep('step3', 'AI Analysis', 'success');
-            if (progress > 75) updateProgressStep('step4', 'Finalizing', 'processing');
-        }, 500);
-        
-        // Submit form
-        fetch('/upload-file', {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'Accept': 'application/json'
-            }
-        })
-        .then(response => {
-            console.log('Fetch response received:', response);
-            return response.json();
-        })
-        .then(data => {
-            console.log('JSON data received:', data);
-            clearInterval(progressInterval);
-            
-            if (data.ok) {
-                progressBar.style.width = '100%';
-                progressPercent.textContent = '100%';
-                updateProgressStep('step4', 'Complete', 'success');
-                
-                showToast('Document uploaded and processing started successfully!', 'success');
-                
-                setTimeout(() => {
-                    window.location.href = data.redirect || '/dashboard';
-                }, 2000);
-            } else {
-                throw new Error(data.error || 'Upload failed');
-            }
-        })
-        .catch(error => {
-            clearInterval(progressInterval);
-            showToast(error.message || 'Upload failed. Please try again.', 'error');
-            
-            uploadProgress.classList.add('d-none');
-            uploadBtn.disabled = false;
-            uploadBtn.innerHTML = '<i class="fas fa-magic me-2"></i>Upload & Analyze';
-        });
-    }
 });
 
 // Global file select handler
@@ -1591,18 +1495,8 @@ function handleFileSelect(input) {
     
     if (file) {
         // Validate file type
-        const allowedTypes = [
-            'application/pdf',
-            'image/png', 
-            'image/jpeg', 
-            'image/jpg',
-            'image/tiff',
-            'image/tif',
-            'image/bmp'
-        ];
-        
-        if (!allowedTypes.includes(file.type)) {
-            showToast('Please select a supported file type: PDF, PNG, JPG, JPEG, TIFF, or BMP.', 'error');
+        if (file.type !== 'application/pdf') {
+            showToast('Please select a PDF file only. Other formats are not supported.', 'error');
             input.value = '';
             fileInfoCard.style.display = 'none';
             uploadBtn.disabled = true;
@@ -1626,8 +1520,7 @@ function handleFileSelect(input) {
         uploadBtn.disabled = false;
         
         // Show validation success
-        const fileType = file.type.includes('pdf') ? 'PDF' : 'Image';
-        showToast(`${fileType} file validated successfully. Ready for upload and analysis.`, 'success');
+        showToast('PDF validated successfully. Ready for upload and analysis.', 'success');
         
         // Animate upload zone
         uploadZone.style.transform = 'scale(0.98)';
@@ -2535,357 +2428,4 @@ const industryStyles = `
 // Inject styles for industry modal
 document.head.insertAdjacentHTML('beforeend', industryStyles);
 </script>
-
-<style>
-/* Comprehensive Mobile Responsive Styles for Admin Dashboard */
-
-/* Stats Cards Mobile Layout */
-@media (max-width: 992px) {
-    .row.mb-5 {
-        gap: 1rem;
-        margin-bottom: 2rem !important;
-    }
-    
-    .stats-card {
-        margin-bottom: 1rem;
-    }
-}
-
-@media (max-width: 768px) {
-    /* Container padding adjustments */
-    .container-fluid {
-        padding-left: 1rem !important;
-        padding-right: 1rem !important;
-    }
-    
-    /* Header adjustments */
-    .main-header {
-        padding: 1rem !important;
-        flex-direction: column;
-        align-items: flex-start !important;
-        gap: 1rem;
-    }
-    
-    .header-content {
-        width: 100%;
-    }
-    
-    .header-title {
-        font-size: 1.75rem !important;
-        margin-bottom: 0.5rem !important;
-    }
-    
-    .header-subtitle {
-        font-size: 0.9rem !important;
-    }
-    
-    .d-flex.align-items-center.gap-3 {
-        justify-content: space-between;
-        width: 100%;
-    }
-    
-    /* Stats cards mobile optimization */
-    .stats-card {
-        padding: 1.25rem 1rem !important;
-        margin-bottom: 1rem;
-    }
-    
-    .stats-value {
-        font-size: 1.75rem !important;
-    }
-    
-    .stats-label {
-        font-size: 0.85rem !important;
-    }
-    
-    /* Quick Actions mobile layout */
-    .row.g-3 {
-        gap: 0.75rem !important;
-    }
-    
-    .col-lg-3.col-md-6 {
-        flex: 0 0 100%;
-        max-width: 100%;
-        margin-bottom: 0.75rem;
-    }
-    
-    .btn.w-100.h-100.py-3 {
-        padding: 1rem !important;
-        text-align: center;
-        min-height: 80px;
-    }
-    
-    .btn.w-100.h-100.py-3 i {
-        font-size: 1.25rem !important;
-    }
-    
-    .btn.w-100.h-100.py-3 strong {
-        font-size: 0.95rem !important;
-        display: block !important;
-        margin: 0.5rem 0 0.25rem 0 !important;
-    }
-    
-    .btn.w-100.h-100.py-3 small {
-        font-size: 0.8rem !important;
-        opacity: 0.8 !important;
-        line-height: 1.3;
-    }
-    
-    /* Advanced Search and Filters mobile layout */
-    .glass-card.p-4 {
-        padding: 1rem !important;
-    }
-    
-    .row.g-3 .col-lg-4,
-    .row.g-3 .col-lg-2 {
-        flex: 0 0 100%;
-        max-width: 100%;
-        margin-bottom: 0.75rem;
-    }
-    
-    .form-control,
-    .form-select {
-        padding: 0.75rem !important;
-        font-size: 1rem !important;
-    }
-    
-    /* Advanced filters mobile */
-    #advancedFilters .row.g-3 .col-md-3 {
-        flex: 0 0 100%;
-        max-width: 100%;
-        margin-bottom: 1rem;
-    }
-    
-    #advancedFilters .d-flex.gap-2 {
-        flex-direction: column;
-        gap: 0.5rem !important;
-    }
-    
-    /* Documents Section mobile */
-    .d-flex.justify-content-between.align-items-center.p-4 {
-        flex-direction: column !important;
-        align-items: flex-start !important;
-        gap: 1rem;
-        padding: 1rem !important;
-    }
-    
-    .d-flex.align-items-center.gap-3 {
-        width: 100%;
-        flex-wrap: wrap;
-        gap: 1rem !important;
-    }
-    
-    .d-flex.align-items-center.gap-2 {
-        width: 100%;
-        justify-content: space-between;
-        gap: 1rem !important;
-    }
-    
-    /* Bulk actions mobile */
-    #bulkActions {
-        width: 100% !important;
-        justify-content: space-between !important;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-    }
-    
-    #bulkActions .btn-group {
-        flex-wrap: wrap;
-        gap: 0.25rem;
-    }
-    
-    #bulkActions .btn-group .btn {
-        flex: 1;
-        min-width: auto;
-        padding: 0.4rem 0.75rem !important;
-        font-size: 0.8rem !important;
-    }
-    
-    /* View toggle buttons */
-    .btn-group[role="group"] .btn {
-        padding: 0.5rem 0.75rem !important;
-    }
-    
-    /* Document cards mobile */
-    .document-item {
-        flex: 0 0 100% !important;
-        max-width: 100% !important;
-    }
-    
-    .document-card {
-        margin-bottom: 1rem;
-    }
-    
-    .document-card .p-4 {
-        padding: 1rem !important;
-    }
-    
-    .document-card h6 {
-        font-size: 0.95rem !important;
-        line-height: 1.3 !important;
-        word-break: break-word;
-    }
-    
-    .document-card .d-flex.justify-content-between {
-        flex-direction: column;
-        align-items: flex-start !important;
-        gap: 0.75rem;
-    }
-    
-    .document-card .dropdown {
-        align-self: flex-end;
-    }
-    
-    /* Dropdown menu mobile */
-    .dropdown-menu {
-        min-width: 180px !important;
-    }
-    
-    /* Modal adjustments for mobile */
-    .modal-dialog {
-        margin: 0.5rem !important;
-        max-width: calc(100vw - 1rem) !important;
-    }
-    
-    .modal-content {
-        border-radius: 0.75rem !important;
-    }
-    
-    .modal-body {
-        padding: 1.5rem 1rem !important;
-    }
-}
-
-@media (max-width: 576px) {
-    /* Ultra-mobile optimizations */
-    .container-fluid {
-        padding-left: 0.75rem !important;
-        padding-right: 0.75rem !important;
-    }
-    
-    .main-header {
-        padding: 0.75rem !important;
-    }
-    
-    .header-title {
-        font-size: 1.5rem !important;
-    }
-    
-    .header-subtitle {
-        font-size: 0.85rem !important;
-        line-height: 1.4;
-    }
-    
-    .stats-card {
-        padding: 1rem 0.75rem !important;
-    }
-    
-    .stats-value {
-        font-size: 1.5rem !important;
-    }
-    
-    .stats-label {
-        font-size: 0.8rem !important;
-    }
-    
-    .glass-card.p-4 {
-        padding: 0.75rem !important;
-    }
-    
-    .btn.w-100.h-100.py-3 {
-        padding: 0.75rem !important;
-        min-height: 70px;
-    }
-    
-    .btn.w-100.h-100.py-3 strong {
-        font-size: 0.9rem !important;
-    }
-    
-    .btn.w-100.h-100.py-3 small {
-        font-size: 0.75rem !important;
-    }
-    
-    .form-control,
-    .form-select {
-        padding: 0.625rem !important;
-        font-size: 0.95rem !important;
-    }
-    
-    .document-card .p-4 {
-        padding: 0.75rem !important;
-    }
-    
-    .document-card h6 {
-        font-size: 0.9rem !important;
-    }
-    
-    .modal-dialog {
-        margin: 0.25rem !important;
-        max-width: calc(100vw - 0.5rem) !important;
-    }
-    
-    .modal-body {
-        padding: 1rem 0.75rem !important;
-    }
-    
-    /* Touch-friendly button sizing */
-    .btn-sm {
-        min-height: 36px !important;
-        padding: 0.5rem 0.75rem !important;
-    }
-    
-    /* Checkbox sizing for touch */
-    .form-check-input {
-        transform: scale(1.2);
-        margin-right: 0.75rem;
-    }
-    
-    /* Badge adjustments */
-    .badge {
-        font-size: 0.7rem !important;
-        padding: 0.35rem 0.65rem !important;
-    }
-    
-    /* Dropdown improvements */
-    .dropdown-item {
-        padding: 0.75rem 1rem !important;
-        font-size: 0.9rem !important;
-    }
-    
-    /* Icon spacing */
-    .fas + * {
-        margin-left: 0.5rem !important;
-    }
-}
-
-/* Landscape orientation adjustments */
-@media (max-width: 768px) and (orientation: landscape) {
-    .stats-card {
-        padding: 0.75rem !important;
-    }
-    
-    .stats-value {
-        font-size: 1.25rem !important;
-    }
-    
-    .btn.w-100.h-100.py-3 {
-        min-height: 60px;
-        padding: 0.5rem !important;
-    }
-}
-
-/* Fix for iOS safe area */
-@supports (padding: max(0px)) {
-    .container-fluid {
-        padding-left: max(1rem, env(safe-area-inset-left)) !important;
-        padding-right: max(1rem, env(safe-area-inset-right)) !important;
-    }
-    
-    .main-header {
-        padding-left: max(1rem, env(safe-area-inset-left)) !important;
-        padding-right: max(1rem, env(safe-area-inset-right)) !important;
-    }
-}
-</style>
-
 {% endblock %}
