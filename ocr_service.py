@@ -394,11 +394,17 @@ def clean_extracted_text(text):
     # First detect what type of content this is
     content_type = detect_content_type(text)
     
-    # If it's structured content, interpret it
+    # Skip interpretation for financial documents - we need raw data for analysis
     if content_type != 'text':
-        interpreted = interpret_structured_content(text, content_type)
-        if interpreted != text:
-            return interpreted
+        # For financial documents, preserve raw transaction data
+        if re.search(r'\$\d+[\.,]\d{2}|\d{2}[\/\-]\d{2}[\/\-]\d{2,4}|deposit|withdrawal|payment|balance', text.lower()):
+            logger.info("Detected financial content - preserving raw data for analysis")
+            # Don't interpret, just clean minimally
+            pass
+        else:
+            interpreted = interpret_structured_content(text, content_type)
+            if interpreted != text:
+                return interpreted
     
     lines = text.split('\n')
     cleaned_lines = []
