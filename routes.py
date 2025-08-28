@@ -410,10 +410,10 @@ def bulk_upload():
                 file.seek(0)
                 
                 total_size += file_size
-                if file_size > 16 * 1024 * 1024:  # 16MB per file
+                if file_size > 50 * 1024 * 1024:  # 50MB per file
                     failed_uploads.append({
                         'filename': file.filename,
-                        'error': 'File too large (max 16MB)'
+                        'error': 'File too large (max 50MB)'
                     })
                     continue
             else:
@@ -422,9 +422,9 @@ def bulk_upload():
                     'error': 'Invalid file type'
                 })
         
-        # Check total upload size (max 100MB total)
-        if total_size > 100 * 1024 * 1024:
-            return jsonify({'success': False, 'error': 'Total upload size exceeds 100MB limit'}), 400
+        # Check total upload size (max 400MB total)
+        if total_size > 400 * 1024 * 1024:
+            return jsonify({'success': False, 'error': 'Total upload size exceeds 400MB limit'}), 400
         
         # Get optional form data
         document_type = request.form.get('document_type', 'financial')

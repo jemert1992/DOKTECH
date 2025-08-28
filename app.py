@@ -39,9 +39,13 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_pre_ping": True,
 }
 
-# File upload configuration
-app.config['MAX_CONTENT_LENGTH'] = 150 * 1024 * 1024  # 150MB max for bulk uploads
+# File upload configuration - increased for bulk uploads
+app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # 500MB max for bulk uploads
 app.config['UPLOAD_FOLDER'] = 'uploads'
+
+# Additional settings for large file handling
+app.config['MAX_FORM_MEMORY_SIZE'] = None  # No limit on form data in memory
+app.config['MAX_FORM_PARTS'] = 10000  # Allow many form parts for bulk uploads
 
 # Create upload directory if it doesn't exist
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
