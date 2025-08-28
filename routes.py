@@ -435,7 +435,7 @@ def bulk_upload():
         document_type = request.form.get('document_type', 'financial')
         password_attempts = request.form.get('passwords', '').split(',') if request.form.get('passwords') else []
         
-        # Process each valid file
+        # Process each valid file with individual session handling
         for file in files:
             if not file.filename or not allowed_file(file.filename):
                 continue
@@ -445,6 +445,9 @@ def bulk_upload():
                 continue
                 
             try:
+                # Start fresh session for each file to prevent rollback cascades
+                db.session.close()
+                
                 # Save uploaded file
                 filename = secure_filename(file.filename)
                 timestamp = str(int(time.time()))
@@ -454,21 +457,27 @@ def bulk_upload():
                 file.save(file_path)
                 file_type = get_file_type(file.filename)
                 
-                # Create document record
-                document = Document()
-                document.user_id = current_user.id
-                document.filename = unique_filename
-                document.original_filename = file.filename
-                document.file_path = file_path
-                document.processed = False
-                document.document_type = document_type
-                document.file_type = file_type
-                document.batch_id = timestamp  # Group files uploaded together
-                db.session.add(document)
-                db.session.commit()
-                
-                # Process document with password handling
-                success = process_document_with_passwords(document, file_path, password_attempts)
+                # Create document record with fresh session
+                try:
+                    document = Document()
+                    document.user_id = current_user.id
+                    document.filename = unique_filename
+                    document.original_filename = file.filename
+                    document.file_path = file_path
+                    document.processed = False
+                    document.document_type = document_type
+                    document.file_type = file_type
+                    document.batch_id = timestamp  # Group files uploaded together
+                    db.session.add(document)
+                    db.session.commit()
+                    
+                    # Process document with isolated error handling
+                    success = process_document_with_passwords(document, file_path, password_attempts)
+                    
+                except Exception as doc_error:
+                    logger.error(f"Document creation/processing error: {doc_error}")
+                    db.session.rollback()
+                    success = False
                 
                 if success:
                     successful_uploads.append({
