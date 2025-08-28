@@ -185,6 +185,9 @@
                                     <a href="{{ url_for('batch_chat', batch_id=batch.batch_id) }}" class="btn btn-sm py-2" style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-secondary); font-weight: 500;">
                                         <i class="fas fa-comments me-2"></i>Chat with All
                                     </a>
+                                    <button onclick="generateBatchReport('{{ batch.batch_id }}')" class="btn btn-sm py-2" style="background: linear-gradient(135deg, var(--warning), #d97706); color: white; border-radius: 8px; font-weight: 500; border: none;">
+                                        <i class="fas fa-file-alt me-2"></i>Financial Report
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -1373,6 +1376,60 @@ function formatFileSize(bytes) {
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Generate comprehensive batch report
+function generateBatchReport(batchId) {
+    if (!batchId) {
+        showError('Error', 'Invalid batch ID');
+        return;
+    }
+
+    // Show loading state
+    const buttonElement = event.target.closest('button');
+    const originalContent = buttonElement.innerHTML;
+    buttonElement.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Generating...';
+    buttonElement.disabled = true;
+
+    // Start report generation
+    fetch(`/api/batch/${batchId}/generate-report`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('meta[name=csrf-token]') ? document.querySelector('meta[name=csrf-token]').getAttribute('content') : ''
+        }
+    })
+    .then(response => {
+        if (response.ok) {
+            return response.blob();
+        } else {
+            return response.json().then(err => {
+                throw new Error(err.error || 'Failed to generate report');
+            });
+        }
+    })
+    .then(blob => {
+        // Create download link
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = `financial-analysis-report-${batchId.substring(0, 8)}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        
+        showSuccess('Success', 'Financial report generated and downloaded successfully!');
+    })
+    .catch(error => {
+        console.error('Error generating report:', error);
+        showError('Report Generation Failed', error.message);
+    })
+    .finally(() => {
+        // Restore button
+        buttonElement.innerHTML = originalContent;
+        buttonElement.disabled = false;
+    });
 }
 
 // Initialize bulk upload when page loads

@@ -24,6 +24,7 @@ from export_service import exporter
 from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pdf_file
 from requirement_extraction_service import extract_comprehensive_requirements
 from financial_analysis_service import FinancialAnalysisService
+from report_generator import generate_financial_analysis_pdf
 # Import auth blueprint is handled in auth.py
 from flask_login import current_user, login_required
 
@@ -2668,3 +2669,35 @@ def api_batch_question():
             'success': False,
             'error': str(e)
         }), 500
+
+@app.route('/api/batch/<batch_id>/generate-report', methods=['POST'])
+@csrf.exempt  # API endpoint with custom CSRF handling
+@login_required
+def generate_batch_report(batch_id):
+    """Generate comprehensive financial analysis report for batch"""
+    try:
+        current_app.logger.info(f"Generating comprehensive financial report for batch {batch_id}")
+        
+        # Get all documents in the batch
+        batch_documents = Document.query.filter_by(
+            user_id=current_user.id, 
+            batch_id=batch_id
+        ).all()
+        
+        if not batch_documents:
+            return jsonify({'error': 'Batch not found or no documents'}), 404
+        
+        # Generate the PDF report
+        pdf_buffer = generate_financial_analysis_pdf(batch_documents, batch_id)
+        
+        # Return PDF as downloadable file
+        return send_file(
+            pdf_buffer,
+            as_attachment=True,
+            download_name=f'financial-analysis-report-{batch_id[:8]}.pdf',
+            mimetype='application/pdf'
+        )
+        
+    except Exception as e:
+        current_app.logger.error(f"Error generating batch report: {e}")
+        return jsonify({'error': 'Failed to generate report'}), 500
