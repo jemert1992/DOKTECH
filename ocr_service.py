@@ -164,92 +164,31 @@ def extract_text_simple_fallback(pdf_path):
         return f"Failed to extract text from PDF. Error: {str(e)}"
 
 def preprocess_image_for_ocr(image):
-    """Enhanced preprocessing for driver's licenses and ID documents."""
+    """Fast OCR preprocessing optimized for speed."""
     try:
-        from PIL import ImageEnhance, ImageFilter, ImageOps
-        import numpy as np
-        from scipy import ndimage
+        from PIL import ImageEnhance, ImageFilter
         
-        # Convert to grayscale first
+        # Convert to grayscale
         if image.mode != 'L':
             image = image.convert('L')
         
-        # Convert PIL image to numpy array for advanced processing
-        img_array = np.array(image)
-        
-        # Auto-rotate/deskew for crooked documents (common with phone photos of IDs)
-        try:
-            # Simple deskewing based on text line detection
-            angles = np.arange(-15, 16, 0.5)
-            scores = []
-            
-            for angle in angles:
-                rotated = ndimage.rotate(img_array, angle, reshape=False, cval=255)
-                
-                # Calculate variance of row sums (higher variance = better alignment)
-                row_sums = np.sum(rotated < 128, axis=1)  # Count dark pixels per row
-                scores.append(np.var(row_sums))
-            
-            # Find angle with maximum variance (best text alignment)
-            best_angle = angles[np.argmax(scores)]
-            
-            if abs(best_angle) > 1:  # Only rotate if angle is significant
-                img_array = ndimage.rotate(img_array, best_angle, reshape=False, cval=255)
-                logger.info(f"Auto-corrected document rotation by {best_angle:.1f} degrees")
-        except Exception as deskew_error:
-            logger.debug(f"Deskewing failed, continuing: {deskew_error}")
-        
-        # Convert back to PIL Image
-        image = Image.fromarray(img_array)
-        
-        # Enhance for ID documents specifically
-        # 1. Stronger contrast enhancement for security features
+        # Quick contrast enhancement
         enhancer = ImageEnhance.Contrast(image)
-        image = enhancer.enhance(1.8)  # Higher contrast for IDs
+        image = enhancer.enhance(1.4)
         
-        # 2. Brightness adjustment to handle poor lighting
-        enhancer = ImageEnhance.Brightness(image)
+        # Light sharpening
+        enhancer = ImageEnhance.Sharpness(image)
         image = enhancer.enhance(1.2)
         
-        # 3. Morphological operations to clean up text
-        # Convert to binary for morphological operations
-        threshold_value = 128
-        binary_array = (np.array(image) > threshold_value).astype(np.uint8) * 255
-        
-        # Apply morphological closing to connect broken characters
-        from scipy.ndimage import binary_closing, binary_opening
-        structure = np.ones((2, 2))
-        processed_array = binary_closing(binary_array, structure=structure)
-        processed_array = binary_opening(processed_array, structure=structure)
-        
-        image = Image.fromarray((processed_array * 255).astype(np.uint8))
-        
-        # 4. Final sharpening for text clarity
-        enhancer = ImageEnhance.Sharpness(image)
-        image = enhancer.enhance(1.5)
-        
-        # 5. Noise reduction with edge preservation
+        # Simple noise reduction
         image = image.filter(ImageFilter.MedianFilter(size=3))
         
-        logger.debug("Enhanced preprocessing completed for ID document")
+        logger.debug("Fast preprocessing completed")
         return image
         
     except Exception as e:
-        logger.warning(f"Enhanced preprocessing failed, using basic: {e}")
-        # Fallback to basic preprocessing
-        try:
-            if image.mode != 'L':
-                image = image.convert('L')
-            
-            enhancer = ImageEnhance.Contrast(image)
-            image = enhancer.enhance(1.5)
-            
-            enhancer = ImageEnhance.Sharpness(image)
-            image = enhancer.enhance(1.2)
-            
-            return image
-        except:
-            return image
+        logger.warning(f"Preprocessing failed: {e}")
+        return image
 
 def detect_content_type(text):
     """Detect what type of content this text represents."""
