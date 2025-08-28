@@ -6,7 +6,7 @@ import io
 import csv
 from datetime import datetime
 from datetime import datetime
-from flask import render_template, request, jsonify, redirect, url_for, flash, session, send_file
+from flask import render_template, request, jsonify, redirect, url_for, flash, session, send_file, current_app
 from werkzeug.utils import secure_filename
 from flask import g
 from app import app, db, limiter, csrf
