@@ -711,7 +711,7 @@
                             style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; color: var(--text-secondary); font-weight: 500;">
                         Cancel
                     </button>
-                    <button type="submit" class="btn btn-primary-gradient px-4 py-2" id="uploadBtn" disabled style="border-radius: 12px; font-weight: 600;">
+                    <button type="button" class="btn btn-primary-gradient px-4 py-2" id="uploadBtn" disabled style="border-radius: 12px; font-weight: 600;">
                         <i class="fas fa-magic me-2"></i>Upload & Analyze
                     </button>
                 </div>
@@ -1429,7 +1429,21 @@ document.addEventListener('DOMContentLoaded', function() {
         handleFileSelect(e.target);
     });
     
-    // Enhanced upload form handler
+    // Upload button click handler (since we changed from submit to button)
+    uploadBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        console.log('Upload button clicked - triggering AJAX upload');
+        
+        if (!fileInput.files[0]) {
+            showToast('Please select a file before uploading.', 'warning');
+            return;
+        }
+        
+        // Trigger the upload process
+        performUpload();
+    });
+    
+    // Enhanced upload form handler (for form submission fallback)
     uploadForm.addEventListener('submit', function(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -1496,6 +1510,74 @@ document.addEventListener('DOMContentLoaded', function() {
             uploadBtn.innerHTML = '<i class="fas fa-magic me-2"></i>Upload & Analyze';
         });
     });
+    
+    // Upload function that can be called by both form submit and button click
+    function performUpload() {
+        if (!fileInput.files[0]) {
+            showToast('Please select a file before uploading.', 'warning');
+            return;
+        }
+        
+        const formData = new FormData(uploadForm);
+        
+        // Show upload progress
+        uploadProgress.classList.remove('d-none');
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+        
+        // Simulate upload progress
+        let progress = 0;
+        const progressInterval = setInterval(() => {
+            progress += Math.random() * 15;
+            if (progress > 90) progress = 90;
+            
+            progressBar.style.width = progress + '%';
+            progressPercent.textContent = Math.round(progress) + '%';
+            
+            if (progress > 25) updateProgressStep('step2', 'OCR Processing', 'success');
+            if (progress > 50) updateProgressStep('step3', 'AI Analysis', 'success');
+            if (progress > 75) updateProgressStep('step4', 'Finalizing', 'processing');
+        }, 500);
+        
+        // Submit form
+        fetch('/upload-file', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => {
+            console.log('Fetch response received:', response);
+            return response.json();
+        })
+        .then(data => {
+            console.log('JSON data received:', data);
+            clearInterval(progressInterval);
+            
+            if (data.ok) {
+                progressBar.style.width = '100%';
+                progressPercent.textContent = '100%';
+                updateProgressStep('step4', 'Complete', 'success');
+                
+                showToast('Document uploaded and processing started successfully!', 'success');
+                
+                setTimeout(() => {
+                    window.location.href = data.redirect || '/dashboard';
+                }, 2000);
+            } else {
+                throw new Error(data.error || 'Upload failed');
+            }
+        })
+        .catch(error => {
+            clearInterval(progressInterval);
+            showToast(error.message || 'Upload failed. Please try again.', 'error');
+            
+            uploadProgress.classList.add('d-none');
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = '<i class="fas fa-magic me-2"></i>Upload & Analyze';
+        });
+    }
 });
 
 // Global file select handler
