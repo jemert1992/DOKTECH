@@ -1436,7 +1436,7 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('Modal form submission prevented - using AJAX');
         
         if (!fileInput.files[0]) {
-            showToast('Please select a PDF file before uploading.', 'warning');
+            showToast('Please select a file before uploading.', 'warning');
             return;
         }
         
@@ -1509,8 +1509,18 @@ function handleFileSelect(input) {
     
     if (file) {
         // Validate file type
-        if (file.type !== 'application/pdf') {
-            showToast('Please select a PDF file only. Other formats are not supported.', 'error');
+        const allowedTypes = [
+            'application/pdf',
+            'image/png', 
+            'image/jpeg', 
+            'image/jpg',
+            'image/tiff',
+            'image/tif',
+            'image/bmp'
+        ];
+        
+        if (!allowedTypes.includes(file.type)) {
+            showToast('Please select a supported file type: PDF, PNG, JPG, JPEG, TIFF, or BMP.', 'error');
             input.value = '';
             fileInfoCard.style.display = 'none';
             uploadBtn.disabled = true;
@@ -1534,7 +1544,8 @@ function handleFileSelect(input) {
         uploadBtn.disabled = false;
         
         // Show validation success
-        showToast('PDF validated successfully. Ready for upload and analysis.', 'success');
+        const fileType = file.type.includes('pdf') ? 'PDF' : 'Image';
+        showToast(`${fileType} file validated successfully. Ready for upload and analysis.`, 'success');
         
         // Animate upload zone
         uploadZone.style.transform = 'scale(0.98)';
