@@ -242,7 +242,10 @@ async function sendMessage() {
     try {
         const response = await fetch('/api/batch-question', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            },
             body: JSON.stringify({
                 batch_id: batchId,
                 session_id: sessionId,
@@ -258,7 +261,9 @@ async function sendMessage() {
         if (result.success) {
             addMessage('ai', result.answer);
         } else {
-            addMessage('ai', `Sorry, I encountered an error: ${result.error}`);
+            // Handle error message properly - could be string or object
+            const errorMessage = typeof result.error === 'string' ? result.error : JSON.stringify(result.error);
+            addMessage('ai', `Sorry, I encountered an error: ${errorMessage}`);
         }
         
     } catch (error) {

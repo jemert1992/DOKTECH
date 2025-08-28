@@ -2512,5 +2512,8 @@ def api_batch_question():
         })
         
     except Exception as e:
-        logger.error(f"Batch question API error: {e}")
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Error processing batch question: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
