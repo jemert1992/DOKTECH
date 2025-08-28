@@ -2331,7 +2331,7 @@ def create_loan_package_api(document_id):
 # ========================= BATCH ANALYSIS ROUTES =========================
 
 @app.route('/batch-analysis/<batch_id>')
-@require_login
+@login_required
 def batch_analysis(batch_id):
     """View and analyze all documents in a batch collectively."""
     try:
@@ -2373,7 +2373,7 @@ def batch_analysis(batch_id):
         return redirect(url_for('dashboard'))
 
 @app.route('/batch-chat/<batch_id>')
-@require_login
+@login_required
 def batch_chat(batch_id):
     """Chat interface for analyzing entire document batch."""
     try:
@@ -2423,7 +2423,7 @@ def batch_chat(batch_id):
         return redirect(url_for('dashboard'))
 
 @app.route('/api/batch-question', methods=['POST'])
-@require_login 
+@login_required 
 @limiter.limit("30 per minute")
 def api_batch_question():
     """Answer questions about an entire document batch."""

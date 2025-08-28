@@ -1140,12 +1140,12 @@ async function submitBulkUpload() {
             
             showSuccess('Upload Complete', successMessage);
             
-            // Close modal and refresh page after short delay
-            setTimeout(() => {
-                const modal = bootstrap.Modal.getInstance(document.getElementById('bulkUploadModal'));
-                modal.hide();
-                location.reload();
-            }, 3000);
+            // Don't auto-close, let user decide when to close
+            // Remove the auto-reload timeout to prevent interrupting batch analysis
+            
+            // Enable close button after success
+            const closeBtn = document.querySelector('#bulkUploadModal .btn-close');
+            if (closeBtn) closeBtn.disabled = false;
             
         } else {
             updateProgress(0, 'Upload Failed');
@@ -1256,11 +1256,25 @@ function updateProgress(percentage, statusText) {
     const progressBar = document.getElementById('bulkProgressBar');
     const progressPercent = document.getElementById('bulkProgressPercent');
     
-    progressBar.style.width = percentage + '%';
-    progressPercent.textContent = Math.round(percentage) + '%';
+    if (progressBar && progressPercent) {
+        progressBar.style.width = percentage + '%';
+        progressPercent.textContent = Math.round(percentage) + '%';
+        
+        // Update progress bar color based on completion
+        if (percentage >= 100) {
+            progressBar.className = 'progress-bar bg-success';
+        } else if (percentage >= 95) {
+            progressBar.className = 'progress-bar bg-warning';
+        } else {
+            progressBar.className = 'progress-bar bg-info';
+        }
+    }
     
-    if (statusText && currentFileStage) {
-        document.getElementById('currentFileStage').textContent = statusText;
+    if (statusText) {
+        const stageElement = document.getElementById('currentFileStage');
+        if (stageElement) {
+            stageElement.textContent = statusText;
+        }
     }
 }
 
