@@ -2796,3 +2796,58 @@ def compile_financial_report_data(documents, batch_id):
         'document_analyses': document_analyses,
         'generated_date': datetime.now().strftime('%B %d, %Y at %I:%M %p')
     }
+
+@app.route('/api/batch/<batch_id>/trigger-financial-analysis', methods=['POST'])
+@csrf.exempt
+@login_required
+def trigger_batch_financial_analysis(batch_id):
+    """Trigger financial analysis for all documents in batch that are missing it"""
+    try:
+        current_app.logger.info(f"Triggering financial analysis for batch {batch_id}")
+        
+        # Get documents without financial analysis
+        documents_needing_analysis = Document.query.filter_by(
+            user_id=current_user.id,
+            batch_id=batch_id
+        ).filter(
+            Document.financial_analysis_result.is_(None)
+        ).all()
+        
+        if not documents_needing_analysis:
+            return jsonify({'message': 'All documents already have financial analysis', 'count': 0})
+        
+        processed_count = 0
+        for document in documents_needing_analysis:
+            try:
+                if document.extracted_text and len(document.extracted_text.strip()) > 100:
+                    # Run financial analysis
+                    current_app.logger.info(f"Running financial analysis for {document.original_filename}")
+                    
+                    analysis_result = financial_analyzer.analyze_document(
+                        document.extracted_text,
+                        document.original_filename
+                    )
+                    
+                    # Save result
+                    document.financial_analysis_result = json.dumps(analysis_result)
+                    processed_count += 1
+                    
+                    current_app.logger.info(f"Financial analysis completed for {document.original_filename}")
+                else:
+                    current_app.logger.warning(f"Insufficient text for analysis: {document.original_filename}")
+                    
+            except Exception as e:
+                current_app.logger.error(f"Error analyzing {document.original_filename}: {e}")
+                continue
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': f'Financial analysis triggered for {processed_count} documents',
+            'processed_count': processed_count,
+            'total_documents': len(documents_needing_analysis)
+        })
+        
+    except Exception as e:
+        current_app.logger.error(f"Error triggering financial analysis: {e}")
+        return jsonify({'error': 'Failed to trigger financial analysis'}), 500
