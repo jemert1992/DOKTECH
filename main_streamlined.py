@@ -353,13 +353,14 @@ def upload_file():
             "filename": file.filename,
             "processed": False,  # Start as processing
             "created_at": datetime.now().isoformat(),
-            "document_type": "Auto-Detect",
+            "document_type": "Auto-Detect", 
             "status": "Processing",
             "sections": [],
             "extraction_count": 0,
             "confidence_score": 0,
             "file_size": file_size,
-            "upload_progress": 100
+            "upload_progress": 100,
+            "upload_time": datetime.now().timestamp()  # Track when uploaded
         }
         
         session['uploaded_documents'].append(new_document)
