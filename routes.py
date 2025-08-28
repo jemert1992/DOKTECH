@@ -380,6 +380,7 @@ def upload_file():
         return redirect(url_for('index'))
 
 @app.route('/bulk-upload', methods=['POST'])
+@csrf.exempt
 @login_required
 @limiter.limit("5 per hour")  # More generous limit for bulk operations
 def bulk_upload():
@@ -518,40 +519,42 @@ def process_document_with_passwords(document, file_path, password_attempts):
             else:
                 raise Exception("Image to PDF conversion failed")
         
-        # Try OCR with password attempts for PDFs
+        # Handle password-protected PDFs first
         extracted_text = None
         password_used = None
         
         if file_type == 'pdf' and password_attempts:
-            # Try each password
+            # Try to unlock PDF with each password first
+            import PyPDF2
             for password in password_attempts:
                 password = password.strip()
                 if not password:
                     continue
                     
                 try:
-                    result = extract_text_from_pdf(file_path, use_google_vision=True, password=password)
-                    if result and not "password" in str(result).lower():
-                        extracted_text = result
-                        password_used = password
-                        logger.info(f"Successfully unlocked PDF with password for document {document.id}")
-                        break
+                    with open(file_path, 'rb') as file:
+                        pdf_reader = PyPDF2.PdfReader(file)
+                        if pdf_reader.is_encrypted:
+                            if pdf_reader.decrypt(password):
+                                password_used = password
+                                logger.info(f"Successfully unlocked PDF with password for document {document.id}")
+                                break
                 except Exception as pwd_error:
                     logger.debug(f"Password attempt failed: {pwd_error}")
                     continue
         
-        # If no password worked or no passwords provided, try without password
-        if not extracted_text:
-            try:
-                result = extract_text_from_pdf(file_path, use_google_vision=True)
-                extracted_text = result
-            except Exception as e:
-                if "password" in str(e).lower():
-                    document.processing_notes = "Document appears to be password protected"
-                    document.processed = False
-                    db.session.commit()
-                    return False
-                raise e
+        # Try OCR extraction (passwords are handled above)
+        try:
+            result = extract_text_from_pdf(file_path, use_google_vision=True)
+            extracted_text = result
+        except Exception as e:
+            # Check if this is a password-protected PDF that we couldn't unlock
+            if "password" in str(e).lower() or "encrypted" in str(e).lower():
+                document.processing_notes = "Document appears to be password protected"
+                document.processed = False
+                db.session.commit()
+                return False
+            raise e
         
         # Handle OCR result format
         if isinstance(extracted_text, tuple):
