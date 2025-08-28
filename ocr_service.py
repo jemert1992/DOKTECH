@@ -29,32 +29,40 @@ except Exception as e:
             logger.info(f"Using tesseract at: {path}")
             break
 
-def extract_text_from_pdf(pdf_path, use_google_vision=True):
+def extract_text_from_pdf(pdf_path, use_google_vision=True, fast_mode=False):
     """Extract text from PDF using enhanced OCR with intelligent document recognition."""
     try:
         logger.info(f"Starting enhanced OCR processing for: {pdf_path}")
         
-        # Initial conversion for document classification
-        logger.info("Analyzing document for type classification...")
-        preview_images = convert_from_path(pdf_path, dpi=150, last_page=3)  # First 3 pages for classification
-        
-        # Quick text extraction for classification
-        classification_text = ""
-        for img in preview_images[:2]:  # Use first 2 pages for classification
-            try:
-                quick_text = pytesseract.image_to_string(img, lang='eng', timeout=10, config='--psm 3')
-                classification_text += quick_text + "\n"
-            except Exception as e:
-                logger.warning(f"Quick text extraction failed: {e}")
-                continue
-        
-        # Classify document type
-        document_type, classification_confidence = document_intelligence.classify_document(classification_text)
-        logger.info(f"Document classified as: {document_type.value} (confidence: {classification_confidence:.2f})")
-        
-        # Get optimal OCR configuration for this document type
-        ocr_config = document_intelligence.get_ocr_configuration(document_type)
-        optimal_dpi = ocr_config.get('dpi', 200)
+        # Document classification and optimization (skip in fast mode)
+        if fast_mode:
+            logger.info("Fast mode: Using standard processing")
+            document_type = DocumentType.UNKNOWN
+            classification_confidence = 0.0
+            optimal_dpi = 150  # Lower DPI for speed
+            ocr_config = {'dpi': 150}
+        else:
+            # Initial conversion for document classification
+            logger.info("Analyzing document for type classification...")
+            preview_images = convert_from_path(pdf_path, dpi=150, last_page=3)  # First 3 pages for classification
+            
+            # Quick text extraction for classification
+            classification_text = ""
+            for img in preview_images[:2]:  # Use first 2 pages for classification
+                try:
+                    quick_text = pytesseract.image_to_string(img, lang='eng', timeout=10, config='--psm 3')
+                    classification_text += quick_text + "\n"
+                except Exception as e:
+                    logger.warning(f"Quick text extraction failed: {e}")
+                    continue
+            
+            # Classify document type
+            document_type, classification_confidence = document_intelligence.classify_document(classification_text)
+            logger.info(f"Document classified as: {document_type.value} (confidence: {classification_confidence:.2f})")
+            
+            # Get optimal OCR configuration for this document type
+            ocr_config = document_intelligence.get_ocr_configuration(document_type)
+            optimal_dpi = ocr_config.get('dpi', 200)
         
         # Convert PDF to images with document-specific settings
         logger.info(f"Converting PDF with optimized DPI ({optimal_dpi}) for {document_type.value}...")
@@ -149,8 +157,8 @@ def extract_text_from_pdf(pdf_path, use_google_vision=True):
         if len(images) > 0:
             document_analysis['total_confidence'] = document_analysis['total_confidence'] / len(images)
         
-        # Extract structured fields based on document type
-        if document_type != DocumentType.UNKNOWN and full_text.strip():
+        # Extract structured fields based on document type (skip in fast mode)
+        if not fast_mode and document_type != DocumentType.UNKNOWN and full_text.strip():
             logger.info(f"Extracting structured fields for {document_type.value}...")
             try:
                 extracted_fields = document_intelligence.extract_document_fields(document_type, full_text)
@@ -159,6 +167,8 @@ def extract_text_from_pdf(pdf_path, use_google_vision=True):
             except Exception as field_error:
                 logger.warning(f"Field extraction failed: {field_error}")
                 document_analysis['extracted_fields'] = {}
+        else:
+            document_analysis['extracted_fields'] = {}
         
         logger.info(f"Enhanced OCR completed. Extracted {len(full_text)} characters with {document_analysis['total_confidence']:.2f} average confidence")
         logger.info(f"Document classified as: {document_analysis['document_type']} (confidence: {classification_confidence:.2f})")

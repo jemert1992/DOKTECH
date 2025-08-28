@@ -252,8 +252,9 @@ def upload_file():
                         else:
                             raise Exception("Image to PDF conversion failed")
                     
-                    # Extract text using enhanced OCR with Google Vision
-                    result = extract_text_from_pdf(file_path, use_google_vision=True)
+                    # Extract text using enhanced OCR - use fast mode for batch processing
+                    batch_mode = len(files) > 5  # Fast mode if more than 5 files
+                    result = extract_text_from_pdf(file_path, use_google_vision=True, fast_mode=batch_mode)
                     
                     # Handle both old and new return formats
                     if isinstance(result, tuple):
@@ -278,10 +279,11 @@ def upload_file():
                 
                 db.session.commit()
                 
-                # Automatically extract lender requirements from first 5 pages with enhanced analysis
-                try:
-                    logger.info(f"Automatically extracting lender requirements for document {document.id}")
-                    requirements_result = extract_comprehensive_requirements(extracted_text)
+                # Automatically extract lender requirements (skip in batch mode for speed)
+                if not batch_mode:
+                    try:
+                        logger.info(f"Automatically extracting lender requirements for document {document.id}")
+                        requirements_result = extract_comprehensive_requirements(extracted_text)
                     
                     if requirements_result and requirements_result.get('found_requirements'):
                         requirements_list = requirements_result.get('requirements', [])
