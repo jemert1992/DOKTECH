@@ -74,9 +74,9 @@ class Document(db.Model):
     dna_created_at = db.Column(db.DateTime)
     dna_updated_at = db.Column(db.DateTime)
     
-    # Async processing fields
+    # Processing fields
     processing_status = db.Column(db.String(50), default='pending')  # pending, queued, processing, completed, failed
-    processing_task_id = db.Column(db.String(255))  # Celery task ID
+    processing_task_id = db.Column(db.String(255), nullable=True)  # Celery task ID
     processing_started_at = db.Column(db.DateTime)
     processing_completed_at = db.Column(db.DateTime)
     processing_time_seconds = db.Column(db.Float)
