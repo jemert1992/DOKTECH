@@ -29,17 +29,14 @@ except Exception as e:
             logger.info(f"Using tesseract at: {path}")
             break
 
-def extract_text_from_pdf(pdf_path, use_google_vision=True, fast_mode=False):
-    """Extract text from PDF - simplified to get actual readable content."""
+def extract_text_from_pdf(pdf_path):
+    """Extract text from PDF using reliable OCR for bank statements."""
     try:
         logger.info(f"Starting OCR processing for: {pdf_path}")
         
-        # Skip all the classification nonsense - just extract text properly
-        logger.info("Converting PDF to high-resolution images for OCR...")
-        
-        # Use high DPI for bank statements to capture small text
-        images = convert_from_path(pdf_path, dpi=300, fmt='jpeg')
-        logger.info(f"Converted PDF to {len(images)} images at 300 DPI")
+        # Convert PDF with optimal settings for bank statements
+        images = convert_from_path(pdf_path, dpi=200, fmt='jpeg')
+        logger.info(f"Converted PDF to {len(images)} images")
         
         extracted_text = []
         
@@ -47,42 +44,15 @@ def extract_text_from_pdf(pdf_path, use_google_vision=True, fast_mode=False):
             logger.info(f"Processing page {i+1}/{len(images)}")
             
             try:
-                # Convert image to RGB for processing
+                # Simple, reliable image processing
                 processed_image = image.convert('RGB')
                 
-                page_text = ""
-                
-                # Try Google Vision API first (much better for financial documents)
-                if use_google_vision:
-                    try:
-                        # Convert PIL image to bytes for Google Vision
-                        img_byte_arr = io.BytesIO()
-                        processed_image.save(img_byte_arr, format='PNG', optimize=True)
-                        img_bytes = img_byte_arr.getvalue()
-                        
-                        # Use Google Vision for OCR
-                        vision_result = vision_service.analyze_document_advanced(img_bytes)
-                        
-                        if vision_result and vision_result.get('text'):
-                            page_text = vision_result['text']
-                            logger.info(f"Google Vision extracted {len(page_text)} characters from page {i+1}")
-                        else:
-                            logger.warning(f"Google Vision returned empty result for page {i+1}")
-                            use_google_vision = False  # Fallback to Tesseract for remaining pages
-                            
-                    except Exception as vision_error:
-                        logger.warning(f"Google Vision failed for page {i+1}: {vision_error}")
-                        use_google_vision = False  # Fallback to Tesseract
-                
-                # Fallback to Tesseract if Google Vision failed
-                if not page_text:
-                    text = pytesseract.image_to_string(
-                        processed_image, 
-                        lang='eng',
-                        timeout=60,  # Generous timeout
-                        config='--psm 6 --oem 3 -c tessedit_char_whitelist=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .,()-/$#:;'
-                    )
-                    page_text = text
+                # Use proven OCR settings that actually work
+                page_text = pytesseract.image_to_string(
+                    processed_image, 
+                    lang='eng',
+                    timeout=25
+                )
                 
                 if page_text and page_text.strip():
                     # Minimal cleaning - preserve financial data structure

@@ -2821,8 +2821,8 @@ def reprocess_batch_ocr(batch_id):
                 try:
                     current_app.logger.info(f"Reprocessing OCR for {document.original_filename}")
                     
-                    # Re-extract text with improved OCR (not fast mode)
-                    extracted_text = extract_text_from_pdf(document.file_path, fast_mode=False)
+                    # Re-extract text with improved OCR 
+                    extracted_text = extract_text_from_pdf(document.file_path)
                     
                     if extracted_text and len(extracted_text.strip()) > 50:
                         document.extracted_text = extracted_text
