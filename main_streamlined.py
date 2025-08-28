@@ -264,8 +264,8 @@ def documents_page():
             
     except Exception as e:
         print(f"Documents database error: {e}")
-        # Fallback to empty list if database error
-        all_documents = []
+        # Fallback to session documents if database error
+        all_documents = session.get('uploaded_documents', [])
     
     try:
         # Handle search/filter parameters
