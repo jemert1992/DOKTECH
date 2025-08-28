@@ -257,9 +257,8 @@ def upload_file():
                         else:
                             raise Exception("Image to PDF conversion failed")
                     
-                    # Extract text using enhanced OCR - use fast mode for batch processing
-                    batch_mode = len(files) > 5  # Fast mode if more than 5 files
-                    result = extract_text_from_pdf(file_path, use_google_vision=True, fast_mode=batch_mode)
+                    # Extract text using enhanced OCR
+                    result = extract_text_from_pdf(file_path)
                     
                     # Handle both old and new return formats
                     if isinstance(result, tuple):
@@ -576,9 +575,9 @@ def process_document_with_passwords(document, file_path, password_attempts, fast
                     logger.debug(f"Password attempt failed: {pwd_error}")
                     continue
         
-        # Try OCR extraction (passwords are handled above) - use fast mode if specified
+        # Try OCR extraction (passwords are handled above)
         try:
-            result = extract_text_from_pdf(file_path, use_google_vision=True, fast_mode=fast_mode)
+            result = extract_text_from_pdf(file_path)
             extracted_text = result
         except Exception as e:
             # Check if this is a password-protected PDF that we couldn't unlock
