@@ -89,6 +89,10 @@ def dashboard():
     # Only show current user's documents
     documents = Document.query.filter_by(user_id=current_user.id).order_by(Document.upload_date.desc()).all()
     
+    # Get user's document batches (groups of documents uploaded together) 
+    from sqlalchemy import func
+    batches = db.session.query(Document.batch_id, func.count(Document.id).label('document_count'), func.max(Document.upload_date).label('latest_upload')).filter_by(user_id=current_user.id).group_by(Document.batch_id).order_by(func.max(Document.upload_date).desc()).limit(10).all()
+    
     # Calculate statistics for current user
     stats = {
         'total_documents': len(documents),
@@ -98,7 +102,7 @@ def dashboard():
         'lender_requirements': LenderRequirement.query.join(Document).filter(Document.user_id == current_user.id).count()
     }
     
-    return render_template('dashboard.html', documents=documents, stats=stats, user=current_user)
+    return render_template('dashboard.html', documents=documents, batches=batches, stats=stats, user=current_user)
 
 @app.route('/documents')
 @login_required
