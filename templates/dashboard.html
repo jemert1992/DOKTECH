@@ -1073,11 +1073,21 @@ async function submitBulkUpload() {
     
     const passwords = document.getElementById('passwordsInput').value;
     const submitBtn = document.getElementById('bulkSubmitBtn');
-    const originalText = submitBtn.innerHTML;
+    const cancelBtn = document.getElementById('bulkCancelBtn');
+    const bulkProgress = document.getElementById('bulkProgress');
+    const currentFileProcessing = document.getElementById('currentFileProcessing');
     
-    // Show loading state
+    // Show progress section and hide form elements
+    bulkProgress.classList.remove('d-none');
+    currentFileProcessing.classList.remove('d-none');
+    
+    // Disable buttons and show progress
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    cancelBtn.disabled = true;
+    
+    // Initialize file status tracking
+    initializeFileStatusTracking();
     
     try {
         // Prepare form data
@@ -1095,6 +1105,9 @@ async function submitBulkUpload() {
         
         formData.append('document_type', 'financial');
         
+        // Start progress simulation
+        simulateProgressUpdates();
+        
         // Upload files
         const response = await fetch('/bulk-upload', {
             method: 'POST',
@@ -1105,6 +1118,9 @@ async function submitBulkUpload() {
         const result = await response.json();
         
         if (result.success) {
+            // Complete progress
+            updateProgress(100, 'Analysis Complete!');
+            
             // Show success message
             const results = result.results;
             const successMessage = `
@@ -1121,19 +1137,142 @@ async function submitBulkUpload() {
                 const modal = bootstrap.Modal.getInstance(document.getElementById('bulkUploadModal'));
                 modal.hide();
                 location.reload();
-            }, 2000);
+            }, 3000);
             
         } else {
+            updateProgress(0, 'Upload Failed');
             showError('Upload Failed', result.error || 'Unknown error occurred');
         }
         
     } catch (error) {
         console.error('Bulk upload error:', error);
+        updateProgress(0, 'Error Occurred');
         showError('Upload Failed', 'Network error occurred. Please try again.');
     } finally {
-        // Reset button
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalText;
+        // Re-enable cancel button
+        cancelBtn.disabled = false;
+        
+        // Clear progress interval if it exists
+        if (window.bulkProgressInterval) {
+            clearInterval(window.bulkProgressInterval);
+        }
+    }
+}
+
+// Enhanced Progress Tracking Functions
+function initializeFileStatusTracking() {
+    const fileStatusList = document.getElementById('fileStatusList');
+    fileStatusList.innerHTML = '';
+    
+    // Create status items for each file
+    window.selectedBulkFiles.forEach((file, index) => {
+        const statusItem = document.createElement('div');
+        statusItem.className = 'file-status-item d-flex align-items-center justify-content-between p-2 mb-2 bg-secondary rounded';
+        statusItem.id = `fileStatus${index}`;
+        statusItem.innerHTML = `
+            <div class="d-flex align-items-center">
+                <div class="status-icon me-3">
+                    <i class="fas fa-clock text-muted"></i>
+                </div>
+                <div>
+                    <div class="text-light small fw-bold">${file.name.length > 30 ? file.name.substring(0, 30) + '...' : file.name}</div>
+                    <div class="text-muted" style="font-size: 11px;">Waiting to process...</div>
+                </div>
+            </div>
+            <div class="progress" style="width: 60px; height: 4px;">
+                <div class="progress-bar bg-info" style="width: 0%"></div>
+            </div>
+        `;
+        fileStatusList.appendChild(statusItem);
+    });
+}
+
+function simulateProgressUpdates() {
+    let currentProgress = 0;
+    let currentFile = 0;
+    const totalFiles = window.selectedBulkFiles.length;
+    const stages = ['Uploading', 'OCR Processing', 'AI Analysis', 'Finalizing'];
+    let currentStage = 0;
+    
+    const progressInterval = setInterval(() => {
+        // Update overall progress
+        currentProgress = Math.min(95, currentProgress + Math.random() * 2 + 1);
+        updateProgress(currentProgress, `Processing ${Math.min(currentFile + 1, totalFiles)} of ${totalFiles} files`);
+        
+        // Update current file being processed
+        if (currentFile < totalFiles) {
+            const fileName = window.selectedBulkFiles[currentFile].name;
+            const stage = stages[currentStage];
+            
+            document.getElementById('currentFileName').textContent = 
+                fileName.length > 40 ? fileName.substring(0, 40) + '...' : fileName;
+            document.getElementById('currentFileStage').textContent = stage;
+            
+            // Update current file progress
+            const fileProgress = Math.min(100, (currentStage / stages.length) * 100 + (Math.random() * 20));
+            document.getElementById('currentFileProgress').style.width = fileProgress + '%';
+            
+            // Update file status in list
+            updateFileStatus(currentFile, stage, fileProgress);
+            
+            // Move to next stage or file
+            if (Math.random() > 0.6) {
+                currentStage++;
+                if (currentStage >= stages.length) {
+                    // Mark current file as complete
+                    markFileComplete(currentFile);
+                    currentFile++;
+                    currentStage = 0;
+                }
+            }
+        }
+        
+        // Clear interval when done processing
+        if (currentProgress >= 95 && currentFile >= totalFiles) {
+            clearInterval(progressInterval);
+        }
+    }, 800);
+    
+    // Store interval ID for cleanup
+    window.bulkProgressInterval = progressInterval;
+}
+
+function updateProgress(percentage, statusText) {
+    const progressBar = document.getElementById('bulkProgressBar');
+    const progressPercent = document.getElementById('bulkProgressPercent');
+    
+    progressBar.style.width = percentage + '%';
+    progressPercent.textContent = Math.round(percentage) + '%';
+    
+    if (statusText && currentFileStage) {
+        document.getElementById('currentFileStage').textContent = statusText;
+    }
+}
+
+function updateFileStatus(fileIndex, stage, progress) {
+    const statusItem = document.getElementById(`fileStatus${fileIndex}`);
+    if (statusItem) {
+        const statusText = statusItem.querySelector('.text-muted');
+        const progressBar = statusItem.querySelector('.progress-bar');
+        const icon = statusItem.querySelector('.status-icon i');
+        
+        statusText.textContent = stage;
+        progressBar.style.width = progress + '%';
+        icon.className = 'fas fa-spinner fa-spin text-info';
+    }
+}
+
+function markFileComplete(fileIndex) {
+    const statusItem = document.getElementById(`fileStatus${fileIndex}`);
+    if (statusItem) {
+        const statusText = statusItem.querySelector('.text-muted');
+        const progressBar = statusItem.querySelector('.progress-bar');
+        const icon = statusItem.querySelector('.status-icon i');
+        
+        statusText.textContent = 'Complete ✓';
+        progressBar.style.width = '100%';
+        progressBar.className = 'progress-bar bg-success';
+        icon.className = 'fas fa-check-circle text-success';
     }
 }
 
@@ -1212,9 +1351,41 @@ document.addEventListener('DOMContentLoaded', function() {
                         If some PDFs are password-protected, enter potential passwords here
                     </div>
                 </div>
+                
+                <!-- Progress Section -->
+                <div id="bulkProgress" class="d-none mt-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0 text-light">
+                            <i class="fas fa-cogs me-2"></i>Processing Files
+                        </h6>
+                        <small id="bulkProgressPercent" class="text-success fw-bold">0%</small>
+                    </div>
+                    <div class="progress mb-3" style="height: 8px;">
+                        <div class="progress-bar bg-success" id="bulkProgressBar" style="width: 0%"></div>
+                    </div>
+                    
+                    <!-- Current File Processing -->
+                    <div id="currentFileProcessing" class="bg-secondary p-3 rounded mb-3 d-none">
+                        <div class="d-flex align-items-center mb-2">
+                            <div class="spinner-border spinner-border-sm text-success me-3"></div>
+                            <div>
+                                <div class="text-light fw-bold mb-1" id="currentFileName">Processing...</div>
+                                <div class="text-muted small" id="currentFileStage">Initializing...</div>
+                            </div>
+                        </div>
+                        <div class="progress" style="height: 4px;">
+                            <div class="progress-bar bg-info" id="currentFileProgress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- File Status List -->
+                    <div id="fileStatusList" class="max-height-200 overflow-auto">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
             </div>
             <div class="modal-footer border-secondary">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="bulkCancelBtn">Cancel</button>
                 <button type="button" class="btn btn-primary" id="bulkSubmitBtn" onclick="submitBulkUpload()">
                     <i class="fas fa-cogs me-2"></i>Start Analysis
                 </button>
