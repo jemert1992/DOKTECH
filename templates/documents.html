@@ -3,452 +3,104 @@
 {% block title %}Documents - DOKTECH{% endblock %}
 
 {% block content %}
-<div class="main-content">
-    <div class="content-header">
-        <h1 class="content-title">
-            <i class="fas fa-file-alt"></i>
-            Your Documents
-        </h1>
-        <p class="content-subtitle">
-            Manage and analyze your uploaded documents
-            {% if filtered_count != total_count %}
-                <span class="filter-status">(Showing {{ filtered_count }} of {{ total_count }} documents)</span>
-            {% elif total_count > 0 %}
-                <span class="total-count">({{ total_count }} documents)</span>
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>Your Documents</h2>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadModal">
+                    <i class="fas fa-plus me-2"></i>Upload Document
+                </button>
+            </div>
+            
+            {% if documents %}
+            <div class="row">
+                {% for doc in documents %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ doc.original_filename or doc.filename }}</h5>
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    Uploaded: {{ doc.upload_date.strftime('%Y-%m-%d %H:%M') }}<br>
+                                    Type: {{ doc.document_type or 'Unknown' }}<br>
+                                    Pages: {{ doc.page_count or 'N/A' }}<br>
+                                    Status: 
+                                    {% if doc.processed %}
+                                        <span class="badge bg-success">Processed</span>
+                                    {% else %}
+                                        <span class="badge bg-warning">Processing...</span>
+                                    {% endif %}
+                                </small>
+                            </p>
+                            {% if doc.description %}
+                            <p class="card-text">{{ doc.description[:100] }}{% if doc.description|length > 100 %}...{% endif %}</p>
+                            {% endif %}
+                        </div>
+                        <div class="card-footer">
+                            <a href="{{ url_for('document_detail', document_id=doc.id) }}" class="btn btn-primary btn-sm">
+                                <i class="fas fa-eye me-1"></i>View
+                            </a>
+                            {% if doc.processed %}
+                            <a href="{{ url_for('chat_interface', document_id=doc.id) }}" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-comments me-1"></i>Chat
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-file-upload fa-4x text-muted mb-3"></i>
+                <h4>No Documents Yet</h4>
+                <p class="text-muted">Upload your first document to get started with AI-powered analysis.</p>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadModal">
+                    <i class="fas fa-plus me-2"></i>Upload Your First Document
+                </button>
+            </div>
             {% endif %}
-        </p>
-        <div class="header-actions">
-            <a href="/upload" class="btn btn-primary">
-                <i class="fas fa-upload me-2"></i>Upload Documents
-            </a>
         </div>
     </div>
+</div>
 
-    <!-- Filters Section -->
-    <div class="filters-section mb-4">
-        <div class="filter-card">
-            <form method="GET" class="filter-form">
-                <div class="filter-row">
-                    <div class="filter-group">
-                        <label>Search Documents</label>
-                        <input type="text" name="search" value="{{ search_query or '' }}" 
-                               placeholder="Search by filename or type..." class="form-control">
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Upload Document</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="file" class="form-label">Choose PDF File</label>
+                        <input type="file" class="form-control" id="file" name="file" accept=".pdf" required>
                     </div>
-                    <div class="filter-group">
-                        <label>Status</label>
-                        <select name="status" class="form-control">
-                            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Status</option>
-                            <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
-                            <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>Processing</option>
-                            <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed</option>
+                    <div class="mb-3">
+                        <label for="document_type" class="form-label">Document Type</label>
+                        <select class="form-select" id="document_type" name="document_type">
+                            <option value="">Auto-detect</option>
+                            <option value="title">Title Document</option>
+                            <option value="lender">Lender Requirements</option>
+                            <option value="loan">Loan Document</option>
+                            <option value="real_estate">Real Estate Contract</option>
                         </select>
                     </div>
-                    <div class="filter-group">
-                        <label>Document Type</label>
-                        <select name="type" class="form-control">
-                            <option value="all" {% if document_type_filter == 'all' %}selected{% endif %}>All Types</option>
-                            <option value="loan package" {% if document_type_filter == 'loan package' %}selected{% endif %}>Loan Package</option>
-                            <option value="appraisal report" {% if document_type_filter == 'appraisal report' %}selected{% endif %}>Appraisal Report</option>
-                            <option value="title report" {% if document_type_filter == 'title report' %}selected{% endif %}>Title Report</option>
-                            <option value="auto-detect" {% if document_type_filter == 'auto-detect' %}selected{% endif %}>Auto-Detect</option>
-                        </select>
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description (Optional)</label>
+                        <textarea class="form-control" id="description" name="description" rows="3"></textarea>
                     </div>
-                    <div class="filter-actions">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-filter"></i> Apply Filters
-                        </button>
-                        <a href="/documents" class="btn btn-secondary">
-                            <i class="fas fa-times"></i> Clear
-                        </a>
-                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Upload & Process</button>
                 </div>
             </form>
         </div>
     </div>
-
-    <!-- Documents Table -->
-    {% if documents %}
-    <div class="data-table-container">
-        <div class="table-header">
-            <h3>Documents ({{ filtered_count }})</h3>
-            <div class="table-actions">
-                <button class="btn btn-secondary btn-sm" onclick="refreshDocuments()">
-                    <i class="fas fa-sync-alt"></i> Refresh
-                </button>
-                <div class="view-toggle">
-                    <button class="btn btn-sm btn-outline-secondary active" data-view="table">
-                        <i class="fas fa-table"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-secondary" data-view="grid">
-                        <i class="fas fa-th"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-        
-        <div class="table-responsive">
-            <table class="table data-table">
-                <thead>
-                    <tr>
-                        <th>Document</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Upload Date</th>
-                        <th>Progress</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for doc in documents %}
-                    <tr data-document-id="{{ doc.id }}">
-                        <td class="document-cell">
-                            <div class="document-info">
-                                <div class="document-name">{{ doc.filename }}</div>
-                                <div class="document-meta">
-                                    <span class="extractions-count">{{ doc.extraction_count }} extractions</span>
-                                    {% if doc.sections %}
-                                        · <span class="sections-count">{{ doc.sections|length }} sections</span>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="document-type">{{ doc.document_type }}</span>
-                        </td>
-                        <td>
-                            <span class="status-badge status-{{ doc.status.lower() }}">
-                                {% if doc.status == 'Processing' %}
-                                    <i class="fas fa-spinner fa-spin"></i>
-                                {% elif doc.status == 'Completed' %}
-                                    <i class="fas fa-check-circle"></i>
-                                {% elif doc.status == 'Failed' %}
-                                    <i class="fas fa-exclamation-triangle"></i>
-                                {% endif %}
-                                {{ doc.status }}
-                            </span>
-                        </td>
-                        <td class="text-muted">
-                            {{ doc.created_at[:10] }}
-                        </td>
-                        <td>
-                            <div class="progress-container">
-                                {% if doc.processed %}
-                                    <div class="progress-complete">
-                                        <i class="fas fa-check text-success"></i>
-                                        <span class="confidence-score">{{ "%.1f"|format(doc.confidence_score * 100) }}%</span>
-                                    </div>
-                                {% else %}
-                                    <div class="progress-bar-container">
-                                        <div class="progress-bar processing">
-                                            <div class="progress-fill"></div>
-                                        </div>
-                                        <span class="processing-text">Processing...</span>
-                                    </div>
-                                {% endif %}
-                            </div>
-                        </td>
-                        <td>
-                            <div class="action-buttons">
-                                <a href="/document/{{ doc.id }}" class="btn btn-sm btn-outline-primary" title="View Details">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                {% if doc.processed %}
-                                    <a href="/chat/{{ doc.id }}" class="btn btn-sm btn-outline-info" title="Chat with Document">
-                                        <i class="fas fa-comments"></i>
-                                    </a>
-                                {% endif %}
-                                <button class="btn btn-sm btn-outline-secondary" title="Download" onclick="downloadDocument({{ doc.id }})">
-                                    <i class="fas fa-download"></i>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-    {% else %}
-    <!-- Empty State -->
-    <div class="empty-state">
-        <div class="empty-state-content">
-            <div class="empty-icon">
-                <i class="fas fa-file-upload"></i>
-            </div>
-            <h3>
-                {% if search_query or status_filter != 'all' or document_type_filter != 'all' %}
-                    No documents match your filters
-                {% else %}
-                    No documents uploaded yet
-                {% endif %}
-            </h3>
-            <p>
-                {% if search_query or status_filter != 'all' or document_type_filter != 'all' %}
-                    Try adjusting your search criteria or upload new documents
-                {% else %}
-                    Upload your first document to get started with emert.ai powered analysis
-                {% endif %}
-            </p>
-            <div class="empty-actions">
-                <a href="/upload" class="btn btn-primary">
-                    <i class="fas fa-upload me-2"></i>Upload Documents
-                </a>
-                {% if search_query or status_filter != 'all' or document_type_filter != 'all' %}
-                    <a href="/documents" class="btn btn-secondary">
-                        <i class="fas fa-times me-2"></i>Clear Filters
-                    </a>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    {% endif %}
 </div>
-
-<style>
-.filter-status, .total-count {
-    font-size: 0.9rem;
-    color: var(--text-muted);
-    font-weight: normal;
-}
-
-.filters-section {
-    margin-bottom: 2rem;
-}
-
-.filter-card {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 1.5rem;
-}
-
-.filter-form .filter-row {
-    display: flex;
-    gap: 1rem;
-    align-items: end;
-    flex-wrap: wrap;
-}
-
-.filter-group {
-    flex: 1;
-    min-width: 200px;
-}
-
-.filter-group label {
-    display: block;
-    margin-bottom: 0.5rem;
-    font-weight: 500;
-    color: var(--text-primary);
-}
-
-.filter-actions {
-    display: flex;
-    gap: 0.5rem;
-    align-items: end;
-}
-
-.document-cell {
-    min-width: 250px;
-}
-
-.document-info {
-    display: flex;
-    flex-direction: column;
-}
-
-.document-name {
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 0.25rem;
-}
-
-.document-meta {
-    font-size: 0.875rem;
-    color: var(--text-muted);
-}
-
-.extractions-count, .sections-count {
-    font-size: 0.8rem;
-}
-
-.document-type {
-    font-size: 0.875rem;
-    padding: 0.25rem 0.5rem;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    color: var(--text-secondary);
-}
-
-.status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.375rem 0.75rem;
-    border-radius: 16px;
-    font-size: 0.875rem;
-    font-weight: 500;
-}
-
-.status-processing {
-    background: rgba(245, 158, 11, 0.1);
-    color: var(--warning);
-    border: 1px solid var(--warning);
-}
-
-.status-completed {
-    background: rgba(16, 185, 129, 0.1);
-    color: var(--success);
-    border: 1px solid var(--success);
-}
-
-.status-failed {
-    background: rgba(239, 68, 68, 0.1);
-    color: var(--error);
-    border: 1px solid var(--error);
-}
-
-.progress-container {
-    min-width: 120px;
-}
-
-.progress-complete {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.confidence-score {
-    font-weight: 600;
-    color: var(--success);
-}
-
-.progress-bar-container {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.progress-bar {
-    width: 100%;
-    height: 4px;
-    background: var(--bg-primary);
-    border-radius: 2px;
-    overflow: hidden;
-}
-
-.progress-bar.processing .progress-fill {
-    height: 100%;
-    background: var(--warning);
-    animation: progress-pulse 2s ease-in-out infinite;
-}
-
-@keyframes progress-pulse {
-    0% { width: 30%; }
-    50% { width: 70%; }
-    100% { width: 30%; }
-}
-
-.processing-text {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-}
-
-.empty-state {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 400px;
-    padding: 3rem;
-}
-
-.empty-state-content {
-    text-align: center;
-    max-width: 400px;
-}
-
-.empty-icon {
-    font-size: 4rem;
-    color: var(--text-muted);
-    margin-bottom: 1.5rem;
-    opacity: 0.5;
-}
-
-.empty-state h3 {
-    color: var(--text-primary);
-    margin-bottom: 1rem;
-}
-
-.empty-state p {
-    color: var(--text-secondary);
-    margin-bottom: 2rem;
-}
-
-.empty-actions {
-    display: flex;
-    gap: 1rem;
-    justify-content: center;
-    flex-wrap: wrap;
-}
-
-.view-toggle {
-    display: flex;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    overflow: hidden;
-}
-
-.view-toggle button {
-    border: none;
-    border-radius: 0;
-}
-
-.view-toggle button.active {
-    background: var(--accent-primary);
-    color: white;
-}
-
-@media (max-width: 768px) {
-    .filter-row {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    
-    .filter-actions {
-        justify-content: stretch;
-    }
-    
-    .filter-actions .btn {
-        flex: 1;
-    }
-    
-    .action-buttons {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-    }
-}
-</style>
-
-<script>
-function refreshDocuments() {
-    window.location.reload();
-}
-
-function downloadDocument(documentId) {
-    // Mock download functionality
-    console.log('Downloading document:', documentId);
-    // In a real app, this would trigger a download
-}
-
-// Auto-refresh processing documents every 30 seconds
-document.addEventListener('DOMContentLoaded', function() {
-    const processingDocs = document.querySelectorAll('.status-processing');
-    if (processingDocs.length > 0) {
-        setTimeout(() => {
-            window.location.reload();
-        }, 30000);
-    }
-});
-</script>
 {% endblock %}

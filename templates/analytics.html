@@ -1001,7 +1001,7 @@ function updateChartView() {
 
 // Timeline metric toggle
 function toggleTimelineMetric(metric) {
-    if (!timelineChart || !metric || typeof metric !== 'string' || metric.length === 0) return;
+    if (!timelineChart) return;
     
     const dataset = timelineChart.data.datasets.find(d => d.label.toLowerCase() === metric);
     if (dataset) {
@@ -1009,14 +1009,11 @@ function toggleTimelineMetric(metric) {
         timelineChart.update();
     }
     
-    // Update button state - validate metric before constructing selector
-    const buttonId = `btn${metric.charAt(0).toUpperCase() + metric.slice(1)}`;
-    if (buttonId && buttonId !== 'btn') {
-        const button = document.getElementById(buttonId);
-        if (button) {
-            button.classList.toggle('btn-outline-primary');
-            button.classList.toggle('btn-primary');
-        }
+    // Update button state
+    const button = document.getElementById(`btn${metric.charAt(0).toUpperCase() + metric.slice(1)}`);
+    if (button) {
+        button.classList.toggle('btn-outline-primary');
+        button.classList.toggle('btn-primary');
     }
 }
 
@@ -1031,12 +1028,9 @@ function resetChart() {
     
     // Reset all buttons
     ['Documents', 'Pages', 'Errors'].forEach(metric => {
-        if (metric && typeof metric === 'string' && metric.length > 0) {
-            const buttonId = `btn${metric}`;
-            const button = document.getElementById(buttonId);
-            if (button) {
-                button.className = `btn btn-sm btn-outline-${metric === 'Documents' ? 'primary' : metric === 'Pages' ? 'success' : 'warning'}`;
-            }
+        const button = document.getElementById(`btn${metric}`);
+        if (button) {
+            button.className = `btn btn-sm btn-outline-${metric === 'Documents' ? 'primary' : metric === 'Pages' ? 'success' : 'warning'}`;
         }
     });
 }

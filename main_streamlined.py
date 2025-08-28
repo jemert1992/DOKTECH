@@ -5,7 +5,7 @@ Loads the full dashboard with performance optimizations
 
 import os
 import logging
-from flask import Flask, render_template, jsonify, request, redirect, session
+from flask import Flask, render_template, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -73,57 +73,9 @@ def index():
     """Clean welcome page without authentication complexity"""
     return render_template('welcome.html')
 
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-    if request.method == 'POST':
-        email = request.form.get('email', '').strip().lower()
-        password = request.form.get('password', '').strip()
-        
-        # Strict admin-only authentication - only admin@emert.ai with admin123
-        # This is the exclusive admin account and cannot be accessed by others
-        if email == 'admin@emert.ai' and password == 'admin123':
-            session['authenticated'] = True
-            session['user_email'] = email
-            session['user_name'] = 'Admin User'
-            session['user_role'] = 'administrator'
-            session.permanent = True  # Make session persistent
-            
-            # Log successful admin login (in production, this would go to audit logs)
-            from datetime import datetime
-            print(f"[SECURITY] Admin login successful: {email} at {datetime.now()}")
-            
-            return redirect('/dashboard')
-        else:
-            # Log failed login attempts (in production, implement rate limiting)
-            from datetime import datetime
-            print(f"[SECURITY] Failed login attempt: {email} with password length {len(password)} at {datetime.now()}")
-            
-            return render_template('login.html', 
-                                 error='Access denied. This system is restricted to authorized personnel only.',
-                                 email=email if email == 'admin@emert.ai' else '')
-    
-    return render_template('login.html')
-
-@app.route('/logout')
-def logout():
-    # Log logout for security audit
-    user_email = session.get('user_email', 'unknown')
-    from datetime import datetime
-    print(f"[SECURITY] User logout: {user_email} at {datetime.now()}")
-    
-    # Clear all session data
-    session.clear()
-    
-    # Redirect to landing page with logout confirmation
-    return redirect('/?logged_out=true')
-
 # Essential routes that templates expect
 @app.route('/dashboard')
 def dashboard():
-    # Check if user is authenticated for demo purposes
-    if not session.get('authenticated'):
-        return redirect('/login')
-        
     # Provide basic stats for dashboard template
     stats = {
         'total_documents': 0,
@@ -150,34 +102,23 @@ def dashboard():
     
     # Try to get real stats from database if available
     try:
-        # Use text() for raw SQL to avoid circular import issues
-        from sqlalchemy import text
-        result = db.session.execute(text("SELECT COUNT(*) FROM documents")).scalar()
-        if result and result > 0:
-            stats['total_documents'] = result
-            processed_count = db.session.execute(text("SELECT COUNT(*) FROM documents WHERE processed = true")).scalar()
-            stats['processed_documents'] = processed_count or 0
-            stats['pending_documents'] = result - (processed_count or 0)
-    except Exception as e:
-        # Use demonstration values if database not available
-        print(f"Database query failed: {e}")
-        pass
+        from models import Document
+        db_total = Document.query.count()
+        if db_total > 0:  # Only override if we have real data
+            stats['total_documents'] = db_total
+            stats['processed_documents'] = Document.query.filter_by(processed=True).count()
+            stats['pending_documents'] = Document.query.filter_by(processed=False).count()
+    except:
+        pass  # Use demonstration values if database not available
     
     return render_template('dashboard.html', stats=stats, recent_documents=[])
 
 @app.route('/documents')
 def documents_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-        
-    # Combine uploaded documents with sample documents
-    uploaded_docs = session.get('uploaded_documents', [])
-    
     # Sample documents with sections and processing status
     sample_documents = [
         {
-            "id": 1001,
+            "id": 1,
             "filename": "Loan_Package_Smith.pdf",
             "processed": True,
             "created_at": "2025-08-26T10:30:00Z",
@@ -192,7 +133,7 @@ def documents_page():
             "confidence_score": 0.94
         },
         {
-            "id": 1002,
+            "id": 2,
             "filename": "Appraisal_Report_123Main.pdf",
             "processed": True,
             "created_at": "2025-08-26T09:15:00Z",
@@ -205,125 +146,28 @@ def documents_page():
             ],
             "extraction_count": 8,
             "confidence_score": 0.91
+        },
+        {
+            "id": 3,
+            "filename": "Title_Report_Downtown.pdf",
+            "processed": False,
+            "created_at": "2025-08-26T11:45:00Z",
+            "document_type": "Title Report",
+            "status": "Processing",
+            "sections": [],
+            "extraction_count": 0,
+            "confidence_score": 0
         }
     ]
-    
-    # Merge uploaded documents with samples (uploaded documents first)
-    all_documents = uploaded_docs + sample_documents
-    
-    try:
-        # Handle search/filter parameters
-        search_query = request.args.get('search', '').lower()
-        status_filter = request.args.get('status', 'all')
-        document_type_filter = request.args.get('type', 'all')
-        
-        # Apply filters
-        filtered_documents = all_documents
-        
-        if search_query:
-            filtered_documents = [doc for doc in filtered_documents 
-                                if search_query in doc['filename'].lower() or 
-                                   search_query in doc.get('document_type', '').lower()]
-        
-        if status_filter != 'all':
-            filtered_documents = [doc for doc in filtered_documents 
-                                if doc.get('status', '').lower() == status_filter.lower()]
-        
-        if document_type_filter != 'all':
-            filtered_documents = [doc for doc in filtered_documents 
-                                if doc.get('document_type', '').lower() == document_type_filter.lower()]
-        
-        return render_template('documents.html', 
-                             documents=filtered_documents, 
-                             total_count=len(all_documents),
-                             filtered_count=len(filtered_documents),
-                             search_query=search_query,
-                             status_filter=status_filter,
-                             document_type_filter=document_type_filter)
-    except Exception as e:
-        # Graceful fallback for template errors
-        return render_template('error_fallback.html', 
-                             error_message="Documents page temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
+    return render_template('documents.html', documents=sample_documents, total_count=len(sample_documents))
 
 @app.route('/upload')  
 def upload_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
     return render_template('upload.html')
 
 @app.route('/upload-file', methods=['POST'])
 def upload_file():
-    # Check authentication
-    if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
-    
-    try:
-        if 'file' not in request.files:
-            return jsonify({"success": False, "error": "No file selected"}), 400
-        
-        file = request.files['file']
-        if file.filename == '':
-            return jsonify({"success": False, "error": "No file selected"}), 400
-        
-        # Validate file type
-        allowed_extensions = {'pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp'}
-        filename = file.filename or ''
-        file_extension = filename.lower().split('.')[-1] if '.' in filename else ''
-        
-        if file_extension not in allowed_extensions:
-            return jsonify({
-                "success": False, 
-                "error": f"File type .{file_extension} not supported. Please upload PDF, PNG, JPG, JPEG, TIFF, or BMP files."
-            }), 400
-        
-        # Simulate file processing with realistic response
-        import os
-        from datetime import datetime
-        
-        # Mock document processing
-        document_id = len(session.get('uploaded_documents', [])) + 1
-        file_size = request.content_length or 1024  # Mock file size
-        
-        # Add to session-based document storage
-        if 'uploaded_documents' not in session:
-            session['uploaded_documents'] = []
-        
-        new_document = {
-            "id": document_id,
-            "filename": file.filename,
-            "processed": False,  # Start as processing
-            "created_at": datetime.now().isoformat(),
-            "document_type": "Auto-Detect",
-            "status": "Processing",
-            "sections": [],
-            "extraction_count": 0,
-            "confidence_score": 0,
-            "file_size": file_size,
-            "upload_progress": 100
-        }
-        
-        session['uploaded_documents'].append(new_document)
-        session.modified = True
-        
-        return jsonify({
-            "success": True,
-            "message": "File uploaded successfully",
-            "document": {
-                "id": document_id,
-                "filename": file.filename,
-                "status": "Processing",
-                "processing_time_estimate": "2-3 minutes"
-            }
-        })
-        
-    except Exception as e:
-        return jsonify({
-            "success": False, 
-            "error": f"Upload failed: {str(e)}"
-        }), 500
+    return jsonify({"success": False, "error": "Upload functionality requires full system"})
 
 # Document detail with comprehensive data
 @app.route('/document/<int:document_id>')
@@ -573,119 +417,18 @@ def api_extractions():
 
 @app.route('/chat')
 def chat_interface():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-    
-    # Get available documents for chat
-    uploaded_docs = session.get('uploaded_documents', [])
-    processed_docs = [doc for doc in uploaded_docs if doc.get('processed', False)]
-    
-    # Sample chat sessions for demonstration
-    sample_chat_sessions = [
-        {
-            'id': 'chat_1001',
-            'document_id': 1001,
-            'document_name': 'Loan_Package_Smith.pdf',
-            'last_message': 'What is the loan amount mentioned in this document?',
-            'last_response': 'Based on my analysis, the loan amount is $350,000 as specified in the loan application section.',
-            'created_at': '2025-08-26T10:45:00Z',
-            'message_count': 12,
-            'status': 'active'
-        },
-        {
-            'id': 'chat_1002', 
-            'document_id': 1002,
-            'document_name': 'Appraisal_Report_123Main.pdf',
-            'last_message': 'What is the appraised value of the property?',
-            'last_response': 'The property has been appraised at $420,000, which represents the fair market value as of the inspection date.',
-            'created_at': '2025-08-26T09:30:00Z',
-            'message_count': 8,
-            'status': 'active'
-        }
-    ]
-    
-    # Combine processed uploaded docs with sample sessions
-    all_available_docs = processed_docs + [
-        {'id': 1001, 'filename': 'Loan_Package_Smith.pdf', 'processed': True, 'document_type': 'Loan Package'},
-        {'id': 1002, 'filename': 'Appraisal_Report_123Main.pdf', 'processed': True, 'document_type': 'Appraisal Report'}
-    ]
-    
-    try:
-        return render_template('chat_sessions.html', 
-                             chat_sessions=sample_chat_sessions,
-                             available_documents=all_available_docs,
-                             total_sessions=len(sample_chat_sessions),
-                             has_processed_docs=len(all_available_docs) > 0)
-    except Exception as e:
-        return render_template('error_fallback.html',
-                             error_message="Chat sessions temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
+    return render_template('chat_sessions.html')
 
 @app.route('/chat/<int:document_id>')
 def chat_with_document(document_id):
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-    
-    # Sample conversation for demo
-    sample_conversation = [
-        {
-            'type': 'user',
-            'message': 'What are the key details in this document?',
-            'timestamp': '2025-08-26T10:30:00Z'
-        },
-        {
-            'type': 'assistant',
-            'message': 'I\'ve analyzed your document and found several key sections:\n\n• **Borrower Information**: John Smith, SSN ending in 1234\n• **Loan Details**: $350,000 conventional loan at 6.5% interest\n• **Property Information**: 123 Main Street, valued at $420,000\n• **Income Verification**: Annual income of $85,000\n\nWould you like me to elaborate on any specific section?',
-            'timestamp': '2025-08-26T10:30:15Z'
-        },
-        {
-            'type': 'user', 
-            'message': 'What is the debt-to-income ratio?',
-            'timestamp': '2025-08-26T10:32:00Z'
-        },
-        {
-            'type': 'assistant',
-            'message': 'Based on the loan amount of $350,000 and the borrower\'s annual income of $85,000, the debt-to-income ratio is approximately 28%. This is well within acceptable lending standards, which typically require ratios below 43%.\n\nThe calculation: Monthly loan payment (~$2,212) ÷ Monthly gross income ($7,083) = 31.2% DTI ratio.',
-            'timestamp': '2025-08-26T10:32:20Z'
-        }
-    ]
-    
-    # Mock document info
-    document_info = {
-        'id': document_id,
-        'filename': f'Document_{document_id}.pdf',
-        'document_type': 'Loan Package',
-        'processed': True,
-        'confidence_score': 0.94
-    }
-    
-    try:
-        return render_template('chat_interface.html',
-                             document=document_info,
-                             conversation=sample_conversation,
-                             document_id=document_id)
-    except Exception as e:
-        return render_template('error_fallback.html',
-                             error_message="Chat interface temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/chat"), 500
+    return render_template('chat_sessions.html', document_id=document_id)
 
 @app.route('/chat-sessions')
 def chat_sessions_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-    return chat_interface()  # Use same functionality as main chat route
+    return render_template('chat_sessions.html')
 
 @app.route('/extractions')
 def extractions_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-        
     # Sample extractions with document sections
     sample_extractions = [
         {
@@ -707,432 +450,52 @@ def extractions_page():
             "page_number": 1
         }
     ]
-    
-    try:
-        return render_template('extractions.html', extractions=sample_extractions, total_extractions=len(sample_extractions))
-    except Exception as e:
-        # Graceful fallback for template errors
-        return render_template('error_fallback.html', 
-                             error_message="Extractions page temporarily unavailable", 
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
+    return render_template('extractions.html', extractions=sample_extractions, total_extractions=len(sample_extractions))
 
 @app.route('/analytics')
 def analytics_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-        
-    # Provide comprehensive analytics data
-    analytics_data = {
-        'summary': {
-            'total_documents': 15,
-            'processed_documents': 12,
-            'accuracy_score': 94.2,
-            'processing_time_avg': 45,
-            'total_pages': 127,
-            'total_extractions': 187,
-            'confidence_avg': 94.2,
-            'processing_rate': 80.0,
-            'ocr_accuracy': 94.2,
-            'total_chats': 42
-        },
-        'performance_metrics': [
-            {'name': 'OCR Accuracy', 'value': 94.2, 'trend': 'up'},
-            {'name': 'Processing Speed', 'value': 45, 'trend': 'down'},
-            {'name': 'User Satisfaction', 'value': 4.2, 'trend': 'up'}
-        ],
-        'recent_activity': [
-            {'date': '2025-08-26', 'documents_processed': 5, 'accuracy': 95.1},
-            {'date': '2025-08-25', 'documents_processed': 8, 'accuracy': 93.8},
-            {'date': '2025-08-24', 'documents_processed': 3, 'accuracy': 96.2}
-        ]
-    }
-    
-    try:
-        return render_template('analytics.html', analytics=analytics_data, analytics_data=analytics_data, performance_metrics=analytics_data['performance_metrics'])
-    except Exception as e:
-        # Graceful fallback for template errors
-        return render_template('error_fallback.html', 
-                             error_message="Analytics dashboard temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
+    return render_template('analytics.html', analytics_data={}, performance_metrics=[])
 
 @app.route('/feedback') 
 def feedback_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
+    # Sample feedback data for demonstration
+    feedback_data = [
+        {
+            "id": 1,
+            "document_id": 1,
+            "feedback_type": "OCR Error",
+            "description": "Misread loan amount as $450,000 instead of $460,000",
+            "severity": "Medium",
+            "status": "Under Review",
+            "created_at": "2025-08-26T10:45:00Z"
+        },
+        {
+            "id": 2,
+            "document_id": 2,
+            "feedback_type": "Extraction Accuracy",
+            "description": "Correctly identified all borrower information fields",
+            "severity": "Low",
+            "status": "Acknowledged",
+            "created_at": "2025-08-26T09:30:00Z"
+        }
+    ]
     
-    # Get feedback from session storage (simulating database)
-    feedback_data = session.get('feedback_items', [])
-    
-    # Initialize with sample feedback if none exists
-    if not feedback_data:
-        feedback_data = [
-            {
-                'id': 'FB_001',
-                'feedback_type': 'OCR Accuracy',
-                'description': 'Some handwritten text was not recognized correctly in loan documents',
-                'severity': 'Medium',
-                'status': 'Under Review',
-                'created_at': '2025-08-26T10:15:00Z',
-                'user_email': 'user@example.com',
-                'responses': []
-            },
-            {
-                'id': 'FB_002', 
-                'feedback_type': 'Processing Speed',
-                'description': 'Document processing took longer than expected for large PDF files',
-                'severity': 'Low',
-                'status': 'Completed',
-                'created_at': '2025-08-26T09:30:00Z',
-                'user_email': 'admin@example.com',
-                'responses': [
-                    {
-                        'message': 'Thank you for your feedback. We have optimized our processing pipeline and expect 30% faster processing times.',
-                        'timestamp': '2025-08-26T14:30:00Z',
-                        'admin_user': 'admin@emert.ai'
-                    }
-                ]
-            },
-            {
-                'id': 'FB_003',
-                'feedback_type': 'Feature Request',
-                'description': 'Would like batch processing capability for multiple documents',
-                'severity': 'High',
-                'status': 'Open',
-                'created_at': '2025-08-26T11:45:00Z',
-                'user_email': 'business@example.com',
-                'responses': []
-            },
-            {
-                'id': 'FB_004',
-                'feedback_type': 'Bug Report',
-                'description': 'Chat interface sometimes loses connection during long conversations',
-                'severity': 'High',
-                'status': 'In Progress',
-                'created_at': '2025-08-26T13:20:00Z',
-                'user_email': 'tech@company.com',
-                'responses': [
-                    {
-                        'message': 'We have identified the issue and are implementing a fix. Expected resolution within 48 hours.',
-                        'timestamp': '2025-08-26T15:45:00Z',
-                        'admin_user': 'admin@emert.ai'
-                    }
-                ]
-            }
-        ]
-        session['feedback_items'] = feedback_data
-        session.modified = True
-    
-    # Analytics data for the feedback dashboard
-    analytics_data = {
-        'total_feedback': len(feedback_data),
-        'open_items': len([f for f in feedback_data if f['status'] == 'Open']),
-        'in_progress': len([f for f in feedback_data if f['status'] == 'In Progress']),
-        'completed': len([f for f in feedback_data if f['status'] == 'Completed']),
-        'accuracy_improvements': len([f for f in feedback_data if f['feedback_type'] == 'OCR Accuracy']),
-        'user_satisfaction': '4.2/5.0',
-        'common_issues': [
-            'OCR accuracy on handwritten text',
-            'Processing time for large files',
-            'Batch upload functionality',
-            'Export format options'
-        ]
+    analytics = {
+        "total_feedback": len(feedback_data),
+        "accuracy_improvements": 15,
+        "user_satisfaction": 4.2,
+        "common_issues": ["OCR confidence", "Field boundaries", "Multi-page documents"]
     }
     
-    try:
-        return render_template('feedback.html', 
-                             feedback_data=feedback_data,
-                             analytics=analytics_data)
-    except Exception as e:
-        return render_template('error_fallback.html',
-                             error_message="Feedback dashboard temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
+    return render_template('feedback.html', feedback_data=feedback_data, analytics=analytics)
 
 @app.route('/feedback-dashboard')
 def feedback_dashboard():
     return feedback_page()  # Use same data as feedback page
 
-# Interactive feedback management routes
-@app.route('/feedback/reply/<feedback_id>', methods=['POST'])
-def reply_to_feedback(feedback_id):
-    # Check authentication
-    if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
-    
-    try:
-        reply_message = request.json.get('message', '').strip()
-        if not reply_message:
-            return jsonify({"success": False, "error": "Reply message is required"}), 400
-        
-        # Get current feedback items
-        feedback_items = session.get('feedback_items', [])
-        
-        # Find the feedback item
-        for item in feedback_items:
-            if item['id'] == feedback_id:
-                # Add reply to responses
-                if 'responses' not in item:
-                    item['responses'] = []
-                
-                from datetime import datetime
-                new_response = {
-                    'message': reply_message,
-                    'timestamp': datetime.now().isoformat(),
-                    'admin_user': session.get('user_email', 'admin@emert.ai')
-                }
-                item['responses'].append(new_response)
-                
-                # Update status if it was Open
-                if item['status'] == 'Open':
-                    item['status'] = 'In Progress'
-                
-                session.modified = True
-                return jsonify({
-                    "success": True, 
-                    "message": "Reply sent successfully",
-                    "response": new_response
-                })
-        
-        return jsonify({"success": False, "error": "Feedback item not found"}), 404
-        
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
-
-@app.route('/feedback/status/<feedback_id>', methods=['POST'])
-def update_feedback_status(feedback_id):
-    # Check authentication
-    if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
-    
-    try:
-        new_status = request.json.get('status', '').strip()
-        valid_statuses = ['Open', 'In Progress', 'Under Review', 'Completed', 'Closed']
-        
-        if new_status not in valid_statuses:
-            return jsonify({"success": False, "error": "Invalid status"}), 400
-        
-        # Get current feedback items
-        feedback_items = session.get('feedback_items', [])
-        
-        # Find and update the feedback item
-        for item in feedback_items:
-            if item['id'] == feedback_id:
-                item['status'] = new_status
-                session.modified = True
-                return jsonify({
-                    "success": True,
-                    "message": f"Status updated to {new_status}",
-                    "new_status": new_status
-                })
-        
-        return jsonify({"success": False, "error": "Feedback item not found"}), 404
-        
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
-
-@app.route('/feedback/delete/<feedback_id>', methods=['POST'])
-def delete_feedback(feedback_id):
-    # Check authentication
-    if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
-    
-    try:
-        # Get current feedback items
-        feedback_items = session.get('feedback_items', [])
-        
-        # Find and remove the feedback item
-        original_count = len(feedback_items)
-        feedback_items = [item for item in feedback_items if item['id'] != feedback_id]
-        
-        if len(feedback_items) < original_count:
-            session['feedback_items'] = feedback_items
-            session.modified = True
-            return jsonify({
-                "success": True,
-                "message": "Feedback item deleted successfully"
-            })
-        else:
-            return jsonify({"success": False, "error": "Feedback item not found"}), 404
-            
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
-
 @app.route('/settings')
 def settings_page():
-    # Check authentication
-    if not session.get('authenticated'):
-        return redirect('/login')
-    
-    # Get user settings from session with safe defaults
-    default_settings = {
-        'profile': {
-            'name': session.get('user_name', 'Admin User'),
-            'email': session.get('user_email', 'admin@emert.ai'),
-            'role': session.get('user_role', 'administrator'),
-            'joined_date': '2025-08-26',
-            'timezone': 'UTC',
-            'language': 'English'
-        },
-        'notifications': {
-            'email_notifications': True,
-            'processing_alerts': True,
-            'chat_mentions': True,
-            'weekly_reports': False,
-            'system_updates': True,
-            'security_alerts': True
-        },
-        'display': {
-            'theme': 'dark',
-            'items_per_page': 20,
-            'compact_view': False,
-            'auto_refresh': True,
-            'sidebar_collapsed': False
-        },
-        'export': {
-            'default_format': 'pdf',
-            'include_metadata': True,
-            'compress_exports': False,
-            'auto_download': True
-        },
-        'security': {
-            'two_factor_enabled': False,
-            'session_timeout': 60,
-            'login_notifications': True,
-            'password_last_changed': '2025-08-26',
-            'active_sessions': 1
-        },
-        'processing': {
-            'default_priority': 'normal',
-            'auto_detect_type': True,
-            'ocr_confidence_threshold': 85,
-            'ai_enhancement': True
-        },
-        'api': {
-            'has_openai_key': bool(session.get('openai_configured', False)),
-            'has_google_key': bool(session.get('google_configured', False)),
-            'rate_limit': 100,
-            'usage_this_month': 47
-        }
-    }
-    
-    # Merge with any user-specific settings from session
-    user_settings = session.get('user_settings', {})
-    for category, settings in default_settings.items():
-        if category in user_settings:
-            settings.update(user_settings[category])
-    
-    try:
-        return render_template('settings.html', settings=default_settings)
-    except Exception as e:
-        return render_template('error_fallback.html',
-                             error_message="Settings page temporarily unavailable",
-                             error_details=str(e),
-                             redirect_url="/dashboard"), 500
-
-@app.route('/settings/update', methods=['POST'])
-def update_settings():
-    # Check authentication
-    if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
-    
-    try:
-        settings_data = request.json
-        category = settings_data.get('category')
-        updates = settings_data.get('updates', {})
-        
-        # Get existing user settings or initialize
-        user_settings = session.get('user_settings', {})
-        
-        # Update the specific category
-        if category not in user_settings:
-            user_settings[category] = {}
-        
-        user_settings[category].update(updates)
-        session['user_settings'] = user_settings
-        session.modified = True
-        
-        return jsonify({
-            "success": True,
-            "message": f"{category.title()} settings updated successfully"
-        })
-        
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
-
-@app.route('/settings/change-password', methods=['POST'])
-def change_password():
-    # Check authentication
-    if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
-    
-    try:
-        current_password = request.json.get('current_password')
-        new_password = request.json.get('new_password')
-        confirm_password = request.json.get('confirm_password')
-        
-        # Validate current password (in demo, check against admin123)
-        if current_password != 'admin123':
-            return jsonify({"success": False, "error": "Current password is incorrect"}), 400
-        
-        # Validate new password
-        if len(new_password) < 8:
-            return jsonify({"success": False, "error": "New password must be at least 8 characters"}), 400
-        
-        if new_password != confirm_password:
-            return jsonify({"success": False, "error": "Password confirmation does not match"}), 400
-        
-        # In a real app, this would update the database
-        # For demo purposes, we'll just simulate success
-        from datetime import datetime
-        user_settings = session.get('user_settings', {})
-        if 'security' not in user_settings:
-            user_settings['security'] = {}
-        user_settings['security']['password_last_changed'] = datetime.now().strftime('%Y-%m-%d')
-        session['user_settings'] = user_settings
-        session.modified = True
-        
-        return jsonify({
-            "success": True,
-            "message": "Password changed successfully"
-        })
-        
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
-
-@app.route('/settings/api-keys', methods=['POST'])
-def update_api_keys():
-    # Check authentication
-    if not session.get('authenticated'):
-        return jsonify({"success": False, "error": "Authentication required"}), 401
-    
-    try:
-        api_data = request.json
-        key_type = api_data.get('key_type')  # 'openai' or 'google'
-        api_key = api_data.get('api_key', '').strip()
-        
-        if not key_type or not api_key:
-            return jsonify({"success": False, "error": "Key type and API key are required"}), 400
-        
-        # Basic validation
-        if key_type == 'openai' and not api_key.startswith('sk-'):
-            return jsonify({"success": False, "error": "Invalid OpenAI API key format"}), 400
-        
-        # In a real app, these would be stored securely encrypted
-        # For demo, just mark as configured
-        session[f'{key_type}_configured'] = True
-        session.modified = True
-        
-        return jsonify({
-            "success": True,
-            "message": f"{key_type.title()} API key updated successfully"
-        })
-        
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+    return render_template('settings.html', user_settings={})
 
 # API routes
 @app.route('/api/documents')

@@ -15,7 +15,7 @@ class User(UserMixin, db.Model):
     profile_image_url = db.Column(db.String(200), nullable=True)
     
     # Account status
-    active = db.Column(db.Boolean, default=True)
+    is_active = db.Column(db.Boolean, default=True)
     email_verified = db.Column(db.Boolean, default=False)
     
     # Timestamps
@@ -34,11 +34,6 @@ class User(UserMixin, db.Model):
     @property
     def full_name(self):
         return f"{self.first_name} {self.last_name}"
-    
-    @property
-    def is_active(self):
-        """Flask-Login compatibility property"""
-        return self.active
 
 
 class Document(db.Model):
