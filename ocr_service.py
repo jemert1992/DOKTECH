@@ -7,6 +7,7 @@ import tempfile
 import subprocess
 import io
 from google_vision_service import vision_service
+from document_intelligence_service import document_intelligence, DocumentType
 
 logger = logging.getLogger(__name__)
 
@@ -29,29 +30,54 @@ except Exception as e:
             break
 
 def extract_text_from_pdf(pdf_path, use_google_vision=True):
-    """Extract text from PDF using enhanced OCR with Google Vision API."""
+    """Extract text from PDF using enhanced OCR with intelligent document recognition."""
     try:
         logger.info(f"Starting enhanced OCR processing for: {pdf_path}")
         
-        # Convert PDF to images with optimized settings
-        images = convert_from_path(pdf_path, dpi=200)  # Higher DPI for better Vision API results
+        # Initial conversion for document classification
+        logger.info("Analyzing document for type classification...")
+        preview_images = convert_from_path(pdf_path, dpi=150, last_page=3)  # First 3 pages for classification
+        
+        # Quick text extraction for classification
+        classification_text = ""
+        for img in preview_images[:2]:  # Use first 2 pages for classification
+            try:
+                quick_text = pytesseract.image_to_string(img, lang='eng', timeout=10, config='--psm 3')
+                classification_text += quick_text + "\n"
+            except Exception as e:
+                logger.warning(f"Quick text extraction failed: {e}")
+                continue
+        
+        # Classify document type
+        document_type, classification_confidence = document_intelligence.classify_document(classification_text)
+        logger.info(f"Document classified as: {document_type.value} (confidence: {classification_confidence:.2f})")
+        
+        # Get optimal OCR configuration for this document type
+        ocr_config = document_intelligence.get_ocr_configuration(document_type)
+        optimal_dpi = ocr_config.get('dpi', 200)
+        
+        # Convert PDF to images with document-specific settings
+        logger.info(f"Converting PDF with optimized DPI ({optimal_dpi}) for {document_type.value}...")
+        images = convert_from_path(pdf_path, dpi=optimal_dpi)
         logger.info(f"Converted PDF to {len(images)} images")
         
         extracted_text = []
         document_analysis = {
             'total_confidence': 0,
-            'document_type': 'unknown',
+            'document_type': document_type.value,
+            'classification_confidence': classification_confidence,
             'language': 'en',
             'structure': {},
-            'quality_score': 0
+            'quality_score': 0,
+            'extracted_fields': {}
         }
         
         for i, image in enumerate(images):
             logger.info(f"Processing page {i+1}/{len(images)}")
             
             try:
-                # Preprocess image for better OCR
-                processed_image = preprocess_image_for_ocr(image)
+                # Preprocess image with document-specific optimizations
+                processed_image = preprocess_image_for_ocr(image, document_type, ocr_config)
                 
                 page_text = ""
                 page_confidence = 0
@@ -123,8 +149,19 @@ def extract_text_from_pdf(pdf_path, use_google_vision=True):
         if len(images) > 0:
             document_analysis['total_confidence'] = document_analysis['total_confidence'] / len(images)
         
+        # Extract structured fields based on document type
+        if document_type != DocumentType.UNKNOWN and full_text.strip():
+            logger.info(f"Extracting structured fields for {document_type.value}...")
+            try:
+                extracted_fields = document_intelligence.extract_document_fields(document_type, full_text)
+                document_analysis['extracted_fields'] = extracted_fields
+                logger.info(f"Extracted {len(extracted_fields)} structured fields: {list(extracted_fields.keys())}")
+            except Exception as field_error:
+                logger.warning(f"Field extraction failed: {field_error}")
+                document_analysis['extracted_fields'] = {}
+        
         logger.info(f"Enhanced OCR completed. Extracted {len(full_text)} characters with {document_analysis['total_confidence']:.2f} average confidence")
-        logger.info(f"Document classified as: {document_analysis['document_type']}")
+        logger.info(f"Document classified as: {document_analysis['document_type']} (confidence: {classification_confidence:.2f})")
         
         return full_text, document_analysis
     except Exception as e:
@@ -163,32 +200,82 @@ def extract_text_simple_fallback(pdf_path):
         logger.error(f"Simple fallback OCR failed: {e}")
         return f"Failed to extract text from PDF. Error: {str(e)}"
 
-def preprocess_image_for_ocr(image):
-    """Fast OCR preprocessing optimized for speed."""
+def preprocess_image_for_ocr(image, document_type=None, ocr_config=None):
+    """Advanced OCR preprocessing with document-specific optimizations."""
     try:
-        from PIL import ImageEnhance, ImageFilter
+        from PIL import ImageEnhance, ImageFilter, ImageOps
+        import numpy as np
+        
+        # Get OCR configuration if provided
+        config = ocr_config or {}
         
         # Convert to grayscale
         if image.mode != 'L':
             image = image.convert('L')
         
-        # Quick contrast enhancement
-        enhancer = ImageEnhance.Contrast(image)
-        image = enhancer.enhance(1.4)
+        # Document-specific preprocessing
+        if document_type == DocumentType.DRIVERS_LICENSE or document_type == DocumentType.STATE_ID:
+            # ID cards need higher contrast and noise reduction
+            enhancer = ImageEnhance.Contrast(image)
+            image = enhancer.enhance(1.6)
+            
+            # Strong noise reduction for ID cards
+            image = image.filter(ImageFilter.MedianFilter(size=3))
+            
+            # Sharpen text on ID cards
+            enhancer = ImageEnhance.Sharpness(image)
+            image = enhancer.enhance(1.4)
+            
+        elif document_type == DocumentType.CHECK:
+            # Checks need special handling for MICR line
+            enhancer = ImageEnhance.Contrast(image)
+            image = enhancer.enhance(1.8)
+            
+            # Remove noise but preserve fine lines
+            image = image.filter(ImageFilter.UnsharpMask(radius=1, percent=200, threshold=3))
+            
+        elif document_type == DocumentType.BANK_STATEMENT:
+            # Bank statements have tables and numbers
+            enhancer = ImageEnhance.Contrast(image)
+            image = enhancer.enhance(1.3)
+            
+            # Preserve table structures
+            enhancer = ImageEnhance.Sharpness(image)
+            image = enhancer.enhance(1.1)
+            
+        else:
+            # Default processing for other documents
+            enhancer = ImageEnhance.Contrast(image)
+            image = enhancer.enhance(1.4)
+            
+            enhancer = ImageEnhance.Sharpness(image)
+            image = enhancer.enhance(1.2)
+            
+            image = image.filter(ImageFilter.MedianFilter(size=3))
         
-        # Light sharpening
-        enhancer = ImageEnhance.Sharpness(image)
-        image = enhancer.enhance(1.2)
+        # Apply additional config-based enhancements
+        if config.get('contrast_boost'):
+            enhancer = ImageEnhance.Contrast(image)
+            image = enhancer.enhance(1.5)
+            
+        if config.get('noise_reduction'):
+            image = image.filter(ImageFilter.GaussianBlur(radius=0.5))
         
-        # Simple noise reduction
-        image = image.filter(ImageFilter.MedianFilter(size=3))
-        
-        logger.debug("Fast preprocessing completed")
+        logger.debug(f"Advanced preprocessing completed for {document_type}")
         return image
         
     except Exception as e:
-        logger.warning(f"Preprocessing failed: {e}")
-        return image
+        logger.warning(f"Advanced preprocessing failed: {e}")
+        # Fallback to basic processing
+        try:
+            from PIL import ImageEnhance
+            if image.mode != 'L':
+                image = image.convert('L')
+            enhancer = ImageEnhance.Contrast(image)
+            image = enhancer.enhance(1.2)
+            return image
+        except:
+            return image
 
 def detect_content_type(text):
     """Detect what type of content this text represents."""
