@@ -2828,24 +2828,29 @@ def trigger_batch_financial_analysis(batch_id):
                         document.original_filename
                     )
                     
-                    # Save result - convert dataclass to dict properly
-                    def dataclass_to_dict(obj):
-                        """Convert dataclass to dictionary recursively"""
-                        if hasattr(obj, '__dict__'):
-                            result = {}
-                            for key, value in obj.__dict__.items():
-                                if hasattr(value, '__dict__'):  # Nested dataclass
-                                    result[key] = dataclass_to_dict(value)
-                                elif isinstance(value, list):  # List of objects
-                                    result[key] = [dataclass_to_dict(item) if hasattr(item, '__dict__') else item for item in value]
-                                elif hasattr(value, 'value'):  # Enum
-                                    result[key] = value.value
-                                else:
-                                    result[key] = value
-                            return result
+                    # Save result - use asdict for dataclasses
+                    from dataclasses import asdict, is_dataclass
+                    
+                    def convert_to_serializable(obj):
+                        """Convert dataclass and enums to serializable format"""
+                        if is_dataclass(obj):
+                            data = asdict(obj)
+                            # Convert any enums in the dict
+                            for key, value in data.items():
+                                if hasattr(value, 'value'):
+                                    data[key] = value.value
+                                elif isinstance(value, list):
+                                    data[key] = [item.value if hasattr(item, 'value') else item for item in value]
+                                elif isinstance(value, dict):
+                                    for k, v in value.items():
+                                        if hasattr(v, 'value'):
+                                            value[k] = v.value
+                            return data
+                        elif hasattr(obj, 'value'):  # Enum
+                            return obj.value
                         return obj
                     
-                    document.financial_analysis_result = json.dumps(dataclass_to_dict(analysis_result))
+                    document.financial_analysis_result = json.dumps(convert_to_serializable(analysis_result), default=str)
                     processed_count += 1
                     
                     current_app.logger.info(f"Financial analysis completed for {document.original_filename}")
