@@ -30,159 +30,87 @@ except Exception as e:
             break
 
 def extract_text_from_pdf(pdf_path, use_google_vision=True, fast_mode=False):
-    """Extract text from PDF using enhanced OCR with intelligent document recognition."""
+    """Extract text from PDF - simplified to get actual readable content."""
     try:
-        logger.info(f"Starting enhanced OCR processing for: {pdf_path}")
+        logger.info(f"Starting OCR processing for: {pdf_path}")
         
-        # Document classification and optimization (skip in fast mode)
-        if fast_mode:
-            logger.info("Fast mode: Using standard processing")
-            document_type = DocumentType.UNKNOWN
-            classification_confidence = 0.0
-            optimal_dpi = 150  # Lower DPI for speed
-            ocr_config = {'dpi': 150}
-        else:
-            # Initial conversion for document classification
-            logger.info("Analyzing document for type classification...")
-            preview_images = convert_from_path(pdf_path, dpi=150, last_page=3)  # First 3 pages for classification
-            
-            # Quick text extraction for classification
-            classification_text = ""
-            for img in preview_images[:2]:  # Use first 2 pages for classification
-                try:
-                    quick_text = pytesseract.image_to_string(img, lang='eng', timeout=10, config='--psm 3')
-                    classification_text += quick_text + "\n"
-                except Exception as e:
-                    logger.warning(f"Quick text extraction failed: {e}")
-                    continue
-            
-            # Classify document type
-            document_type, classification_confidence = document_intelligence.classify_document(classification_text)
-            logger.info(f"Document classified as: {document_type.value} (confidence: {classification_confidence:.2f})")
-            
-            # Get optimal OCR configuration for this document type
-            ocr_config = document_intelligence.get_ocr_configuration(document_type)
-            optimal_dpi = ocr_config.get('dpi', 200)
+        # Skip all the classification nonsense - just extract text properly
+        logger.info("Converting PDF to high-resolution images for OCR...")
         
-        # Convert PDF to images with document-specific settings
-        logger.info(f"Converting PDF with optimized DPI ({optimal_dpi}) for {document_type.value}...")
-        images = convert_from_path(pdf_path, dpi=optimal_dpi)
-        logger.info(f"Converted PDF to {len(images)} images")
+        # Use high DPI for bank statements to capture small text
+        images = convert_from_path(pdf_path, dpi=300, fmt='jpeg')
+        logger.info(f"Converted PDF to {len(images)} images at 300 DPI")
         
         extracted_text = []
-        document_analysis = {
-            'total_confidence': 0,
-            'document_type': document_type.value,
-            'classification_confidence': classification_confidence,
-            'language': 'en',
-            'structure': {},
-            'quality_score': 0,
-            'extracted_fields': {}
-        }
         
         for i, image in enumerate(images):
             logger.info(f"Processing page {i+1}/{len(images)}")
             
             try:
-                # Preprocess image with document-specific optimizations
-                processed_image = preprocess_image_for_ocr(image, document_type, ocr_config)
+                # Convert image to RGB for processing
+                processed_image = image.convert('RGB')
                 
                 page_text = ""
-                page_confidence = 0
                 
-                # Try Google Vision API first if available
+                # Try Google Vision API first (much better for financial documents)
                 if use_google_vision:
                     try:
                         # Convert PIL image to bytes for Google Vision
                         img_byte_arr = io.BytesIO()
-                        processed_image.save(img_byte_arr, format='PNG')
+                        processed_image.save(img_byte_arr, format='PNG', optimize=True)
                         img_bytes = img_byte_arr.getvalue()
                         
-                        # Analyze with Google Vision
+                        # Use Google Vision for OCR
                         vision_result = vision_service.analyze_document_advanced(img_bytes)
                         
                         if vision_result and vision_result.get('text'):
                             page_text = vision_result['text']
-                            page_confidence = vision_result.get('confidence', 0)
-                            
-                            # Update document analysis with Vision API results
-                            if i == 0:  # Use first page for document classification
-                                document_analysis['document_type'] = vision_result.get('document_type', 'unknown')
-                                document_analysis['language'] = vision_result.get('language', 'en')
-                                document_analysis['quality_score'] = vision_result.get('quality_score', 0)
-                            
-                            logger.info(f"Google Vision API extracted {len(page_text)} characters from page {i+1} with {page_confidence:.2f} confidence")
+                            logger.info(f"Google Vision extracted {len(page_text)} characters from page {i+1}")
                         else:
-                            raise Exception("Google Vision API returned empty result")
+                            logger.warning(f"Google Vision returned empty result for page {i+1}")
+                            use_google_vision = False  # Fallback to Tesseract for remaining pages
                             
                     except Exception as vision_error:
-                        logger.warning(f"Google Vision API failed for page {i+1}: {vision_error}")
-                        logger.info("Falling back to Tesseract OCR")
-                        use_google_vision = False  # Disable for remaining pages if it fails
+                        logger.warning(f"Google Vision failed for page {i+1}: {vision_error}")
+                        use_google_vision = False  # Fallback to Tesseract
                 
-                # Fallback to Tesseract OCR if Google Vision fails or is disabled
+                # Fallback to Tesseract if Google Vision failed
                 if not page_text:
-                    # Use pytesseract with timeout and simplified config
-                    timeout_per_page = 15 if len(images) > 30 else 20 if len(images) > 20 else 30
                     text = pytesseract.image_to_string(
                         processed_image, 
                         lang='eng',
-                        timeout=timeout_per_page,
-                        config='--psm 3 --oem 3'  # Page segmentation mode 3, OCR engine mode 3
+                        timeout=60,  # Generous timeout
+                        config='--psm 6 --oem 3 -c tessedit_char_whitelist=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .,()-/$#:;'
                     )
-                    
-                    # Clean the extracted text
-                    page_text = clean_extracted_text(text)
-                    page_confidence = 0.5  # Default confidence for Tesseract
-                    
-                    logger.info(f"Tesseract OCR extracted {len(page_text)} characters from page {i+1}")
+                    page_text = text
                 
-                if page_text.strip():
-                    extracted_text.append(f"--- Page {i+1} ---\n{page_text}\n")
-                    document_analysis['total_confidence'] += page_confidence
+                if page_text and page_text.strip():
+                    # Minimal cleaning - preserve financial data structure
+                    lines = page_text.split('\n')
+                    clean_lines = []
+                    for line in lines:
+                        line = line.strip()
+                        if line and len(line) > 2:  # Keep any line with more than 2 characters
+                            clean_lines.append(line)
+                    
+                    cleaned_page_text = '\n'.join(clean_lines)
+                    extracted_text.append(f"--- Page {i+1} ---\n{cleaned_page_text}\n")
+                    logger.info(f"Final extracted text: {len(cleaned_page_text)} characters from page {i+1}")
                 else:
-                    extracted_text.append(f"--- Page {i+1} ---\n[No readable text found on this page]\n")
+                    extracted_text.append(f"--- Page {i+1} ---\n[No text detected]\n")
                 
             except Exception as page_error:
-                logger.warning(f"Failed to process page {i+1}: {page_error}")
-                extracted_text.append(f"--- Page {i+1} ---\n[Error processing page: {str(page_error)}]\n")
-                
-            # Log progress every 10 pages for large documents
-            if len(images) > 20 and (i + 1) % 10 == 0:
-                logger.info(f"Progress: {i+1}/{len(images)} pages processed ({((i+1)/len(images)*100):.1f}%)")
+                logger.error(f"Failed to process page {i+1}: {page_error}")
+                extracted_text.append(f"--- Page {i+1} ---\n[Error: {str(page_error)}]\n")
         
         full_text = "\n".join(extracted_text)
         
-        # Calculate average confidence
-        if len(images) > 0:
-            document_analysis['total_confidence'] = document_analysis['total_confidence'] / len(images)
+        logger.info(f"OCR processing completed: {len(full_text)} characters extracted from {len(images)} pages")
         
-        # Extract structured fields based on document type (skip in fast mode)
-        if not fast_mode and document_type != DocumentType.UNKNOWN and full_text.strip():
-            logger.info(f"Extracting structured fields for {document_type.value}...")
-            try:
-                extracted_fields = document_intelligence.extract_document_fields(document_type, full_text)
-                document_analysis['extracted_fields'] = extracted_fields
-                logger.info(f"Extracted {len(extracted_fields)} structured fields: {list(extracted_fields.keys())}")
-            except Exception as field_error:
-                logger.warning(f"Field extraction failed: {field_error}")
-                document_analysis['extracted_fields'] = {}
-        else:
-            document_analysis['extracted_fields'] = {}
-        
-        logger.info(f"Enhanced OCR completed. Extracted {len(full_text)} characters with {document_analysis['total_confidence']:.2f} average confidence")
-        logger.info(f"Document classified as: {document_analysis['document_type']} (confidence: {classification_confidence:.2f})")
-        
-        return full_text, document_analysis
+        return full_text
     except Exception as e:
         logger.error(f"OCR processing failed: {e}")
-        # Try a simple fallback approach
-        try:
-            logger.info("Attempting fallback OCR method...")
-            return extract_text_simple_fallback(pdf_path)
-        except Exception as fallback_error:
-            logger.error(f"Fallback OCR also failed: {fallback_error}")
-            raise Exception(f"Failed to extract text from PDF: {str(e)}")
+        raise Exception(f"Failed to extract text from PDF: {str(e)}")
 
 def extract_text_simple_fallback(pdf_path):
     """Simple fallback OCR method with minimal configuration."""
