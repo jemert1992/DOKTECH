@@ -96,7 +96,7 @@ class ChatSession(db.Model):
     __tablename__ = 'chat_sessions'
     
     id = db.Column(db.Integer, primary_key=True)
-    document_id = db.Column(db.Integer, db.ForeignKey('documents.id'), nullable=False)
+    document_id = db.Column(db.Integer, db.ForeignKey('documents.id'), nullable=True)  # Nullable for batch chat sessions
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     session_name = db.Column(db.String(200), nullable=True)
     created_date = db.Column(db.DateTime, default=datetime.utcnow)
