@@ -1203,8 +1203,16 @@ function simulateProgressUpdates() {
     let currentStage = 0;
     
     const progressInterval = setInterval(() => {
-        // Update overall progress
-        currentProgress = Math.min(95, currentProgress + Math.random() * 2 + 1);
+        // More realistic progress updates - don't get stuck at 95%
+        if (currentProgress < 85) {
+            currentProgress += Math.random() * 3 + 1;
+        } else if (currentProgress < 95) {
+            currentProgress += Math.random() * 1 + 0.5;  // Slower between 85-95%
+        } else {
+            currentProgress += Math.random() * 0.3 + 0.1;  // Very slow after 95% but still progressing
+        }
+        
+        currentProgress = Math.min(99.5, currentProgress);  // Cap at 99.5% instead of 95%
         updateProgress(currentProgress, `Processing ${Math.min(currentFile + 1, totalFiles)} of ${totalFiles} files`);
         
         // Update current file being processed
@@ -1223,8 +1231,9 @@ function simulateProgressUpdates() {
             // Update file status in list
             updateFileStatus(currentFile, stage, fileProgress);
             
-            // Move to next stage or file
-            if (Math.random() > 0.6) {
+            // Move to next stage or file with more realistic timing
+            const progressThreshold = currentProgress < 50 ? 0.7 : currentProgress < 85 ? 0.8 : 0.9;
+            if (Math.random() > progressThreshold) {
                 currentStage++;
                 if (currentStage >= stages.length) {
                     // Mark current file as complete
@@ -1235,11 +1244,9 @@ function simulateProgressUpdates() {
             }
         }
         
-        // Clear interval when done processing
-        if (currentProgress >= 95 && currentFile >= totalFiles) {
-            clearInterval(progressInterval);
-        }
-    }, 800);
+        // Keep running until the actual response comes back - don't stop at arbitrary progress
+        // The interval will be cleared in the finally block when response completes
+    }, 1200);  // Slower updates to feel more realistic
     
     // Store interval ID for cleanup
     window.bulkProgressInterval = progressInterval;
