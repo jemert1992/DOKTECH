@@ -573,7 +573,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" style="background: var(--glass-bg); border-radius: 50%; padding: 12px;"></button>
             </div>
             
-            <form action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data" id="uploadForm">
+            <form id="uploadForm" onsubmit="return false;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 <div class="modal-body p-4">
                     <!-- Drag & Drop Zone -->
@@ -1377,6 +1377,15 @@ function bulkExport(scope, format) {
 document.addEventListener('DOMContentLoaded', function() {
     const fileInput = document.getElementById('file');
     const uploadForm = document.getElementById('uploadForm');
+    
+    // Global form submission prevention for modal
+    document.addEventListener('submit', function(e) {
+        if (e.target.id === 'uploadForm') {
+            console.log('PREVENTING DEFAULT FORM SUBMISSION - AJAX ONLY');
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    });
     const uploadBtn = document.getElementById('uploadBtn');
     const uploadZone = document.getElementById('uploadZone');
     const fileInfoCard = document.getElementById('fileInfoCard');
@@ -1423,6 +1432,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Enhanced upload form handler
     uploadForm.addEventListener('submit', function(e) {
         e.preventDefault();
+        e.stopPropagation();
+        console.log('Modal form submission prevented - using AJAX');
         
         if (!fileInput.files[0]) {
             showToast('Please select a PDF file before uploading.', 'warning');
