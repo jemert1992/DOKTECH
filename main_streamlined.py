@@ -115,49 +115,65 @@ def dashboard():
 
 @app.route('/documents')
 def documents_page():
-    # Sample documents with sections and processing status
+    # Sample documents with proper object structure
+    from datetime import datetime
+    
+    class MockDocument:
+        def __init__(self, **kwargs):
+            for key, value in kwargs.items():
+                setattr(self, key, value)
+    
     sample_documents = [
-        {
-            "id": 1,
-            "filename": "Loan_Package_Smith.pdf",
-            "processed": True,
-            "created_at": "2025-08-26T10:30:00Z",
-            "document_type": "Loan Package",
-            "status": "Completed",
-            "sections": [
+        MockDocument(
+            id=1,
+            filename="Loan_Package_Smith.pdf",
+            original_filename="Loan_Package_Smith.pdf",
+            processed=True,
+            upload_date=datetime(2025, 8, 26, 10, 30),
+            created_at="2025-08-26T10:30:00Z",
+            document_type="Loan Package",
+            status="Completed",
+            page_count=8,
+            sections=[
                 {"name": "Borrower Information", "page_range": "1-2", "confidence": 0.96},
                 {"name": "Loan Details", "page_range": "3-5", "confidence": 0.94},
                 {"name": "Property Information", "page_range": "6-8", "confidence": 0.92}
             ],
-            "extraction_count": 12,
-            "confidence_score": 0.94
-        },
-        {
-            "id": 2,
-            "filename": "Appraisal_Report_123Main.pdf",
-            "processed": True,
-            "created_at": "2025-08-26T09:15:00Z",
-            "document_type": "Appraisal Report",
-            "status": "Completed",
-            "sections": [
+            extraction_count=12,
+            confidence_score=0.94
+        ),
+        MockDocument(
+            id=2,
+            filename="Appraisal_Report_123Main.pdf",
+            original_filename="Appraisal_Report_123Main.pdf", 
+            processed=True,
+            upload_date=datetime(2025, 8, 26, 9, 15),
+            created_at="2025-08-26T09:15:00Z",
+            document_type="Appraisal Report",
+            status="Completed",
+            page_count=7,
+            sections=[
                 {"name": "Property Details", "page_range": "1-3", "confidence": 0.93},
                 {"name": "Market Analysis", "page_range": "4-6", "confidence": 0.89},
                 {"name": "Final Valuation", "page_range": "7", "confidence": 0.97}
             ],
-            "extraction_count": 8,
-            "confidence_score": 0.91
-        },
-        {
-            "id": 3,
-            "filename": "Title_Report_Downtown.pdf",
-            "processed": False,
-            "created_at": "2025-08-26T11:45:00Z",
-            "document_type": "Title Report",
-            "status": "Processing",
-            "sections": [],
-            "extraction_count": 0,
-            "confidence_score": 0
-        }
+            extraction_count=8,
+            confidence_score=0.91
+        ),
+        MockDocument(
+            id=3,
+            filename="Title_Report_Downtown.pdf",
+            original_filename="Title_Report_Downtown.pdf",
+            processed=False,
+            upload_date=datetime(2025, 8, 26, 11, 45),
+            created_at="2025-08-26T11:45:00Z",
+            document_type="Title Report",
+            status="Processing",
+            page_count=5,
+            sections=[],
+            extraction_count=0,
+            confidence_score=0
+        )
     ]
     return render_template('documents.html', documents=sample_documents, total_count=len(sample_documents))
 
@@ -429,26 +445,35 @@ def chat_sessions_page():
 
 @app.route('/extractions')
 def extractions_page():
-    # Sample extractions with document sections
+    # Sample extractions with proper object structure
+    class MockExtraction:
+        def __init__(self, **kwargs):
+            for key, value in kwargs.items():
+                setattr(self, key, value)
+    
     sample_extractions = [
-        {
-            "id": 1,
-            "document_name": "Loan_Package_Smith.pdf",
-            "field_name": "Loan Amount",
-            "extracted_value": "$450,000",
-            "confidence": 95,
-            "section": "Loan Details",
-            "page_number": 1
-        },
-        {
-            "id": 2,
-            "document_name": "Loan_Package_Smith.pdf",
-            "field_name": "Borrower Name",
-            "extracted_value": "John Smith",
-            "confidence": 98,
-            "section": "Borrower Information",
-            "page_number": 1
-        }
+        MockExtraction(
+            id=1,
+            document_name="Loan_Package_Smith.pdf",
+            field_name="Loan Amount",
+            extracted_value="$450,000",
+            confidence=95,
+            section="Loan Details",
+            page_number=1,
+            package_type="loan",
+            document_type="Loan Package"
+        ),
+        MockExtraction(
+            id=2,
+            document_name="Loan_Package_Smith.pdf",
+            field_name="Borrower Name",
+            extracted_value="John Smith",
+            confidence=98,
+            section="Borrower Information", 
+            page_number=1,
+            package_type="loan",
+            document_type="Loan Package"
+        )
     ]
     return render_template('extractions.html', extractions=sample_extractions, total_extractions=len(sample_extractions))
 

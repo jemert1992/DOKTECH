@@ -18,7 +18,7 @@
                             <p class="card-text">
                                 <small class="text-muted">
                                     Type: {{ extraction.package_type.title() }}<br>
-                                    Document: {{ extraction.document.original_filename or extraction.document.filename }}<br>
+                                    Document: {{ extraction.document_name }}<br>
                                     Created: {{ extraction.created_date.strftime('%Y-%m-%d %H:%M') }}
                                 </small>
                             </p>

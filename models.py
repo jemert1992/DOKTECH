@@ -15,8 +15,12 @@ class User(UserMixin, db.Model):
     profile_image_url = db.Column(db.String(200), nullable=True)
     
     # Account status
-    is_active = db.Column(db.Boolean, default=True)
+    active = db.Column(db.Boolean, default=True)
     email_verified = db.Column(db.Boolean, default=False)
+    
+    @property 
+    def is_active(self):
+        return self.active
     
     # Timestamps
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
