@@ -2823,13 +2823,29 @@ def trigger_batch_financial_analysis(batch_id):
                     # Run financial analysis
                     current_app.logger.info(f"Running financial analysis for {document.original_filename}")
                     
-                    analysis_result = financial_analyzer.analyze_document(
+                    analysis_result = financial_analyzer.analyze_financial_document(
                         document.extracted_text,
                         document.original_filename
                     )
                     
-                    # Save result
-                    document.financial_analysis_result = json.dumps(analysis_result)
+                    # Save result - convert dataclass to dict properly
+                    def dataclass_to_dict(obj):
+                        """Convert dataclass to dictionary recursively"""
+                        if hasattr(obj, '__dict__'):
+                            result = {}
+                            for key, value in obj.__dict__.items():
+                                if hasattr(value, '__dict__'):  # Nested dataclass
+                                    result[key] = dataclass_to_dict(value)
+                                elif isinstance(value, list):  # List of objects
+                                    result[key] = [dataclass_to_dict(item) if hasattr(item, '__dict__') else item for item in value]
+                                elif hasattr(value, 'value'):  # Enum
+                                    result[key] = value.value
+                                else:
+                                    result[key] = value
+                            return result
+                        return obj
+                    
+                    document.financial_analysis_result = json.dumps(dataclass_to_dict(analysis_result))
                     processed_count += 1
                     
                     current_app.logger.info(f"Financial analysis completed for {document.original_filename}")
