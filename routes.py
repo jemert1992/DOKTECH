@@ -379,6 +379,290 @@ def upload_file():
         flash(f'Upload failed: {str(e)}', 'error')
         return redirect(url_for('index'))
 
+@app.route('/bulk-upload', methods=['POST'])
+@login_required
+@limiter.limit("5 per hour")  # More generous limit for bulk operations
+def bulk_upload():
+    """Handle bulk file upload and processing for financial documents."""
+    try:
+        if 'files' not in request.files:
+            return jsonify({'success': False, 'error': 'No files selected'}), 400
+        
+        files = request.files.getlist('files')
+        if not files or all(f.filename == '' for f in files):
+            return jsonify({'success': False, 'error': 'No files selected'}), 400
+        
+        # Validate file count (max 20 files per bulk upload)
+        if len(files) > 20:
+            return jsonify({'success': False, 'error': 'Maximum 20 files allowed per bulk upload'}), 400
+        
+        successful_uploads = []
+        failed_uploads = []
+        total_size = 0
+        
+        # Pre-validate all files
+        for file in files:
+            if file.filename and allowed_file(file.filename):
+                # Check file size for each file
+                file.seek(0, 2)
+                file_size = file.tell()
+                file.seek(0)
+                
+                total_size += file_size
+                if file_size > 16 * 1024 * 1024:  # 16MB per file
+                    failed_uploads.append({
+                        'filename': file.filename,
+                        'error': 'File too large (max 16MB)'
+                    })
+                    continue
+            else:
+                failed_uploads.append({
+                    'filename': file.filename or 'Unknown',
+                    'error': 'Invalid file type'
+                })
+        
+        # Check total upload size (max 100MB total)
+        if total_size > 100 * 1024 * 1024:
+            return jsonify({'success': False, 'error': 'Total upload size exceeds 100MB limit'}), 400
+        
+        # Get optional form data
+        document_type = request.form.get('document_type', 'financial')
+        password_attempts = request.form.get('passwords', '').split(',') if request.form.get('passwords') else []
+        
+        # Process each valid file
+        for file in files:
+            if not file.filename or not allowed_file(file.filename):
+                continue
+                
+            # Skip files that failed pre-validation
+            if any(f['filename'] == file.filename for f in failed_uploads):
+                continue
+                
+            try:
+                # Save uploaded file
+                filename = secure_filename(file.filename)
+                timestamp = str(int(time.time()))
+                unique_filename = f"{timestamp}_{filename}"
+                file_path = os.path.join(app.config['UPLOAD_FOLDER'], unique_filename)
+                
+                file.save(file_path)
+                file_type = get_file_type(file.filename)
+                
+                # Create document record
+                document = Document()
+                document.user_id = current_user.id
+                document.filename = unique_filename
+                document.original_filename = file.filename
+                document.file_path = file_path
+                document.processed = False
+                document.document_type = document_type
+                document.file_type = file_type
+                document.batch_id = timestamp  # Group files uploaded together
+                db.session.add(document)
+                db.session.commit()
+                
+                # Process document with password handling
+                success = process_document_with_passwords(document, file_path, password_attempts)
+                
+                if success:
+                    successful_uploads.append({
+                        'document_id': document.id,
+                        'filename': file.filename,
+                        'status': 'processed' if document.processed else 'processing',
+                        'document_type': document.document_type
+                    })
+                else:
+                    failed_uploads.append({
+                        'filename': file.filename,
+                        'error': 'Processing failed - may be password protected',
+                        'document_id': document.id
+                    })
+                
+            except Exception as e:
+                logger.error(f"Failed to process file {file.filename}: {e}")
+                failed_uploads.append({
+                    'filename': file.filename,
+                    'error': str(e)
+                })
+                continue
+        
+        return jsonify({
+            'success': True,
+            'results': {
+                'successful': len(successful_uploads),
+                'failed': len(failed_uploads),
+                'total': len(files),
+                'successful_uploads': successful_uploads,
+                'failed_uploads': failed_uploads,
+                'batch_id': timestamp
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Bulk upload failed: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+def process_document_with_passwords(document, file_path, password_attempts):
+    """Process document with password handling for protected PDFs."""
+    try:
+        file_type = document.file_type
+        
+        # Handle image conversion first
+        if file_type == 'image':
+            from pdf_service import convert_image_to_pdf
+            pdf_path = convert_image_to_pdf(file_path)
+            if pdf_path and os.path.exists(pdf_path):
+                document.file_path = pdf_path
+                file_path = pdf_path
+                document.file_type = 'pdf'
+            else:
+                raise Exception("Image to PDF conversion failed")
+        
+        # Try OCR with password attempts for PDFs
+        extracted_text = None
+        password_used = None
+        
+        if file_type == 'pdf' and password_attempts:
+            # Try each password
+            for password in password_attempts:
+                password = password.strip()
+                if not password:
+                    continue
+                    
+                try:
+                    result = extract_text_from_pdf(file_path, use_google_vision=True, password=password)
+                    if result and not "password" in str(result).lower():
+                        extracted_text = result
+                        password_used = password
+                        logger.info(f"Successfully unlocked PDF with password for document {document.id}")
+                        break
+                except Exception as pwd_error:
+                    logger.debug(f"Password attempt failed: {pwd_error}")
+                    continue
+        
+        # If no password worked or no passwords provided, try without password
+        if not extracted_text:
+            try:
+                result = extract_text_from_pdf(file_path, use_google_vision=True)
+                extracted_text = result
+            except Exception as e:
+                if "password" in str(e).lower():
+                    document.processing_notes = "Document appears to be password protected"
+                    document.processed = False
+                    db.session.commit()
+                    return False
+                raise e
+        
+        # Handle OCR result format
+        if isinstance(extracted_text, tuple):
+            extracted_text, document_analysis = extracted_text
+            document.document_type = document_analysis.get('document_type', document.document_type)
+            document.page_count = document_analysis.get('page_count', 1)
+        
+        # Update document with extracted text
+        document.extracted_text = extracted_text
+        document.processed = True
+        if password_used:
+            document.processing_notes = f"Unlocked with provided password"
+        
+        # Run requirement extraction for financial documents
+        try:
+            requirements_result = extract_comprehensive_requirements(extracted_text)
+            if requirements_result and requirements_result.get('found_requirements'):
+                requirements_list = requirements_result.get('requirements', [])
+                
+                for i, req in enumerate(requirements_list):
+                    requirement = LenderRequirement()
+                    requirement.document_id = document.id
+                    requirement.requirement_type = req.get('type', 'financial')
+                    requirement.requirement_title = f"Requirement {i+1}"
+                    requirement.requirement_text = req.get('text', str(req))
+                    requirement.page_numbers = req.get('page_numbers', '1-5')
+                    requirement.priority = req.get('priority', 'medium')
+                    requirement.confidence_score = req.get('confidence', 0.5)
+                    db.session.add(requirement)
+                
+                document.package_recommendation = 'sections'
+                document.confidence_score = 0.8
+        except Exception as req_error:
+            logger.warning(f"Requirements extraction failed: {req_error}")
+        
+        db.session.commit()
+        return True
+        
+    except Exception as e:
+        logger.error(f"Document processing failed: {e}")
+        document.processed = False
+        document.extracted_text = f"Processing failed: {str(e)}"
+        document.processing_notes = str(e)
+        db.session.commit()
+        return False
+
+@app.route('/api/batch-status/<batch_id>')
+@login_required
+@limiter.limit("60 per minute")
+def get_batch_status(batch_id):
+    """Get processing status for a batch of documents."""
+    try:
+        # Get all documents in this batch for the current user
+        documents = Document.query.filter_by(batch_id=batch_id, user_id=current_user.id).all()
+        
+        if not documents:
+            return jsonify({'error': 'Batch not found'}), 404
+        
+        # Calculate batch statistics
+        total_docs = len(documents)
+        processed_docs = len([d for d in documents if d.processed])
+        failed_docs = len([d for d in documents if d.processing_notes and 'failed' in d.processing_notes.lower()])
+        
+        # Get detailed status for each document
+        document_statuses = []
+        for doc in documents:
+            status = 'completed' if doc.processed else 'processing'
+            if doc.processing_notes and 'password' in doc.processing_notes.lower():
+                status = 'password_required'
+            elif doc.processing_notes and 'failed' in doc.processing_notes.lower():
+                status = 'failed'
+            
+            document_statuses.append({
+                'document_id': doc.id,
+                'filename': doc.original_filename,
+                'status': status,
+                'processed': doc.processed,
+                'document_type': doc.document_type,
+                'page_count': doc.page_count,
+                'processing_notes': doc.processing_notes,
+                'upload_date': doc.upload_date.isoformat() if doc.upload_date else None
+            })
+        
+        # Determine overall batch status
+        if processed_docs == total_docs:
+            batch_status = 'completed'
+        elif processed_docs == 0:
+            batch_status = 'processing'
+        else:
+            batch_status = 'partial'
+            
+        progress_percentage = (processed_docs / total_docs) * 100 if total_docs > 0 else 0
+        
+        return jsonify({
+            'batch_id': batch_id,
+            'status': batch_status,
+            'progress': {
+                'total': total_docs,
+                'processed': processed_docs,
+                'failed': failed_docs,
+                'remaining': total_docs - processed_docs,
+                'percentage': round(progress_percentage, 2)
+            },
+            'documents': document_statuses,
+            'updated_at': datetime.now().isoformat()
+        })
+        
+    except Exception as e:
+        logger.error(f"Failed to get batch status for {batch_id}: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/document/<int:document_id>')
 def document_detail(document_id):
     """View document details and extracted text."""

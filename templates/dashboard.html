@@ -846,7 +846,15 @@ function deleteDocument(documentId) {
 }
 
 function bulkAnalyze() {
-    alert('Bulk analysis feature coming soon!');
+    // Show the bulk upload modal
+    const modal = new bootstrap.Modal(document.getElementById('bulkUploadModal'));
+    modal.show();
+    
+    // Reset the modal form
+    document.getElementById('bulkFilesInput').value = '';
+    document.getElementById('passwordsInput').value = '';
+    document.getElementById('filesList').innerHTML = '';
+    document.getElementById('dropZone').classList.remove('dragover');
 }
 
 function exportData() {
@@ -958,5 +966,293 @@ async function bulkExport(exportType, format) {
 function showInsights() {
     alert('AI Insights feature coming soon!');
 }
+
+// Bulk Upload Functionality
+function setupBulkUpload() {
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('bulkFilesInput');
+    const filesList = document.getElementById('filesList');
+    
+    // Drag and drop handlers
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+    
+    dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+    });
+    
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        
+        const files = e.dataTransfer.files;
+        handleFileSelection(files);
+    });
+    
+    // File input change handler
+    fileInput.addEventListener('change', (e) => {
+        handleFileSelection(e.target.files);
+    });
+}
+
+function handleFileSelection(files) {
+    const filesList = document.getElementById('filesList');
+    filesList.innerHTML = '';
+    
+    if (files.length === 0) return;
+    
+    if (files.length > 20) {
+        showError('Too Many Files', 'Maximum 20 files allowed per bulk upload');
+        return;
+    }
+    
+    let totalSize = 0;
+    const validFiles = [];
+    
+    for (let file of files) {
+        totalSize += file.size;
+        
+        // Check file type
+        const allowedTypes = ['pdf', 'jpg', 'jpeg', 'png'];
+        const fileExtension = file.name.split('.').pop().toLowerCase();
+        
+        if (!allowedTypes.includes(fileExtension)) {
+            showError('Invalid File Type', `${file.name} has an invalid file type. Please upload PDF, JPG, or PNG files only.`);
+            continue;
+        }
+        
+        if (file.size > 16 * 1024 * 1024) {
+            showError('File Too Large', `${file.name} is larger than 16MB`);
+            continue;
+        }
+        
+        validFiles.push(file);
+    }
+    
+    if (totalSize > 100 * 1024 * 1024) {
+        showError('Total Size Too Large', 'Total upload size cannot exceed 100MB');
+        return;
+    }
+    
+    // Display selected files
+    validFiles.forEach((file, index) => {
+        const fileItem = document.createElement('div');
+        fileItem.className = 'file-item d-flex justify-content-between align-items-center p-2 border rounded mb-2';
+        fileItem.innerHTML = `
+            <div>
+                <i class="fas fa-file-pdf text-danger me-2"></i>
+                <span class="file-name">${file.name}</span>
+                <small class="text-muted ms-2">(${formatFileSize(file.size)})</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFile(${index})">
+                <i class="fas fa-times"></i>
+            </button>
+        `;
+        filesList.appendChild(fileItem);
+    });
+    
+    // Store files for upload
+    window.selectedBulkFiles = validFiles;
+}
+
+function removeFile(index) {
+    if (window.selectedBulkFiles) {
+        window.selectedBulkFiles.splice(index, 1);
+        handleFileSelection(window.selectedBulkFiles);
+    }
+}
+
+async function submitBulkUpload() {
+    if (!window.selectedBulkFiles || window.selectedBulkFiles.length === 0) {
+        showError('No Files Selected', 'Please select files to upload');
+        return;
+    }
+    
+    const passwords = document.getElementById('passwordsInput').value;
+    const submitBtn = document.getElementById('bulkSubmitBtn');
+    const originalText = submitBtn.innerHTML;
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    
+    try {
+        // Prepare form data
+        const formData = new FormData();
+        
+        // Add all files
+        window.selectedBulkFiles.forEach(file => {
+            formData.append('files', file);
+        });
+        
+        // Add passwords if provided
+        if (passwords.trim()) {
+            formData.append('passwords', passwords);
+        }
+        
+        formData.append('document_type', 'financial');
+        
+        // Upload files
+        const response = await fetch('/bulk-upload', {
+            method: 'POST',
+            body: formData,
+            credentials: 'same-origin'
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            // Show success message
+            const results = result.results;
+            const successMessage = `
+                <strong>Bulk Upload Complete!</strong><br>
+                ✅ ${results.successful} files processed successfully<br>
+                ${results.failed > 0 ? `❌ ${results.failed} files failed<br>` : ''}
+                <small>Total: ${results.total} files</small>
+            `;
+            
+            showSuccess('Upload Complete', successMessage);
+            
+            // Close modal and refresh page after short delay
+            setTimeout(() => {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('bulkUploadModal'));
+                modal.hide();
+                location.reload();
+            }, 2000);
+            
+        } else {
+            showError('Upload Failed', result.error || 'Unknown error occurred');
+        }
+        
+    } catch (error) {
+        console.error('Bulk upload error:', error);
+        showError('Upload Failed', 'Network error occurred. Please try again.');
+    } finally {
+        // Reset button
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    }
+}
+
+function showSuccess(title, message) {
+    const alertHtml = `
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <h6 class="alert-heading"><i class="fas fa-check-circle me-2"></i>${title}</h6>
+            <div class="mb-0">${message}</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('afterbegin', alertHtml);
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Initialize bulk upload when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    setupBulkUpload();
+});
 </script>
+
+<!-- Bulk Upload Modal -->
+<div class="modal fade" id="bulkUploadModal" tabindex="-1" aria-labelledby="bulkUploadModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content bg-dark border-secondary">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title" id="bulkUploadModalLabel">
+                    <i class="fas fa-upload me-2"></i>Bulk Document Analysis
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-4">
+                    <p class="text-muted">
+                        Upload multiple financial documents for batch analysis. Supported formats: PDF, JPG, PNG
+                    </p>
+                </div>
+                
+                <!-- Drop Zone -->
+                <div id="dropZone" class="drop-zone border border-secondary rounded p-4 mb-3 text-center">
+                    <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i>
+                    <h5>Drag & Drop Files Here</h5>
+                    <p class="text-muted mb-3">or click to select files</p>
+                    <button type="button" class="btn btn-outline-primary" onclick="document.getElementById('bulkFilesInput').click()">
+                        <i class="fas fa-folder-open me-2"></i>Select Files
+                    </button>
+                    <input type="file" id="bulkFilesInput" multiple accept=".pdf,.jpg,.jpeg,.png" style="display: none;">
+                    
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            Max 20 files • 16MB per file • 100MB total
+                        </small>
+                    </div>
+                </div>
+                
+                <!-- Selected Files List -->
+                <div id="filesList" class="files-list mb-3"></div>
+                
+                <!-- Password Input -->
+                <div class="mb-3">
+                    <label for="passwordsInput" class="form-label">
+                        <i class="fas fa-lock me-2"></i>Passwords for Protected PDFs
+                    </label>
+                    <input type="text" class="form-control bg-dark border-secondary text-light" 
+                           id="passwordsInput" 
+                           placeholder="Enter passwords separated by commas (e.g., pass1, pass2, pass3)"
+                           autocomplete="off">
+                    <div class="form-text text-muted">
+                        If some PDFs are password-protected, enter potential passwords here
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="bulkSubmitBtn" onclick="submitBulkUpload()">
+                    <i class="fas fa-cogs me-2"></i>Start Analysis
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.drop-zone {
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.drop-zone:hover {
+    border-color: #007bff !important;
+    background-color: rgba(0, 123, 255, 0.1);
+}
+
+.drop-zone.dragover {
+    border-color: #007bff !important;
+    background-color: rgba(0, 123, 255, 0.2);
+    transform: scale(1.02);
+}
+
+.file-item {
+    background-color: rgba(255, 255, 255, 0.05);
+    transition: background-color 0.3s ease;
+}
+
+.file-item:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.files-list {
+    max-height: 300px;
+    overflow-y: auto;
+}
+</style>
+
 {% endblock %}

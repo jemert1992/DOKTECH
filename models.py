@@ -52,6 +52,10 @@ class Document(db.Model):
     page_count = db.Column(db.Integer, nullable=True)
     file_type = db.Column(db.String(20), nullable=True)  # pdf, image, unknown
     
+    # Bulk processing fields
+    batch_id = db.Column(db.String(50), nullable=True)  # Group related bulk uploads
+    processing_notes = db.Column(db.Text, nullable=True)  # Processing status notes
+    
     # Requirement analysis fields
     requirements_analysis = db.Column(db.Text, nullable=True)  # JSON storage for detected requirements
     package_recommendation = db.Column(db.String(50), nullable=True)  # whole_document, sections, manual
