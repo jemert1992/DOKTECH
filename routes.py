@@ -91,7 +91,7 @@ def dashboard():
     
     # Get user's document batches (groups of documents uploaded together) 
     from sqlalchemy import func
-    batches = db.session.query(Document.batch_id, func.count(Document.id).label('document_count'), func.max(Document.upload_date).label('latest_upload')).filter_by(user_id=current_user.id).group_by(Document.batch_id).order_by(func.max(Document.upload_date).desc()).limit(10).all()
+    batches = db.session.query(Document.batch_id, func.count(Document.id).label('document_count'), func.max(Document.upload_date).label('latest_upload')).filter_by(user_id=current_user.id).filter(Document.batch_id.isnot(None)).filter(Document.batch_id != '').group_by(Document.batch_id).having(func.count(Document.id) > 1).order_by(func.max(Document.upload_date).desc()).limit(10).all()
     
     # Calculate statistics for current user
     stats = {
