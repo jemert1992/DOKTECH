@@ -8,6 +8,7 @@ import subprocess
 import io
 from google_vision_service import vision_service
 from document_intelligence_service import document_intelligence, DocumentType
+from gemini_service import gemini_processor
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +31,19 @@ except Exception as e:
             break
 
 def extract_text_from_pdf(pdf_path):
-    """Extract text from PDF using reliable OCR for bank statements."""
+    """Extract text from PDF using lightning-fast Gemini processing with Tesseract fallback."""
     try:
-        logger.info(f"Starting OCR processing for: {pdf_path}")
+        logger.info(f"Starting Gemini-powered OCR processing for: {pdf_path}")
+        
+        # Try Gemini first - ultra-fast processing
+        gemini_result = gemini_processor.extract_financial_data_from_pdf(pdf_path)
+        
+        if gemini_result["success"] and gemini_result["character_count"] > 100:
+            logger.info(f"✅ Gemini processing successful: {gemini_result['character_count']} characters extracted from {gemini_result.get('pages_processed', 'unknown')} pages")
+            return gemini_result["extracted_text"]
+        
+        # Fallback to Tesseract if Gemini fails or returns insufficient data
+        logger.info("🔄 Falling back to Tesseract OCR processing")
         
         # Convert PDF with optimal settings for bank statements
         images = convert_from_path(pdf_path, dpi=200, fmt='jpeg')
@@ -75,7 +86,7 @@ def extract_text_from_pdf(pdf_path):
         
         full_text = "\n".join(extracted_text)
         
-        logger.info(f"OCR processing completed: {len(full_text)} characters extracted from {len(images)} pages")
+        logger.info(f"Tesseract processing completed: {len(full_text)} characters extracted from {len(images)} pages")
         
         return full_text
     except Exception as e:

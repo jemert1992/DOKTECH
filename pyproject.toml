@@ -28,4 +28,5 @@ dependencies = [
     "flask-wtf>=1.2.2",
     "flask-limiter>=3.12",
     "scipy>=1.16.1",
+    "google-genai>=1.32.0",
 ]
