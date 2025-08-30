@@ -20,10 +20,18 @@ class PubSubService:
         self.api_key = os.environ.get("GOOGLE_CLOUD_API_KEY")
         self.project_id = "doktech-messaging"
         
-        # Configure clients with API key authentication
-        client_options = ClientOptions(api_key=self.api_key)
-        
+        # Configure clients with API key authentication only
+        if not self.api_key:
+            logger.error("❌ GOOGLE_CLOUD_API_KEY environment variable not set")
+            self.publisher = None
+            self.subscriber = None
+            return
+            
         try:
+            # Use API key authentication only - disable default credentials
+            os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = ''
+            client_options = ClientOptions(api_key=self.api_key)
+            
             self.publisher = pubsub_v1.PublisherClient(client_options=client_options)
             self.subscriber = pubsub_v1.SubscriberClient(client_options=client_options)
             logger.info("✅ Pub/Sub clients initialized successfully")

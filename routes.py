@@ -1085,8 +1085,6 @@ def search_document(document_id):
         logger.error(f"Search error: {e}")
         return jsonify({'error': f'Search error: {str(e)}'}), 500
 
-# Import time module for timestamp
-import time
 
 @app.route('/api/find-lender-requirements/<int:document_id>', methods=['POST'])
 @csrf.exempt

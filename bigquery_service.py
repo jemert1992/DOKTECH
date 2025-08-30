@@ -19,10 +19,17 @@ class BigQueryService:
         self.project_id = "doktech-financial-analytics"
         self.dataset_id = "financial_data"
         
-        # Configure client with API key authentication
-        client_options = ClientOptions(api_key=self.api_key)
-        
+        # Configure client with API key authentication only
+        if not self.api_key:
+            logger.error("❌ GOOGLE_CLOUD_API_KEY environment variable not set")
+            self.client = None
+            return
+            
         try:
+            # Use API key authentication only - disable default credentials
+            os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = ''
+            client_options = ClientOptions(api_key=self.api_key)
+            
             self.client = bigquery.Client(
                 project=self.project_id,
                 client_options=client_options

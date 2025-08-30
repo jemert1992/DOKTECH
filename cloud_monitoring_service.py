@@ -19,15 +19,22 @@ class CloudMonitoringService:
         self.api_key = os.environ.get("GOOGLE_CLOUD_API_KEY")
         self.project_id = "doktech-monitoring"
         
-        # Configure clients with API key authentication
-        client_options = ClientOptions(api_key=self.api_key)
-        
+        # Configure clients with API key authentication only
+        if not self.api_key:
+            logger.error("❌ GOOGLE_CLOUD_API_KEY environment variable not set")
+            self.monitoring_client = None
+            self.logging_client = None
+            self.cloud_logger = None
+            return
+            
         try:
+            # Use API key authentication only - disable default credentials
+            os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = ''
+            client_options = ClientOptions(api_key=self.api_key)
+            
             self.monitoring_client = monitoring_v3.MetricServiceClient(client_options=client_options)
-            self.logging_client = cloud_logging.Client(
-                project=self.project_id,
-                client_options=client_options
-            )
+            # Skip cloud logging client for now to avoid conflicts
+            self.logging_client = None
             
             # Setup structured logging
             self.logging_client.setup_logging()
