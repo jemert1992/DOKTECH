@@ -96,7 +96,7 @@ def dashboard():
     
     # Get user's document batches (groups of documents uploaded together) 
     from sqlalchemy import func
-    batches = db.session.query(Document.batch_id, func.count(Document.id).label('document_count'), func.max(Document.upload_date).label('latest_upload')).filter_by(user_id=current_user.id).filter(Document.batch_id.isnot(None)).filter(Document.batch_id != '').group_by(Document.batch_id).having(func.count(Document.id) > 1).order_by(func.max(Document.upload_date).desc()).limit(10).all()
+    batches = db.session.query(Document.batch_id, func.count(Document.id).label('document_count'), func.max(Document.upload_date).label('latest_upload')).filter_by(user_id=current_user.id).filter(Document.batch_id.isnot(None)).filter(Document.batch_id != '').group_by(Document.batch_id).order_by(func.max(Document.upload_date).desc()).limit(10).all()
     
     # Calculate statistics for current user
     stats = {
@@ -463,9 +463,6 @@ def bulk_upload():
                 continue
                 
             try:
-                # Start fresh session for each file to prevent rollback cascades
-                db.session.close()
-                
                 # Save uploaded file
                 filename = secure_filename(file.filename)
                 timestamp = str(int(time.time()))
@@ -475,7 +472,7 @@ def bulk_upload():
                 file.save(file_path)
                 file_type = get_file_type(file.filename)
                 
-                # Create document record with fresh session
+                # Create document record - FIX: Don't close session, just rollback on error
                 try:
                     document = Document()
                     document.user_id = current_user.id
@@ -488,14 +485,32 @@ def bulk_upload():
                     document.batch_id = timestamp  # Group files uploaded together
                     db.session.add(document)
                     db.session.commit()
+                    logger.info(f"✅ Document saved to database: {document.id} - {file.filename}")
                     
                     # Process document with isolated error handling and fast mode
                     success = process_document_with_passwords(document, file_path, password_attempts, use_fast_mode)
                     
                 except Exception as doc_error:
-                    logger.error(f"Document creation/processing error: {doc_error}")
+                    logger.error(f"❌ Document creation/processing error: {doc_error}")
                     db.session.rollback()
                     success = False
+                    # Create a minimal document record even if processing fails
+                    try:
+                        document = Document()
+                        document.user_id = current_user.id
+                        document.filename = unique_filename
+                        document.original_filename = file.filename
+                        document.file_path = file_path
+                        document.processed = False
+                        document.document_type = document_type
+                        document.file_type = file_type
+                        document.batch_id = timestamp
+                        document.extracted_text = f"Processing failed: {str(doc_error)}"
+                        db.session.add(document)
+                        db.session.commit()
+                        logger.info(f"⚠️ Created failed document record: {document.id}")
+                    except:
+                        logger.error("❌ Failed to create even minimal document record")
                 
                 if success:
                     successful_uploads.append({
