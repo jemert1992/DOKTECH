@@ -1,5 +1,6 @@
 import os
 import logging
+import time
 from PIL import Image
 import pytesseract
 from pdf2image import convert_from_path
@@ -9,6 +10,15 @@ import io
 from google_vision_service import vision_service
 from document_intelligence_service import document_intelligence, DocumentType
 from gemini_service import gemini_processor
+
+# Import all Google Cloud services for enterprise-grade processing
+from document_ai_service import document_ai_service
+from cloud_vision_service import cloud_vision_service
+from cloud_storage_service import cloud_storage_service
+from bigquery_service import bigquery_service
+from pubsub_service import pubsub_service
+from cloud_monitoring_service import cloud_monitoring_service
+from cloud_translation_service import cloud_translation_service
 
 logger = logging.getLogger(__name__)
 
@@ -30,19 +40,85 @@ except Exception as e:
             logger.info(f"Using tesseract at: {path}")
             break
 
-def extract_text_from_pdf(pdf_path):
-    """Extract text from PDF using lightning-fast Gemini processing with Tesseract fallback."""
+def extract_text_from_pdf(pdf_path, user_id=None, document_id=None):
+    """Extract text from PDF using enterprise-grade Google Cloud processing pipeline with intelligent fallbacks."""
+    processing_start = time.time()
+    
     try:
-        logger.info(f"Starting Gemini-powered OCR processing for: {pdf_path}")
+        logger.info(f"🚀 Starting enterprise-grade OCR processing for: {pdf_path}")
         
-        # Try Gemini first - ultra-fast processing
+        # Publish document upload event for asynchronous processing
+        if user_id and document_id:
+            pubsub_service.publish_document_upload(
+                document_id=document_id,
+                user_id=user_id,
+                file_path=pdf_path,
+                metadata={"processing_method": "enterprise_cloud_pipeline"}
+            )
+        
+        # Step 1: Document AI - Specialized bank statement processor (highest accuracy)
+        logger.info("🔍 Trying Document AI specialized processor...")
+        doc_ai_result = document_ai_service.process_bank_statement(pdf_path)
+        
+        if doc_ai_result["success"] and doc_ai_result["character_count"] > 100:
+            processing_time = time.time() - processing_start
+            logger.info(f"✅ Document AI processing successful: {doc_ai_result['character_count']} characters extracted")
+            
+            # Store analytics in BigQuery
+            if user_id and document_id:
+                _store_processing_analytics(user_id, document_id, doc_ai_result, processing_time, "document_ai")
+            
+            return doc_ai_result["raw_text"]
+        
+        # Step 2: Enhanced Cloud Vision API (advanced OCR with handwriting support)
+        logger.info("🔍 Trying Cloud Vision advanced OCR...")
+        
+        # Convert PDF to image for Cloud Vision processing
+        images = convert_from_path(pdf_path, dpi=300, fmt='jpeg')
+        if images:
+            # Process first page with Cloud Vision
+            temp_image_path = tempfile.mktemp(suffix='.jpg')
+            images[0].save(temp_image_path, 'JPEG', quality=95)
+            
+            vision_result = cloud_vision_service.extract_text_advanced(temp_image_path)
+            
+            if vision_result["success"] and vision_result["character_count"] > 100:
+                processing_time = time.time() - processing_start
+                logger.info(f"✅ Cloud Vision processing successful: {vision_result['character_count']} characters extracted")
+                
+                # Store analytics
+                if user_id and document_id:
+                    _store_processing_analytics(user_id, document_id, vision_result, processing_time, "cloud_vision")
+                
+                # Clean up temp file
+                try:
+                    os.unlink(temp_image_path)
+                except:
+                    pass
+                
+                return vision_result["extracted_text"]
+            
+            # Clean up temp file
+            try:
+                os.unlink(temp_image_path)
+            except:
+                pass
+        
+        # Step 3: Gemini AI processing (ultra-fast general AI)
+        logger.info("🔍 Trying Gemini AI processing...")
         gemini_result = gemini_processor.extract_financial_data_from_pdf(pdf_path)
         
         if gemini_result["success"] and gemini_result["character_count"] > 100:
+            processing_time = time.time() - processing_start
             logger.info(f"✅ Gemini processing successful: {gemini_result['character_count']} characters extracted from {gemini_result.get('pages_processed', 'unknown')} pages")
+            
+            # Store analytics
+            if user_id and document_id:
+                _store_processing_analytics(user_id, document_id, gemini_result, processing_time, "gemini")
+            
             return gemini_result["extracted_text"]
         
-        # Fallback to Tesseract if Gemini fails or returns insufficient data
+        # Step 4: Fallback to Tesseract OCR
         logger.info("🔄 Falling back to Tesseract OCR processing")
         
         # Convert PDF with optimal settings for bank statements
@@ -86,11 +162,31 @@ def extract_text_from_pdf(pdf_path):
         
         full_text = "\n".join(extracted_text)
         
+        # Store Tesseract analytics
+        processing_time = time.time() - processing_start
         logger.info(f"Tesseract processing completed: {len(full_text)} characters extracted from {len(images)} pages")
+        
+        if user_id and document_id:
+            tesseract_result = {
+                "character_count": len(full_text),
+                "confidence_score": 0.7,  # Default for Tesseract
+                "processing_time": processing_time,
+                "pages_processed": len(images)
+            }
+            _store_processing_analytics(user_id, document_id, tesseract_result, processing_time, "tesseract")
         
         return full_text
     except Exception as e:
         logger.error(f"OCR processing failed: {e}")
+        
+        # Log error for monitoring
+        if user_id and document_id:
+            cloud_monitoring_service.log_security_event(
+                "ocr_processing_error",
+                user_id,
+                {"error": str(e), "file_path": pdf_path}
+            )
+        
         raise Exception(f"Failed to extract text from PDF: {str(e)}")
 
 def extract_text_simple_fallback(pdf_path):
@@ -388,3 +484,97 @@ def get_ocr_confidence(image_path):
             'word_count': 0,
             'low_confidence_words': 0
         }
+
+def _store_processing_analytics(user_id: str, document_id: str, processing_result: dict, processing_time: float, method: str):
+    """Store comprehensive processing analytics in BigQuery and monitoring systems"""
+    try:
+        # Prepare analytics data
+        analytics_data = {
+            "character_count": processing_result.get("character_count", 0),
+            "confidence_score": processing_result.get("confidence_score", 0.0),
+            "processing_time": processing_time,
+            "ocr_method": method,
+            "page_count": processing_result.get("pages_processed", 1),
+            "file_size": processing_result.get("file_size", 0),
+            "document_type": "financial_document",
+            "entities": processing_result.get("entities", []),
+            "financial_metrics": processing_result.get("financial_metrics", {}),
+            "risk_scores": processing_result.get("risk_scores", {})
+        }
+        
+        # Store in BigQuery for advanced analytics
+        bigquery_result = bigquery_service.store_document_analytics(
+            document_id=document_id,
+            user_id=user_id,
+            analytics_data=analytics_data
+        )
+        
+        # Log processing event in Cloud Monitoring
+        cloud_monitoring_service.log_document_processing(
+            document_id=document_id,
+            user_id=user_id,
+            processing_data=analytics_data,
+            severity="INFO"
+        )
+        
+        # Publish processing complete event
+        pubsub_service.publish_analysis_complete(
+            document_id=document_id,
+            user_id=user_id,
+            analysis_results=analytics_data
+        )
+        
+        logger.info(f"✅ Analytics stored for document {document_id} using {method}")
+        
+    except Exception as e:
+        logger.error(f"❌ Failed to store analytics: {e}")
+
+def upload_to_cloud_storage(file_path: str, user_id: str, document_id: str, metadata: dict = None) -> dict:
+    """Upload processed document to enterprise cloud storage"""
+    try:
+        result = cloud_storage_service.upload_document(
+            local_file_path=file_path,
+            document_id=document_id,
+            user_id=user_id,
+            metadata=metadata or {}
+        )
+        
+        if result["success"]:
+            logger.info(f"✅ Document uploaded to cloud storage: {result['storage_path']}")
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"❌ Cloud storage upload failed: {e}")
+        return {"success": False, "error": str(e)}
+
+def detect_document_language(text: str) -> dict:
+    """Detect document language for multi-language support"""
+    try:
+        result = cloud_translation_service.detect_document_language(text)
+        
+        if result["success"]:
+            logger.info(f"✅ Document language detected: {result['language_name']} ({result['confidence']:.2f})")
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"❌ Language detection failed: {e}")
+        return {"success": False, "error": str(e), "language_code": "en"}
+
+def translate_financial_document(text: str, target_language: str = "en") -> dict:
+    """Translate financial documents while preserving financial data"""
+    try:
+        result = cloud_translation_service.translate_financial_document(
+            text=text,
+            target_language=target_language
+        )
+        
+        if result["success"] and result.get("translation_needed", False):
+            logger.info(f"✅ Document translated to {target_language}")
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"❌ Document translation failed: {e}")
+        return {"success": False, "error": str(e), "translated_text": text}

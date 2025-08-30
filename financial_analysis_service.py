@@ -15,6 +15,11 @@ import os
 from statistics import mean, median
 from gemini_service import gemini_processor
 
+# Import Google Cloud services for enterprise analytics
+from bigquery_service import bigquery_service
+from cloud_monitoring_service import cloud_monitoring_service
+from pubsub_service import pubsub_service
+
 logger = logging.getLogger(__name__)
 
 class LendingType(Enum):
@@ -210,6 +215,52 @@ class FinancialAnalysisService:
                 detailed_findings=findings,
                 red_flags=all_red_flags
             )
+            
+            # Store financial analysis results and transactions in BigQuery
+            if hasattr(self, '_current_user_id') and hasattr(self, '_current_document_id'):
+                try:
+                    # Store comprehensive financial insights
+                    insights_data = {
+                        "total_documents": 1,
+                        "total_transactions": len(transactions),
+                        "net_cash_flow": revenue_analysis.total_deposits - sum(abs(t['amount']) for t in transactions if t['amount'] < 0),
+                        "risk_score": financial_health.overall_risk_score,
+                        "cash_flow_volatility": self._calculate_volatility(transactions),
+                        "negative_cash_flow_days": 0,  # Will be calculated from transaction patterns
+                        "analysis_period_days": 30  # Assume 30-day analysis period
+                    }
+                    
+                    # Store financial insights
+                    bigquery_service.store_financial_transactions(
+                        document_id=self._current_document_id,
+                        user_id=self._current_user_id,
+                        transactions=transactions
+                    )
+                    
+                    # Log financial analysis for compliance
+                    cloud_monitoring_service.log_financial_analysis(
+                        user_id=self._current_user_id,
+                        analysis_results=insights_data,
+                        severity="INFO" if financial_health.overall_risk_score < 0.7 else "WARNING"
+                    )
+                    
+                    # Publish financial alerts if high risk detected
+                    if financial_health.overall_risk_score > 0.8:
+                        pubsub_service.publish_financial_alert(
+                            user_id=self._current_user_id,
+                            alert_type="high_risk_detected",
+                            alert_data={
+                                "risk_score": financial_health.overall_risk_score,
+                                "risk_level": financial_health.risk_level.value,
+                                "red_flags": all_red_flags,
+                                "severity": "high"
+                            }
+                        )
+                    
+                    logger.info(f"✅ Financial analysis data stored in enterprise systems")
+                    
+                except Exception as e:
+                    logger.error(f"❌ Failed to store financial analysis data: {e}")
             
             logger.info(f"Financial analysis completed with {confidence:.2f} confidence")
             return result
@@ -799,6 +850,36 @@ class FinancialAnalysisService:
         
         return findings
 
+    def _calculate_volatility(self, transactions: List[Dict]) -> float:
+        """Calculate cash flow volatility from transaction patterns"""
+        try:
+            daily_flows = {}
+            for txn in transactions:
+                date = txn.get('date', '')
+                amount = txn.get('amount', 0)
+                
+                if date and amount:
+                    if date not in daily_flows:
+                        daily_flows[date] = 0
+                    daily_flows[date] += amount
+            
+            if len(daily_flows) < 2:
+                return 0.0
+            
+            flows = list(daily_flows.values())
+            flow_mean = mean(flows)
+            variance = sum((x - flow_mean) ** 2 for x in flows) / len(flows)
+            return variance ** 0.5
+            
+        except Exception as e:
+            logger.error(f"Volatility calculation failed: {e}")
+            return 0.0
+    
+    def set_context(self, user_id: str, document_id: str):
+        """Set user and document context for analytics storage"""
+        self._current_user_id = user_id
+        self._current_document_id = document_id
+    
     def _create_fallback_result(self) -> FinancialAnalysisResult:
         """Create fallback result when analysis fails"""
         return FinancialAnalysisResult(

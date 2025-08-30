@@ -29,4 +29,13 @@ dependencies = [
     "flask-limiter>=3.12",
     "scipy>=1.16.1",
     "google-genai>=1.32.0",
+    "google-cloud-bigquery>=3.36.0",
+    "google-cloud-logging>=3.12.1",
+    "google-cloud-translate>=3.21.1",
+    "google-cloud-functions>=1.20.4",
+    "google-cloud-monitoring>=2.27.2",
+    "sift-stack-py>=0.8.4",
+    "google-cloud-documentai>=3.5.0",
+    "google-cloud-storage>=3.3.0",
+    "google-cloud-pubsub>=2.31.1",
 ]
