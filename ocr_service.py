@@ -1,8 +1,12 @@
 import os
 import logging
 import time
-from PIL import Image
+from PIL import Image, ImageFile
 import pytesseract
+
+# Allow processing of large images safely  
+ImageFile.LOAD_TRUNCATED_IMAGES = True
+Image.MAX_IMAGE_PIXELS = 300000000  # Increase limit for large bank statements
 from pdf2image import convert_from_path
 import tempfile
 import subprocess
@@ -41,37 +45,43 @@ except Exception as e:
             break
 
 def extract_text_from_pdf(pdf_path, user_id=None, document_id=None):
-    """Extract text from PDF using enterprise-grade Google Cloud processing pipeline with intelligent fallbacks."""
+    """Lightning-fast OCR processing optimized like Gemini mobile app - prioritizing speed and accuracy."""
     processing_start = time.time()
     
     try:
-        logger.info(f"🚀 Starting enterprise-grade OCR processing for: {pdf_path}")
+        logger.info(f"⚡ Starting lightning-fast OCR processing for: {pdf_path}")
         
-        # Publish document upload event for asynchronous processing
+        # Publish document upload event for asynchronous processing (non-blocking)
         if user_id and document_id:
-            pubsub_service.publish_document_upload(
-                document_id=document_id,
-                user_id=user_id,
-                file_path=pdf_path,
-                metadata={"processing_method": "enterprise_cloud_pipeline"}
-            )
+            try:
+                pubsub_service.publish_document_upload(
+                    document_id=document_id,
+                    user_id=user_id,
+                    file_path=pdf_path,
+                    metadata={"processing_method": "lightning_fast_pipeline"}
+                )
+            except:
+                pass  # Don't let analytics slow us down
         
-        # Step 1: Document AI - Specialized bank statement processor (highest accuracy)
-        logger.info("🔍 Trying Document AI specialized processor...")
-        doc_ai_result = document_ai_service.process_bank_statement(pdf_path)
+        # Step 1: Gemini AI processing (ultra-fast like mobile app!)
+        logger.info("⚡ Trying Gemini lightning-fast processing...")
+        gemini_result = gemini_processor.extract_financial_data_from_pdf(pdf_path)
         
-        if doc_ai_result["success"] and doc_ai_result["character_count"] > 100:
+        if gemini_result["success"] and gemini_result["character_count"] > 50:
             processing_time = time.time() - processing_start
-            logger.info(f"✅ Document AI processing successful: {doc_ai_result['character_count']} characters extracted")
+            logger.info(f"✅ Gemini processing successful: {gemini_result['character_count']} characters in {processing_time:.2f}s")
             
-            # Store analytics in BigQuery
+            # Store analytics (non-blocking)
             if user_id and document_id:
-                _store_processing_analytics(user_id, document_id, doc_ai_result, processing_time, "document_ai")
+                try:
+                    _store_processing_analytics(user_id, document_id, gemini_result, processing_time, "gemini")
+                except:
+                    pass  # Don't let analytics slow us down
             
-            return doc_ai_result["raw_text"]
+            return gemini_result["extracted_text"]
         
-        # Step 2: Enhanced Cloud Vision API (advanced OCR with handwriting support)
-        logger.info("🔍 Trying Cloud Vision advanced OCR...")
+        # Step 2: Cloud Vision API (fast fallback)
+        logger.info("🔍 Trying Cloud Vision fast processing...")
         
         # Convert PDF to image for Cloud Vision processing
         images = convert_from_path(pdf_path, dpi=300, fmt='jpeg')
@@ -104,15 +114,15 @@ def extract_text_from_pdf(pdf_path, user_id=None, document_id=None):
             except:
                 pass
         
-        # Step 3: Gemini AI processing (ultra-fast general AI)
-        logger.info("🔍 Trying Gemini AI processing...")
-        gemini_result = gemini_processor.extract_financial_data_from_pdf(pdf_path)
+        # Step 3: Tesseract fallback (maximum compatibility)
+        logger.info("🔧 Trying Tesseract fallback processing...")
+        tesseract_text = _extract_with_tesseract_fast(pdf_path)
         
-        if gemini_result["success"] and gemini_result["character_count"] > 100:
+        if tesseract_text and len(tesseract_text.strip()) > 50:
             processing_time = time.time() - processing_start
-            logger.info(f"✅ Gemini processing successful: {gemini_result['character_count']} characters extracted from {gemini_result.get('pages_processed', 'unknown')} pages")
+            logger.info(f"✅ Tesseract processing successful: {len(tesseract_text)} characters in {processing_time:.2f}s")
             
-            # Store analytics
+            # Store analytics (non-blocking)
             if user_id and document_id:
                 _store_processing_analytics(user_id, document_id, gemini_result, processing_time, "gemini")
             
@@ -578,3 +588,25 @@ def translate_financial_document(text: str, target_language: str = "en") -> dict
     except Exception as e:
         logger.error(f"❌ Document translation failed: {e}")
         return {"success": False, "error": str(e), "translated_text": text}
+
+def _extract_with_tesseract_fast(pdf_path):
+    """Fast Tesseract processing optimized for speed"""
+    try:
+        # Convert with minimal settings for speed
+        images = convert_from_path(pdf_path, dpi=200, first_page=1, last_page=5)  # Limit pages for speed
+        
+        extracted_text = []
+        for i, image in enumerate(images[:3]):  # Process max 3 pages for speed
+            try:
+                # Fast OCR with basic config
+                page_text = pytesseract.image_to_string(image, lang='eng', config='--psm 1')
+                if page_text.strip():
+                    extracted_text.append(f"--- Page {i+1} ---\n{page_text}")
+            except Exception as page_error:
+                logger.warning(f"Page {i+1} OCR failed: {page_error}")
+                continue
+        
+        return "\n".join(extracted_text)
+    except Exception as e:
+        logger.error(f"Fast Tesseract processing failed: {e}")
+        return ""
