@@ -1,0 +1,72 @@
+Perform a comprehensive refactor and style update for the DOKTECH dashboard web app with a focus on modern UI and full mobile responsiveness. Address ALL of the following issues:
+
+General Responsiveness:
+
+Audit all main containers, cards, and sections for proper responsiveness at key breakpoints (mobile, tablet, desktop).
+
+Ensure no elements, texts, or buttons overflow, overlap, or are cut off on any device width.
+
+Pad and center all primary metrics/stats for clean, readable presentation on mobile.
+
+All sections should stack vertically on small screens with no horizontal scrolling.
+
+Sidebar / Navigation:
+
+Sidebar and menu icons must become a burger dropdown or slide-in panel on mobile.
+
+Touch targets for all icons, links, and buttons must be at least 48px.
+
+Highlight the active page/menu item with clear color or underline.
+
+Stats/Quick Actions:
+
+Present main stats (Total Documents, Processed, AI Conversations, Pages Analyzed) in visually distinct cards.
+
+Card grid should collapse to single column on mobile—no crowding.
+
+All quick action icons (upload, analysis, export, insights) need consistent size and padding.
+
+Document Batch Lists/History:
+
+Batch file history and document cards must automatically wrap and scale to fit smaller screens—no text truncation or overflow.
+
+Use ellipsis (…) for long filenames, but always show important metadata (date, status).
+
+Each card/button/tile must be touch-friendly.
+
+Document Table/Grid:
+
+Document management grid/table should switch to a list view for mobile—horizontal scroll should never be required.
+
+Provide visual feedback on hover and touch events.
+
+UI Modernization:
+
+Use modern font families and increased base font size for readability.
+
+All primary and secondary buttons must use consistent rounded corners, color schemes, and box-shadows.
+
+Remove excess borders, tighten vertical spacing, and use soft dividers between sections.
+
+Visual Consistency & Accessibility:
+
+Ensure color contrast meets WCAG AA or better.
+
+All icons have visible alt text or labels where possible.
+
+Use consistent spacing, shadows, and color palettes across the app.
+
+Acceptance Criteria:
+
+All dashboard content and controls remain accessible and attractive at mobile, tablet, and desktop breakpoints.
+
+No element appears broken, truncated, or hard to use.
+
+Every grid, list, card, or input is touch-usable and cleanly styled.
+
+Overall look should be “modern SaaS app” with clean, readable, and well-aligned elements.
+
+Note: You should use a CSS-in-JS solution or a popular CSS framework (e.g. Tailwind, Chakra, MUI) for ease of maintenance. Refactor components for reusability if needed.
+
+Result Expected:
+A visually modern, responsive, and professional DOKTECH dashboard with consistent UX and zero layout issues on any device size.

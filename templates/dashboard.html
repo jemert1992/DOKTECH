@@ -6,63 +6,68 @@
 {% block page_subtitle %}Manage and analyze your documents with AI-powered intelligence{% endblock %}
 
 {% block header_actions %}
-<button class="btn btn-primary-gradient" data-bs-toggle="modal" data-bs-target="#uploadModal">
-    <i class="fas fa-plus me-2"></i>Upload Document
-</button>
+<div class="d-flex align-items-center gap-2">
+    <button class="btn btn-outline-secondary d-lg-none" onclick="toggleSidebar()" aria-label="Toggle navigation menu">
+        <i class="fas fa-bars"></i>
+    </button>
+    <button class="btn btn-primary-gradient" data-bs-toggle="modal" data-bs-target="#uploadModal">
+        <i class="fas fa-plus me-2"></i>Upload Document
+    </button>
+</div>
 {% endblock %}
 
 {% block content %}
 
 <!-- Analytics Cards -->
-<div class="row mb-5">
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stats-card animate-slide-in clickable-card" onclick="window.location.href='/dashboard';" style="cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(99, 102, 241, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
+<div class="row g-3 g-md-4 mb-4 mb-md-5">
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="stats-card animate-slide-in clickable-card h-100" onclick="window.location.href='/dashboard';" role="button" tabindex="0" aria-label="View total documents">
+            <div class="d-flex justify-content-between align-items-center h-100">
+                <div class="flex-grow-1">
                     <div class="stats-value">{{ stats.total_documents }}</div>
                     <div class="stats-label">Total Documents</div>
                 </div>
-                <div class="text-end">
-                    <i class="fas fa-file-alt fa-2x" style="color: var(--accent-primary); opacity: 0.8;"></i>
+                <div class="flex-shrink-0 ms-3">
+                    <i class="fas fa-file-alt" style="font-size: 2.5rem; color: var(--accent-primary); opacity: 0.8;"></i>
                 </div>
             </div>
         </div>
     </div>
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.1s; cursor: pointer; transition: all 0.3s ease;" onclick="showProcessedDocuments();" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(34, 197, 94, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="stats-card animate-slide-in clickable-card h-100" style="animation-delay: 0.1s;" onclick="showProcessedDocuments();" role="button" tabindex="0" aria-label="View processed documents">
+            <div class="d-flex justify-content-between align-items-center h-100">
+                <div class="flex-grow-1">
                     <div class="stats-value">{{ stats.processed_documents }}</div>
                     <div class="stats-label">Processed</div>
                 </div>
-                <div class="text-end">
-                    <i class="fas fa-check-circle fa-2x" style="color: var(--success); opacity: 0.8;"></i>
+                <div class="flex-shrink-0 ms-3">
+                    <i class="fas fa-check-circle" style="font-size: 2.5rem; color: var(--success); opacity: 0.8;"></i>
                 </div>
             </div>
         </div>
     </div>
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.2s; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='/chat-sessions';" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(14, 165, 233, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="stats-card animate-slide-in clickable-card h-100" style="animation-delay: 0.2s;" onclick="window.location.href='/chat-sessions';" role="button" tabindex="0" aria-label="View AI conversations">
+            <div class="d-flex justify-content-between align-items-center h-100">
+                <div class="flex-grow-1">
                     <div class="stats-value">{{ stats.chat_sessions }}</div>
                     <div class="stats-label">AI Conversations</div>
                 </div>
-                <div class="text-end">
-                    <i class="fas fa-comments fa-2x" style="color: var(--info); opacity: 0.8;"></i>
+                <div class="flex-shrink-0 ms-3">
+                    <i class="fas fa-comments" style="font-size: 2.5rem; color: var(--info); opacity: 0.8;"></i>
                 </div>
             </div>
         </div>
     </div>
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stats-card animate-slide-in clickable-card" style="animation-delay: 0.3s; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='/completed-packages';" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 32px rgba(245, 158, 11, 0.15)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow=''">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="stats-card animate-slide-in clickable-card h-100" style="animation-delay: 0.3s;" onclick="window.location.href='/completed-packages';" role="button" tabindex="0" aria-label="View analyzed pages">
+            <div class="d-flex justify-content-between align-items-center h-100">
+                <div class="flex-grow-1">
                     <div class="stats-value">{{ stats.total_pages }}</div>
                     <div class="stats-label">Pages Analyzed</div>
                 </div>
-                <div class="text-end">
-                    <i class="fas fa-file-pdf fa-2x" style="color: var(--warning); opacity: 0.8;"></i>
+                <div class="flex-shrink-0 ms-3">
+                    <i class="fas fa-file-pdf" style="font-size: 2.5rem; color: var(--warning); opacity: 0.8;"></i>
                 </div>
             </div>
         </div>
@@ -79,66 +84,62 @@
                 <i class="fas fa-bolt me-2" style="color: var(--accent-primary);"></i>
                 Quick Actions
             </h5>
-            <div class="row g-3">
-                <div class="col-lg-3 col-md-6">
-                    <button class="btn w-100 h-100 py-3 border-0" 
-                            style="background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)); color: white; border-radius: 12px; transition: all 0.3s ease;"
+            <div class="row g-3 g-md-4">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <button class="btn w-100 py-4 py-lg-5 border-0 quick-action-btn" 
+                            style="background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)); color: white; border-radius: 16px; transition: all 0.3s ease; min-height: 120px;"
                             data-bs-toggle="modal" data-bs-target="#uploadModal"
-                            onmouseover="this.style.transform='translateY(-2px)'"
-                            onmouseout="this.style.transform='translateY(0)'">
-                        <i class="fas fa-upload fa-lg mb-2 d-block"></i>
-                        <strong>Upload Document</strong>
-                        <small class="d-block mt-1 opacity-75">Add new files for analysis</small>
+                            aria-label="Upload new document for analysis">
+                        <i class="fas fa-upload d-block mb-3" style="font-size: 1.5rem;"></i>
+                        <strong class="d-block fs-6">Upload Document</strong>
+                        <small class="d-block mt-2 opacity-75">Add new files for analysis</small>
                     </button>
                 </div>
-                <div class="col-lg-3 col-md-6">
-                    <button class="btn w-100 h-100 py-3 border-0" 
-                            style="background: linear-gradient(135deg, var(--success), #059669); color: white; border-radius: 12px; transition: all 0.3s ease;"
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <button class="btn w-100 py-4 py-lg-5 border-0 quick-action-btn" 
+                            style="background: linear-gradient(135deg, var(--success), #059669); color: white; border-radius: 16px; transition: all 0.3s ease; min-height: 120px;"
                             onclick="bulkAnalyze()"
-                            onmouseover="this.style.transform='translateY(-2px)'"
-                            onmouseout="this.style.transform='translateY(0)'">
-                        <i class="fas fa-cogs fa-lg mb-2 d-block"></i>
-                        <strong>Bulk Analysis</strong>
-                        <small class="d-block mt-1 opacity-75">Process multiple documents</small>
+                            aria-label="Start bulk document analysis">
+                        <i class="fas fa-cogs d-block mb-3" style="font-size: 1.5rem;"></i>
+                        <strong class="d-block fs-6">Bulk Analysis</strong>
+                        <small class="d-block mt-2 opacity-75">Process multiple documents</small>
                     </button>
                 </div>
-                <div class="col-lg-3 col-md-6">
+                <div class="col-12 col-sm-6 col-lg-3">
                     <div class="dropdown w-100">
-                        <button class="btn w-100 h-100 py-3 border-0 dropdown-toggle" 
-                                style="background: linear-gradient(135deg, var(--info), #0891b2); color: white; border-radius: 12px; transition: all 0.3s ease;"
+                        <button class="btn w-100 py-4 py-lg-5 border-0 dropdown-toggle quick-action-btn" 
+                                style="background: linear-gradient(135deg, var(--info), #0891b2); color: white; border-radius: 16px; transition: all 0.3s ease; min-height: 120px;"
                                 data-bs-toggle="dropdown"
-                                onmouseover="this.style.transform='translateY(-2px)'"
-                                onmouseout="this.style.transform='translateY(0)'">
-                            <i class="fas fa-download fa-lg mb-2 d-block"></i>
-                            <strong>Export Data</strong>
-                            <small class="d-block mt-1 opacity-75">Download analysis results</small>
+                                aria-label="Export analysis data in various formats">
+                            <i class="fas fa-download d-block mb-3" style="font-size: 1.5rem;"></i>
+                            <strong class="d-block fs-6">Export Data</strong>
+                            <small class="d-block mt-2 opacity-75">Download analysis results</small>
                         </button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="#" onclick="bulkExport('all', 'pdf')">
-                                <i class="fas fa-file-pdf me-2"></i>All Documents (PDF)
+                        <ul class="dropdown-menu shadow-lg border-0" style="background: var(--bg-secondary); border-radius: 12px;">
+                            <li><a class="dropdown-item py-2" href="#" onclick="bulkExport('all', 'pdf')">
+                                <i class="fas fa-file-pdf me-2 text-danger"></i>All Documents (PDF)
                             </a></li>
-                            <li><a class="dropdown-item" href="#" onclick="bulkExport('all', 'json')">
-                                <i class="fas fa-file-code me-2"></i>All Documents (JSON)
+                            <li><a class="dropdown-item py-2" href="#" onclick="bulkExport('all', 'json')">
+                                <i class="fas fa-file-code me-2 text-info"></i>All Documents (JSON)
                             </a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="#" onclick="bulkExport('sections', 'csv')">
-                                <i class="fas fa-table me-2"></i>All Sections (CSV)
+                            <li><a class="dropdown-item py-2" href="#" onclick="bulkExport('sections', 'csv')">
+                                <i class="fas fa-table me-2 text-success"></i>All Sections (CSV)
                             </a></li>
-                            <li><a class="dropdown-item" href="#" onclick="bulkExport('requirements', 'csv')">
-                                <i class="fas fa-clipboard-list me-2"></i>All Requirements (CSV)
+                            <li><a class="dropdown-item py-2" href="#" onclick="bulkExport('requirements', 'csv')">
+                                <i class="fas fa-clipboard-list me-2 text-warning"></i>All Requirements (CSV)
                             </a></li>
                         </ul>
                     </div>
                 </div>
-                <div class="col-lg-3 col-md-6">
-                    <button class="btn w-100 h-100 py-3 border-0" 
-                            style="background: linear-gradient(135deg, var(--warning), #d97706); color: white; border-radius: 12px; transition: all 0.3s ease;"
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <button class="btn w-100 py-4 py-lg-5 border-0 quick-action-btn" 
+                            style="background: linear-gradient(135deg, var(--warning), #d97706); color: white; border-radius: 16px; transition: all 0.3s ease; min-height: 120px;"
                             onclick="showInsights()"
-                            onmouseover="this.style.transform='translateY(-2px)'"
-                            onmouseout="this.style.transform='translateY(0)'">
-                        <i class="fas fa-chart-line fa-lg mb-2 d-block"></i>
-                        <strong>AI Insights</strong>
-                        <small class="d-block mt-1 opacity-75">View intelligent analysis</small>
+                            aria-label="View AI-powered insights and analytics">
+                        <i class="fas fa-chart-line d-block mb-3" style="font-size: 1.5rem;"></i>
+                        <strong class="d-block fs-6">AI Insights</strong>
+                        <small class="d-block mt-2 opacity-75">View intelligent analysis</small>
                     </button>
                 </div>
             </div>
