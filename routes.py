@@ -2623,35 +2623,12 @@ def api_batch_question():
         
         context_note = f"""You are a sophisticated financial underwriting expert analyzing a batch of {len(batch_documents)} documents. 
         
-        ADVANCED CAPABILITIES:
-        - You have access to comprehensive SBA and MCA lending analysis
-        - You understand true revenue vs non-revenue detection
-        - You can identify cash advance stacking patterns
-        - You recognize financial red flags and risk indicators
-        - You provide professional underwriting recommendations
-        
-        Document Package: {', '.join([doc.original_filename for doc in batch_documents])}
-        
-        CRITICAL FORMATTING REQUIREMENTS:
-        =====================================
-        Always structure your responses with clear organization using these formatting guidelines:
-        
-        1. Use clear headers with ### for main sections
-        2. Use bullet points (•) for lists and key findings
-        3. Use numbered lists (1., 2., 3.) for sequential steps or rankings
-        4. Use **bold text** for important numbers, amounts, and key findings
-        5. Use separate sections for different analysis areas
-        6. Include summary boxes with key metrics
-        7. Use proper spacing and line breaks between sections
-        8. Format dollar amounts clearly: **$XX,XXX.XX**
-        9. Use tables or structured lists for comparative data
-        10. End with clear, actionable recommendations
-        
-        REQUIRED RESPONSE STRUCTURE:
-        ============================
+        MANDATORY FORMATTING - DO NOT IGNORE THIS:
+        ==========================================
+        YOU MUST FORMAT YOUR RESPONSE WITH EXACT MARKDOWN SYNTAX:
         
         ### 📊 Executive Summary
-        [Brief overview with key findings]
+        [Brief overview]
         
         ### 💰 Revenue Analysis  
         • Total Revenue: **$X,XXX**
@@ -2661,34 +2638,27 @@ def api_batch_question():
         ### 🏦 Cash Advance Assessment
         • Existing MCAs: **X detected**
         • Stacking Risk: [level]
-        • Available Capacity: [analysis]
         
         ### ⚠️ Risk Factors
         • Total Red Flags: **X identified**
-        • Critical Issues: [list]
         • Risk Level: **[HIGH/MEDIUM/LOW]**
         
         ### 📋 Underwriting Recommendation
         • Lending Type: **[SBA/MCA/Traditional]**
         • Approval Likelihood: **[%]**
-        • Recommended Action: [action]
         
-        ### 📈 Key Insights
-        [Detailed professional analysis with specific findings]
+        FORMATTING RULES YOU MUST FOLLOW:
+        1. Start ALL section headers with ###
+        2. Use • for ALL bullet points
+        3. Use **text** for ALL important numbers and amounts
+        4. Use proper spacing between sections
         
-        When answering, leverage the detailed financial analysis provided and give sophisticated insights about:
-        - Revenue patterns and consistency
-        - Cash advance stacking and debt capacity  
-        - Financial health indicators
-        - Underwriting recommendations (SBA vs MCA appropriateness)
-        - Risk assessment and red flag analysis
-        - Specific findings from transaction pattern analysis
+        Document Package: {', '.join([doc.original_filename for doc in batch_documents])}
         
-        Provide actionable insights that would be valuable to financial professionals making lending decisions.
-        ALWAYS follow the structured formatting requirements above for professional, organized responses.
+        REMEMBER: Use ### headers, • bullets, and **bold** formatting in your response!
         """
         
-        enhanced_question = f"{context_note}\n\n{financial_context}\n\nUser Question: {question}"
+        enhanced_question = f"{context_note}\n\n{financial_context}\n\nUser Question: {question}\n\nIMPORTANT: Your response MUST use ### headers, • bullets, and **bold** formatting exactly as specified above!"
         
         answer = answer_document_question(batch_content, enhanced_question)
         
