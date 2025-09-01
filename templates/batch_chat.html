@@ -752,13 +752,21 @@ function addMessage(type, content, isTemporary = false) {
     
     messagesContainer.insertAdjacentHTML('beforeend', messageHtml);
     
-    // Smooth scroll to bottom with proper timing
+    // Force immediate scroll and enable interaction
     setTimeout(() => {
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
-        messagesContainer.style.scrollBehavior = 'smooth';
-    }, 100);
+        messagesContainer.style.pointerEvents = 'auto';
+        messagesContainer.style.overflow = 'auto';
+    }, 150);
     
     return isTemporary ? messageId : null;
+}
+
+// Quick question function
+function askQuickQuestion(question) {
+    const input = document.getElementById('chatInput');
+    input.value = question;
+    sendMessage();
 }
 
 // Focus input on load
