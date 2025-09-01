@@ -453,12 +453,12 @@ def bulk_upload():
         use_fast_mode = len(files) > 5  # Fast mode for 6+ files
         logger.info(f"Bulk upload: {len(files)} files, fast_mode={use_fast_mode}")
         
-        # Process files in parallel for faster bulk processing
-        import threading
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        # Create unified batch_id for ALL files in this upload
+        unified_batch_id = str(int(time.time()))
+        logger.info(f"📦 Creating unified batch: {unified_batch_id}")
         
-        def process_single_file(file):
-            """Process a single file in parallel thread."""
+        # Process each valid file with unified batch_id
+        for file in files:
             if not file.filename or not allowed_file(file.filename):
                 continue
                 
@@ -486,7 +486,7 @@ def bulk_upload():
                     document.processed = False
                     document.document_type = document_type
                     document.file_type = file_type
-                    document.batch_id = timestamp  # Group files uploaded together
+                    document.batch_id = unified_batch_id  # ALL files get same batch_id
                     db.session.add(document)
                     db.session.commit()
                     logger.info(f"✅ Document saved to database: {document.id} - {file.filename}")
@@ -508,7 +508,7 @@ def bulk_upload():
                         document.processed = False
                         document.document_type = document_type
                         document.file_type = file_type
-                        document.batch_id = timestamp
+                        document.batch_id = unified_batch_id
                         document.extracted_text = f"Processing failed: {str(doc_error)}"
                         db.session.add(document)
                         db.session.commit()
@@ -532,30 +532,10 @@ def bulk_upload():
                 
             except Exception as e:
                 logger.error(f"Failed to process file {file.filename}: {e}")
-                return {
+                failed_uploads.append({
                     'filename': file.filename,
-                    'error': str(e),
-                    'success': False
-                }
-                
-        # Filter valid files first
-        valid_files = [f for f in files if f.filename and allowed_file(f.filename) 
-                      and not any(failed['filename'] == f.filename for failed in failed_uploads)]
-        
-        # Process files in parallel (max 4 concurrent for stability)
-        with ThreadPoolExecutor(max_workers=min(4, len(valid_files))) as executor:
-            # Submit all file processing tasks
-            future_to_file = {executor.submit(process_single_file, file): file for file in valid_files}
-            
-            # Collect results as they complete
-            for future in as_completed(future_to_file):
-                result = future.result()
-                if result and not result.get('success', True):
-                    failed_uploads.append({
-                        'filename': result['filename'],
-                        'error': result['error']
-                    })
-                continue
+                    'error': str(e)
+                })
         
         return jsonify({
             'success': True,
