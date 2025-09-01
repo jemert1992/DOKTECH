@@ -442,7 +442,7 @@
     <div class="row g-0 h-100">
         
         <!-- Enhanced Left Sidebar -->
-        <div class="col-md-3 sidebar">
+        <div class="col-md-4 sidebar" style="background: rgba(17, 24, 39, 0.95); width: 380px;">
             
             <!-- Professional Header -->
             <div class="p-4" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
@@ -466,23 +466,22 @@
             <!-- Document List -->
             <div class="sidebar-scrollable">
                 <div class="p-3">
-                    <h6 class="mb-3 px-1" style="color: var(--text-primary); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">
-                        Documents
+                    <h6 class="mb-4" style="color: #6366f1; font-weight: 700; font-size: 16px;">
+                        DOCUMENTS ({{ batch_info.total_documents }})
                     </h6>
                     {% for document in batch_documents %}
-                    <div class="d-flex align-items-center mb-2 p-2" style="background: var(--bg-primary); border-radius: 8px; border: 1px solid var(--border-color);">
-                        <i class="fas fa-file-pdf me-2" style="color: var(--batch-secondary); font-size: 12px;"></i>
+                    <div class="d-flex align-items-center mb-3 p-3" style="background: rgba(255,255,255,0.08); border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);">
+                        <div class="me-3" style="width: 40px; height: 40px; background: #10b981; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-file-pdf" style="color: white; font-size: 16px;"></i>
+                        </div>
                         <div class="flex-grow-1 min-w-0">
-                            <div class="text-truncate" style="color: var(--text-primary); font-size: 12px; font-weight: 500;" title="{{ document.original_filename }}">
-                                {{ document.original_filename }}
+                            <div class="text-truncate" style="color: white; font-size: 14px; font-weight: 600; margin-bottom: 4px;" title="{{ document.original_filename }}">
+                                {{ document.original_filename if document.original_filename|length <= 30 else document.original_filename[:27] + '...' }}
                             </div>
-                            <small class="d-flex align-items-center" style="font-size: 10px; color: var(--text-muted);">
-                                {% if document.processed %}
-                                    <i class="fas fa-check me-1" style="color: var(--success);"></i>Ready
-                                {% else %}
-                                    <i class="fas fa-cog fa-spin me-1" style="color: var(--warning);"></i>Processing
-                                {% endif %}
-                            </small>
+                            <div class="d-flex align-items-center">
+                                <div style="width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin-right: 8px;"></div>
+                                <small style="color: #10b981; font-size: 12px; font-weight: 500;">Ready</small>
+                            </div>
                         </div>
                     </div>
                     {% endfor %}
@@ -490,21 +489,29 @@
                 
                 <!-- Quick Questions -->
                 <div class="p-3 border-top" style="border-color: var(--border-color) !important;">
-                    <h6 class="mb-3 px-1" style="color: var(--text-primary); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">
-                        Quick Questions
+                    <h6 class="mb-4" style="color: #6366f1; font-weight: 700; font-size: 16px;">
+                        QUICK QUESTIONS
                     </h6>
-                    <div class="d-grid gap-2">
-                        <button class="btn btn-sm quick-question-btn" onclick="askQuickQuestion('Summarize each document briefly')">
-                            📋 Document Summary
+                    <div class="d-grid gap-3">
+                        <button class="btn" style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); color: white; border-radius: 12px; padding: 14px 18px; text-align: left; font-size: 14px; font-weight: 500;"
+                                onclick="askQuickQuestion('What is the total revenue across all documents?')">
+                            <i class="fas fa-chart-line me-3" style="color: #10b981; font-size: 14px;"></i>
+                            Total Revenue Analysis
                         </button>
-                        <button class="btn btn-sm quick-question-btn" onclick="askQuickQuestion('What key financial data do you see?')">
-                            💰 Financial Overview
+                        <button class="btn" style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); color: white; border-radius: 12px; padding: 14px 18px; text-align: left; font-size: 14px; font-weight: 500;"
+                                onclick="askQuickQuestion('Are there any cash advances detected?')">
+                            <i class="fas fa-university me-3" style="color: #f59e0b; font-size: 14px;"></i>
+                            Cash Advance Detection
                         </button>
-                        <button class="btn btn-sm quick-question-btn" onclick="askQuickQuestion('Are there any inconsistencies between documents?')">
-                            🔍 Find Issues
+                        <button class="btn" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: white; border-radius: 12px; padding: 14px 18px; text-align: left; font-size: 14px; font-weight: 500;"
+                                onclick="askQuickQuestion('What are the main risk factors?')">
+                            <i class="fas fa-exclamation-triangle me-3" style="color: #ef4444; font-size: 14px;"></i>
+                            Risk Factor Analysis
                         </button>
-                        <button class="btn btn-sm quick-question-btn" onclick="askQuickQuestion('What patterns do you see across all documents?')">
-                            📈 Identify Patterns
+                        <button class="btn" style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); color: white; border-radius: 12px; padding: 14px 18px; text-align: left; font-size: 14px; font-weight: 500;"
+                                onclick="askQuickQuestion('Provide underwriting recommendation')">
+                            <i class="fas fa-clipboard-check me-3" style="color: #6366f1; font-size: 14px;"></i>
+                            Underwriting Recommendation
                         </button>
                     </div>
                     
@@ -518,7 +525,7 @@
         </div>
         
         <!-- Ultra-Modern Main Chat Area -->
-        <div class="col-md-9 d-flex flex-column" style="height: 100vh;">
+        <div class="col-md-8 d-flex flex-column" style="height: 100vh; min-width: 0;">
             
             <!-- Professional Chat Header -->
             <div class="chat-header">
@@ -648,22 +655,22 @@ async function sendMessage() {
 function formatAIContent(content) {
     if (!content) return '';
     
-    return content
-        // Convert ### headers to proper HTML headers
-        .replace(/###\s*([^\n]+)/g, '<h4 style="color: #6366f1; font-weight: 600; margin: 20px 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid rgba(99, 102, 241, 0.3);">$1</h4>')
+    let formatted = content
+        // Headers with proper spacing and colors
+        .replace(/###\s*(📊|💰|🏦|⚠️|📋|📈)\s*([^\n]+)/g, '<div style="margin: 24px 0 16px 0; padding: 12px 16px; background: rgba(99, 102, 241, 0.1); border-left: 4px solid #6366f1; border-radius: 8px;"><h4 style="color: #6366f1; font-weight: 700; margin: 0; font-size: 16px;">$1 $2</h4></div>')
+        .replace(/###\s*([^\n]+)/g, '<h4 style="color: #6366f1; font-weight: 600; margin: 20px 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid rgba(99, 102, 241, 0.3); font-size: 15px;">$1</h4>')
         
-        // Convert ## headers 
-        .replace(/##\s*([^\n]+)/g, '<h3 style="color: #f59e0b; font-weight: 700; margin: 24px 0 16px 0; text-transform: uppercase; letter-spacing: 0.5px;">$1</h3>')
+        // Bold text highlighting
+        .replace(/\*\*(.*?)\*\*/g, '<strong style="color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 3px 8px; border-radius: 6px; font-weight: 600;">$1</strong>')
         
-        // Bold text with highlighting
-        .replace(/\*\*(.*?)\*\*/g, '<strong style="color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 2px 6px; border-radius: 4px;">$1</strong>')
+        // Bullet points with proper spacing
+        .replace(/•\s*([^\n]+)/g, '<div style="margin: 12px 0; display: flex; align-items: flex-start; padding-left: 8px;"><div style="width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin: 8px 12px 0 0; flex-shrink: 0;"></div><div style="color: rgba(255, 255, 255, 0.95); line-height: 1.5;">$1</div></div>')
         
-        // Bullet points
-        .replace(/• ([^\n]+)/g, '<div style="margin: 8px 0; display: flex; align-items: flex-start; color: rgba(255, 255, 255, 0.9);"><i class="fas fa-circle" style="color: #10b981; font-size: 6px; margin: 8px 12px 0 0;"></i>$1</div>')
-        
-        // Convert line breaks properly
-        .replace(/\n\n/g, '<div style="height: 16px;"></div>')
+        // Line breaks and spacing
+        .replace(/\n\n/g, '<div style="height: 20px;"></div>')
         .replace(/\n/g, '<br>');
+    
+    return formatted;
 }
 
 function addMessage(type, content, isTemporary = false) {
