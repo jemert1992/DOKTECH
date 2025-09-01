@@ -453,8 +453,12 @@ def bulk_upload():
         use_fast_mode = len(files) > 5  # Fast mode for 6+ files
         logger.info(f"Bulk upload: {len(files)} files, fast_mode={use_fast_mode}")
         
-        # Process each valid file with individual session handling
-        for file in files:
+        # Process files in parallel for faster bulk processing
+        import threading
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        
+        def process_single_file(file):
+            """Process a single file in parallel thread."""
             if not file.filename or not allowed_file(file.filename):
                 continue
                 
@@ -528,10 +532,29 @@ def bulk_upload():
                 
             except Exception as e:
                 logger.error(f"Failed to process file {file.filename}: {e}")
-                failed_uploads.append({
+                return {
                     'filename': file.filename,
-                    'error': str(e)
-                })
+                    'error': str(e),
+                    'success': False
+                }
+                
+        # Filter valid files first
+        valid_files = [f for f in files if f.filename and allowed_file(f.filename) 
+                      and not any(failed['filename'] == f.filename for failed in failed_uploads)]
+        
+        # Process files in parallel (max 4 concurrent for stability)
+        with ThreadPoolExecutor(max_workers=min(4, len(valid_files))) as executor:
+            # Submit all file processing tasks
+            future_to_file = {executor.submit(process_single_file, file): file for file in valid_files}
+            
+            # Collect results as they complete
+            for future in as_completed(future_to_file):
+                result = future.result()
+                if result and not result.get('success', True):
+                    failed_uploads.append({
+                        'filename': result['filename'],
+                        'error': result['error']
+                    })
                 continue
         
         return jsonify({
