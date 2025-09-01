@@ -2521,6 +2521,7 @@ def batch_chat(batch_id):
         return redirect(url_for('dashboard'))
 
 @app.route('/api/batch-question', methods=['POST'])
+@csrf.exempt
 @login_required 
 @limiter.limit("30 per minute")
 def api_batch_question():
