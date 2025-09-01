@@ -3,6 +3,7 @@
 {% block title %}Batch Analysis - {{ batch_info.batch_id }}{% endblock %}
 
 {% block extra_head %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <style>
 :root {
     --batch-primary: #667eea;
@@ -247,37 +248,48 @@ async function generateBatchReport() {
     try {
         showLoading('Generating comprehensive batch report...');
         
+        // Get CSRF token
+        const csrfToken = document.querySelector('meta[name=csrf-token]');
+        const headers = { 
+            'Content-Type': 'application/json'
+        };
+        
+        if (csrfToken) {
+            headers['X-CSRFToken'] = csrfToken.getAttribute('content');
+        }
+        
         const response = await fetch(`/api/batch-question`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: headers,
             body: JSON.stringify({
                 batch_id: '{{ batch_info.batch_id }}',
-                question: 'Generate a comprehensive analysis report of all documents in this batch. Include key findings, document types, important data points, and overall insights.'
+                question: 'Generate a comprehensive financial analysis report of all documents in this batch. Include key findings, document types, important data points, revenue analysis, cash advance detection, risk assessment, and overall underwriting insights. Format as a professional report.'
             })
         });
         
         const result = await response.json();
         hideLoading();
         
-        if (result.success) {
+        if (response.ok && result.success) {
             // Create a modal to show the report
             const reportModal = `
                 <div class="modal fade" id="batchReportModal" tabindex="-1">
                     <div class="modal-dialog modal-xl">
                         <div class="modal-content" style="background: var(--bg-secondary); border-radius: 20px;">
                             <div class="modal-header">
-                                <h5 class="modal-title">Batch Analysis Report</h5>
+                                <h5 class="modal-title">📊 Comprehensive Batch Analysis Report</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
                             <div class="modal-body">
-                                <div class="report-content" style="line-height: 1.6;">
-                                    ${result.answer.replace(/\n/g, '<br>')}
+                                <div class="report-content" style="line-height: 1.8; font-size: 14px; white-space: pre-wrap;">
+${result.answer || 'Report content not available'}
                                 </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-primary" onclick="downloadReport()">
-                                    <i class="fas fa-download me-1"></i>Download Report
+                                    <i class="fas fa-download me-2"></i>Download Report
                                 </button>
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                             </div>
                         </div>
                     </div>
@@ -286,11 +298,20 @@ async function generateBatchReport() {
             document.body.insertAdjacentHTML('beforeend', reportModal);
             new bootstrap.Modal(document.getElementById('batchReportModal')).show();
         } else {
-            showError('Error', result.error || 'Failed to generate report');
+            // Handle different error formats
+            let errorMsg = 'Failed to generate report';
+            if (result.error) {
+                errorMsg = typeof result.error === 'string' ? result.error : JSON.stringify(result.error);
+            } else if (result.message) {
+                errorMsg = result.message;
+            }
+            
+            showError('Report Generation Failed', errorMsg);
         }
     } catch (error) {
         hideLoading();
-        showError('Error', 'Failed to generate batch report');
+        console.error('Batch report generation error:', error);
+        showError('Error', `Network error: ${error.message || 'Unable to generate report'}`);
     }
 }
 
