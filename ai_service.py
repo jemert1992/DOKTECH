@@ -156,8 +156,11 @@ def answer_document_question(text, question, conversation_history=None):
         messages = [
             {
                 "role": "system",
-                "content": "You are an AI assistant specialized in answering questions about document content. "
-                          "Provide accurate, detailed answers based on the document text provided."
+                "content": "You are an AI assistant specialized in analyzing financial documents with expert-level organization and formatting. "
+                          "Always provide well-structured, professional responses using clear headings, bullet points, and proper formatting. "
+                          "Format your responses with clear sections, use **bold** for important numbers and findings, "
+                          "use bullet points (•) for lists, and organize information logically with proper spacing. "
+                          "Structure your responses like a professional financial report, not as a wall of text."
             }
         ]
         

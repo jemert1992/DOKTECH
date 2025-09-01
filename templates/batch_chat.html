@@ -335,6 +335,79 @@
     }
 }
 
+/* Enhanced AI Response Formatting */
+.ai-formatted-content {
+    line-height: 1.8;
+}
+
+.ai-section-header {
+    color: var(--batch-primary);
+    font-size: 16px;
+    font-weight: 600;
+    margin: 20px 0 12px 0;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(99, 102, 241, 0.3);
+    padding-bottom: 8px;
+}
+
+.ai-main-header {
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+    margin: 24px 0 16px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.ai-highlight {
+    color: var(--batch-accent);
+    font-weight: 600;
+    background: rgba(245, 158, 11, 0.1);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.ai-bullet-point {
+    margin: 8px 0;
+    padding-left: 8px;
+    display: flex;
+    align-items: flex-start;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.ai-bullet-point i {
+    color: var(--batch-success);
+    font-size: 8px;
+    margin-top: 8px;
+}
+
+.ai-numbered-item {
+    margin: 10px 0;
+    display: flex;
+    align-items: flex-start;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.ai-number {
+    background: linear-gradient(135deg, var(--batch-primary), var(--batch-secondary));
+    color: white;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+.ai-section-break {
+    height: 16px;
+}
+
 /* Mobile Responsive */
 @media (max-width: 768px) {
     .sidebar {
@@ -352,6 +425,12 @@
     }
     .message-bubble {
         max-width: 90%;
+    }
+    .ai-section-header {
+        font-size: 14px;
+    }
+    .ai-main-header {
+        font-size: 16px;
     }
 }
 </style>
@@ -565,6 +644,29 @@
 const batchId = '{{ batch_info.batch_id }}';
 const sessionId = {{ session_id }};
 
+function formatAIResponse(content) {
+    // Enhanced markdown-style formatting for professional financial responses
+    let formattedContent = content
+        // Headers
+        .replace(/### (.*?)(\n|$)/g, '<h4 class="ai-section-header"><i class="fas fa-chevron-right me-2"></i>$1</h4>')
+        .replace(/## (.*?)(\n|$)/g, '<h3 class="ai-main-header">$1</h3>')
+        
+        // Bold text for important numbers and findings
+        .replace(/\*\*(.*?)\*\*/g, '<strong class="ai-highlight">$1</strong>')
+        
+        // Bullet points
+        .replace(/• (.*?)(\n|$)/g, '<div class="ai-bullet-point"><i class="fas fa-circle me-2"></i>$1</div>')
+        
+        // Numbered lists
+        .replace(/(\d+)\. (.*?)(\n|$)/g, '<div class="ai-numbered-item"><span class="ai-number">$1</span>$2</div>')
+        
+        // Line breaks
+        .replace(/\n\n/g, '<div class="ai-section-break"></div>')
+        .replace(/\n/g, '<br>');
+    
+    return formattedContent;
+}
+
 // Enhanced Functions for Modern UI
 function handleKeyPress(event) {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -701,20 +803,20 @@ function addMessage(type, content, isTemporary = false) {
                    ${content}
                </div>
                <div class="ms-3">
-                   <div style="width: 32px; height: 32px; background: var(--accent-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                   <div style="width: 32px; height: 32px; background: var(--batch-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                        <i class="fas fa-user text-white" style="font-size: 14px;"></i>
                    </div>
                </div>
            </div>`
         : `<div class="d-flex ai-message mb-3" id="${messageId}">
                <div class="me-3">
-                   <div style="width: 32px; height: 32px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                       <i class="fas fa-robot text-white" style="font-size: 14px;"></i>
+                   <div style="width: 32px; height: 32px; background: linear-gradient(135deg, var(--batch-primary), var(--batch-secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                       <i class="fas fa-brain text-white" style="font-size: 14px;"></i>
                    </div>
                </div>
                <div class="flex-grow-1">
-                   <div class="message-content">
-                       ${content}
+                   <div class="message-content ai-formatted-content">
+                       ${formatAIResponse ? formatAIResponse(content) : content}
                    </div>
                    <small class="text-muted mt-1 d-block" style="font-size: 11px; margin-left: 4px;">Just now</small>
                </div>

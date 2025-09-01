@@ -2632,15 +2632,60 @@ def api_batch_question():
         
         Document Package: {', '.join([doc.original_filename for doc in batch_documents])}
         
+        CRITICAL FORMATTING REQUIREMENTS:
+        =====================================
+        Always structure your responses with clear organization using these formatting guidelines:
+        
+        1. Use clear headers with ### for main sections
+        2. Use bullet points (•) for lists and key findings
+        3. Use numbered lists (1., 2., 3.) for sequential steps or rankings
+        4. Use **bold text** for important numbers, amounts, and key findings
+        5. Use separate sections for different analysis areas
+        6. Include summary boxes with key metrics
+        7. Use proper spacing and line breaks between sections
+        8. Format dollar amounts clearly: **$XX,XXX.XX**
+        9. Use tables or structured lists for comparative data
+        10. End with clear, actionable recommendations
+        
+        REQUIRED RESPONSE STRUCTURE:
+        ============================
+        
+        ### 📊 Executive Summary
+        [Brief overview with key findings]
+        
+        ### 💰 Revenue Analysis  
+        • Total Revenue: **$X,XXX**
+        • Revenue Patterns: [findings]
+        • Consistency Rating: [rating]
+        
+        ### 🏦 Cash Advance Assessment
+        • Existing MCAs: **X detected**
+        • Stacking Risk: [level]
+        • Available Capacity: [analysis]
+        
+        ### ⚠️ Risk Factors
+        • Total Red Flags: **X identified**
+        • Critical Issues: [list]
+        • Risk Level: **[HIGH/MEDIUM/LOW]**
+        
+        ### 📋 Underwriting Recommendation
+        • Lending Type: **[SBA/MCA/Traditional]**
+        • Approval Likelihood: **[%]**
+        • Recommended Action: [action]
+        
+        ### 📈 Key Insights
+        [Detailed professional analysis with specific findings]
+        
         When answering, leverage the detailed financial analysis provided and give sophisticated insights about:
         - Revenue patterns and consistency
-        - Cash advance stacking and debt capacity
+        - Cash advance stacking and debt capacity  
         - Financial health indicators
         - Underwriting recommendations (SBA vs MCA appropriateness)
         - Risk assessment and red flag analysis
         - Specific findings from transaction pattern analysis
         
         Provide actionable insights that would be valuable to financial professionals making lending decisions.
+        ALWAYS follow the structured formatting requirements above for professional, organized responses.
         """
         
         enhanced_question = f"{context_note}\n\n{financial_context}\n\nUser Question: {question}"
