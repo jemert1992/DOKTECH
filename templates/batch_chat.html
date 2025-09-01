@@ -655,20 +655,44 @@ async function sendMessage() {
 function formatAIContent(content) {
     if (!content) return '';
     
-    let formatted = content
-        // Headers with proper spacing and colors
-        .replace(/###\s*(📊|💰|🏦|⚠️|📋|📈)\s*([^\n]+)/g, '<div style="margin: 24px 0 16px 0; padding: 12px 16px; background: rgba(99, 102, 241, 0.1); border-left: 4px solid #6366f1; border-radius: 8px;"><h4 style="color: #6366f1; font-weight: 700; margin: 0; font-size: 16px;">$1 $2</h4></div>')
-        .replace(/###\s*([^\n]+)/g, '<h4 style="color: #6366f1; font-weight: 600; margin: 20px 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid rgba(99, 102, 241, 0.3); font-size: 15px;">$1</h4>')
+    // Split by lines first to handle each line properly
+    let lines = content.split('\n');
+    let formatted = '';
+    
+    for (let i = 0; i < lines.length; i++) {
+        let line = lines[i].trim();
         
-        // Bold text highlighting
-        .replace(/\*\*(.*?)\*\*/g, '<strong style="color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 3px 8px; border-radius: 6px; font-weight: 600;">$1</strong>')
+        if (!line) {
+            formatted += '<div style="height: 16px;"></div>';
+            continue;
+        }
         
-        // Bullet points with proper spacing
-        .replace(/•\s*([^\n]+)/g, '<div style="margin: 12px 0; display: flex; align-items: flex-start; padding-left: 8px;"><div style="width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin: 8px 12px 0 0; flex-shrink: 0;"></div><div style="color: rgba(255, 255, 255, 0.95); line-height: 1.5;">$1</div></div>')
+        // Handle headers
+        if (line.startsWith('###')) {
+            let headerText = line.replace(/^###\s*/, '');
+            formatted += `<div style="margin: 24px 0 16px 0; padding: 16px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.1)); border-left: 4px solid #6366f1; border-radius: 12px;">
+                <h3 style="color: #6366f1; font-weight: 700; margin: 0; font-size: 18px; text-shadow: 0 1px 2px rgba(0,0,0,0.3);">${headerText}</h3>
+            </div>`;
+            continue;
+        }
         
-        // Line breaks and spacing
-        .replace(/\n\n/g, '<div style="height: 20px;"></div>')
-        .replace(/\n/g, '<br>');
+        // Handle bullet points  
+        if (line.startsWith('•')) {
+            let bulletText = line.replace(/^•\s*/, '');
+            // Handle bold within bullets
+            bulletText = bulletText.replace(/\*\*(.*?)\*\*/g, '<strong style="color: #f59e0b; background: rgba(245, 158, 11, 0.2); padding: 2px 6px; border-radius: 4px; font-weight: 700;">$1</strong>');
+            
+            formatted += `<div style="margin: 14px 0; display: flex; align-items: flex-start; padding: 12px 16px; background: rgba(255, 255, 255, 0.03); border-radius: 8px; border-left: 3px solid #10b981;">
+                <div style="width: 10px; height: 10px; background: #10b981; border-radius: 50%; margin: 6px 16px 0 0; flex-shrink: 0; box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);"></div>
+                <div style="color: rgba(255, 255, 255, 0.95); line-height: 1.6; font-size: 15px;">${bulletText}</div>
+            </div>`;
+            continue;
+        }
+        
+        // Handle regular text
+        let regularText = line.replace(/\*\*(.*?)\*\*/g, '<strong style="color: #f59e0b; background: rgba(245, 158, 11, 0.2); padding: 3px 8px; border-radius: 6px; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">$1</strong>');
+        formatted += `<div style="margin: 12px 0; color: rgba(255, 255, 255, 0.9); line-height: 1.7; font-size: 15px;">${regularText}</div>`;
+    }
     
     return formatted;
 }
@@ -696,7 +720,7 @@ function addMessage(type, content, isTemporary = false) {
                    </div>
                </div>
                <div class="flex-grow-1">
-                   <div class="message-content" style="background: rgba(255, 255, 255, 0.05); padding: 16px 20px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); line-height: 1.6;">${formattedContent}</div>
+                   <div class="message-content" style="background: rgba(17, 24, 39, 0.8); padding: 20px 24px; border-radius: 16px; border: 1px solid rgba(99, 102, 241, 0.2); line-height: 1.6; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3); backdrop-filter: blur(10px);">${formattedContent}</div>
                    <small class="text-muted mt-1 d-block" style="font-size: 11px; margin-left: 4px;">Just now</small>
                </div>
            </div>`;
