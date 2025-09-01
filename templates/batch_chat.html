@@ -645,13 +645,37 @@ async function sendMessage() {
     }
 }
 
+function formatAIContent(content) {
+    if (!content) return '';
+    
+    return content
+        // Convert ### headers to proper HTML headers
+        .replace(/###\s*([^\n]+)/g, '<h4 style="color: #6366f1; font-weight: 600; margin: 20px 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid rgba(99, 102, 241, 0.3);">$1</h4>')
+        
+        // Convert ## headers 
+        .replace(/##\s*([^\n]+)/g, '<h3 style="color: #f59e0b; font-weight: 700; margin: 24px 0 16px 0; text-transform: uppercase; letter-spacing: 0.5px;">$1</h3>')
+        
+        // Bold text with highlighting
+        .replace(/\*\*(.*?)\*\*/g, '<strong style="color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 2px 6px; border-radius: 4px;">$1</strong>')
+        
+        // Bullet points
+        .replace(/• ([^\n]+)/g, '<div style="margin: 8px 0; display: flex; align-items: flex-start; color: rgba(255, 255, 255, 0.9);"><i class="fas fa-circle" style="color: #10b981; font-size: 6px; margin: 8px 12px 0 0;"></i>$1</div>')
+        
+        // Convert line breaks properly
+        .replace(/\n\n/g, '<div style="height: 16px;"></div>')
+        .replace(/\n/g, '<br>');
+}
+
 function addMessage(type, content, isTemporary = false) {
     const messagesContainer = document.getElementById('chatMessages');
     const messageId = 'msg-' + Date.now();
     
+    // Format AI content for better readability
+    const formattedContent = type === 'ai' ? formatAIContent(content) : content;
+    
     const messageHtml = type === 'user' 
         ? `<div class="d-flex user-message mb-3" id="${messageId}">
-               <div class="message-content">${content}</div>
+               <div class="message-content" style="background: rgba(99, 102, 241, 0.1); padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.2);">${formattedContent}</div>
                <div class="ms-3">
                    <div style="width: 32px; height: 32px; background: var(--batch-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                        <i class="fas fa-user text-white" style="font-size: 14px;"></i>
@@ -665,7 +689,7 @@ function addMessage(type, content, isTemporary = false) {
                    </div>
                </div>
                <div class="flex-grow-1">
-                   <div class="message-content">${content}</div>
+                   <div class="message-content" style="background: rgba(255, 255, 255, 0.05); padding: 16px 20px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); line-height: 1.6;">${formattedContent}</div>
                    <small class="text-muted mt-1 d-block" style="font-size: 11px; margin-left: 4px;">Just now</small>
                </div>
            </div>`;
