@@ -64,12 +64,15 @@
 .chat-messages {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 2rem;
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
     background: transparent;
     scroll-behavior: smooth;
+    max-height: calc(100vh - 140px);
+    position: relative;
 }
 
 .chat-messages::-webkit-scrollbar {
@@ -742,7 +745,12 @@ function addMessage(type, content, isTemporary = false) {
            </div>`;
     
     messagesContainer.insertAdjacentHTML('beforeend', messageHtml);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    
+    // Smooth scroll to bottom with proper timing
+    setTimeout(() => {
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        messagesContainer.style.scrollBehavior = 'smooth';
+    }, 100);
     
     return isTemporary ? messageId : null;
 }
