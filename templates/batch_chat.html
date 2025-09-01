@@ -605,42 +605,23 @@
 const batchId = '{{ batch_info.batch_id }}';
 const sessionId = {{ session_id }};
 
-function formatAIResponse(content) {
-    // Simple formatting that won't break
-    if (!content) return '';
-    return content
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\n/g, '<br>');
-}
-
-function askQuickQuestion(question) {
-    document.getElementById('chatInput').value = question;
-    sendMessage();
-}
-
 async function sendMessage() {
     const input = document.getElementById('chatInput');
     const question = input.value.trim();
     
     if (!question) return;
     
-    // Add user message to chat with enhanced styling
-    addMessageToChat(question, true);
-    
-    // Clear input and reset UI
+    // Add user message
+    addMessage('user', question);
     input.value = '';
-    autoResize(input);
     
-    // Show typing indicator
-    const typingId = addMessage('ai', '<i class="fas fa-spinner fa-spin me-2"></i>Analyzing documents...', true);
+    // Add typing indicator
+    const typingId = addMessage('ai', '<i class="fas fa-spinner fa-spin"></i> Analyzing...', true);
     
     try {
         const response = await fetch('/api/batch-question', {
             method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json',
-                'X-CSRFToken': '{{ csrf_token() }}'
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 batch_id: batchId,
                 session_id: sessionId,
@@ -649,28 +630,19 @@ async function sendMessage() {
         });
         
         const result = await response.json();
-        
-        // Remove typing indicator
         document.getElementById(typingId).remove();
         
         if (result.success) {
             addMessage('ai', result.answer);
         } else {
-            // Handle error message properly - could be string or object
-            const errorMessage = typeof result.error === 'string' ? result.error : JSON.stringify(result.error);
-            addMessage('ai', `Sorry, I encountered an error: ${errorMessage}`);
+            addMessage('ai', 'Sorry, I encountered an error: ' + (result.error || 'Unknown error'));
         }
         
     } catch (error) {
         document.getElementById(typingId).remove();
-        addMessage('ai', 'Sorry, I encountered an error while processing your question. Please try again.');
+        addMessage('ai', 'Sorry, I encountered an error. Please try again.');
         console.error('Chat error:', error);
     }
-}
-
-function askQuickQuestion(question) {
-    document.getElementById('chatInput').value = question;
-    sendMessage();
 }
 
 function addMessage(type, content, isTemporary = false) {
@@ -679,9 +651,7 @@ function addMessage(type, content, isTemporary = false) {
     
     const messageHtml = type === 'user' 
         ? `<div class="d-flex user-message mb-3" id="${messageId}">
-               <div class="message-content">
-                   ${content}
-               </div>
+               <div class="message-content">${content}</div>
                <div class="ms-3">
                    <div style="width: 32px; height: 32px; background: var(--batch-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                        <i class="fas fa-user text-white" style="font-size: 14px;"></i>
@@ -695,9 +665,7 @@ function addMessage(type, content, isTemporary = false) {
                    </div>
                </div>
                <div class="flex-grow-1">
-                   <div class="message-content">
-                       ${type === 'ai' ? formatAIResponse(content) : content}
-                   </div>
+                   <div class="message-content">${content}</div>
                    <small class="text-muted mt-1 d-block" style="font-size: 11px; margin-left: 4px;">Just now</small>
                </div>
            </div>`;
@@ -708,7 +676,9 @@ function addMessage(type, content, isTemporary = false) {
     return isTemporary ? messageId : null;
 }
 
-// Auto-focus and resize textarea
-document.getElementById('chatInput').focus();
+// Focus input on load
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('chatInput').focus();
+});
 </script>
 {% endblock %}
