@@ -5,30 +5,101 @@
 {% block extra_head %}
 <style>
 :root {
-    --batch-primary: #667eea;
-    --batch-secondary: #764ba2;
-    --batch-accent: #f093fb;
-    --batch-success: #4facfe;
-    --batch-warning: #f6d55c;
+    --batch-primary: #6366f1;
+    --batch-secondary: #8b5cf6;
+    --batch-accent: #f59e0b;
+    --batch-success: #10b981;
+    --batch-warning: #f59e0b;
+    --chat-user-bg: linear-gradient(135deg, #6366f1, #8b5cf6);
+    --chat-ai-bg: rgba(255, 255, 255, 0.05);
+    --chat-border: rgba(255, 255, 255, 0.1);
 }
 
 .chat-container {
     height: 100vh;
     overflow: hidden;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+}
+
+/* Professional Header */
+.chat-header {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 1.5rem 2rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.ai-avatar {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, var(--batch-primary), var(--batch-secondary));
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: white;
+    box-shadow: 0 8px 32px rgba(99, 102, 241, 0.3);
+}
+
+.status-indicator {
+    width: 12px;
+    height: 12px;
+    background: var(--batch-success);
+    border-radius: 50%;
+    display: inline-block;
+    animation: pulse 2s infinite;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
 }
 
 .chat-messages {
     flex: 1;
     overflow-y: auto;
-    padding: 1rem;
+    padding: 2rem;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.5rem;
+    background: transparent;
+    scroll-behavior: smooth;
+}
+
+.chat-messages::-webkit-scrollbar {
+    width: 6px;
+}
+
+.chat-messages::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.chat-messages::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
 }
 
 .message-bubble {
-    max-width: 85%;
+    max-width: 75%;
     word-wrap: break-word;
+    animation: fadeInUp 0.4s ease-out;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .user-message {
@@ -36,93 +107,275 @@
 }
 
 .user-message .message-content {
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    background: var(--chat-user-bg);
     color: white;
-    border-radius: 16px 16px 4px 16px;
-    padding: 12px 16px;
+    border-radius: 20px 20px 8px 20px;
+    padding: 16px 20px;
+    font-size: 15px;
+    line-height: 1.5;
+    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.2);
+    position: relative;
+}
+
+.ai-message {
+    align-self: flex-start;
+    display: flex;
+    gap: 12px;
+}
+
+.ai-message .ai-mini-avatar {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, var(--batch-primary), var(--batch-secondary));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-size: 14px;
+    color: white;
+    flex-shrink: 0;
+    margin-top: 4px;
 }
 
 .ai-message .message-content {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 16px 16px 16px 4px;
-    padding: 16px;
-    font-size: 14px;
-    color: var(--text-primary);
+    background: var(--chat-ai-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--chat-border);
+    border-radius: 20px 20px 20px 8px;
+    padding: 18px 22px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    position: relative;
 }
 
+.message-time {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.5);
+    margin-top: 6px;
+    text-align: right;
+}
+
+.ai-message .message-time {
+    text-align: left;
+}
+
+/* Enhanced Input Area */
 .chat-input-container {
-    border-top: 1px solid var(--border-color);
-    background: var(--bg-secondary);
-    padding: 1rem;
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 1.5rem 2rem;
+    position: sticky;
+    bottom: 0;
+}
+
+.input-group-modern {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 25px;
+    padding: 4px 4px 4px 20px;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+}
+
+.input-group-modern:focus-within {
+    border-color: var(--batch-primary);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.modern-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: white;
+    padding: 14px 16px;
+    font-size: 15px;
+    line-height: 1.4;
+    resize: none;
+    min-height: 20px;
+    max-height: 120px;
+}
+
+.modern-input::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.send-btn-modern {
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(135deg, var(--batch-primary), var(--batch-secondary));
+    border: none;
+    border-radius: 50%;
+    color: white;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3);
+}
+
+.send-btn-modern:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+}
+
+.send-btn-modern:disabled {
+    opacity: 0.5;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Professional Sidebar */
+.sidebar {
+    background: rgba(255, 255, 255, 0.02);
+    backdrop-filter: blur(20px);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .document-chip {
     display: inline-flex;
     align-items: center;
-    background: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
-    padding: 4px 12px;
-    margin: 2px;
-    font-size: 11px;
-    color: var(--text-secondary);
-    max-width: 200px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 8px 12px;
+    margin: 3px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    max-width: 180px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.sidebar-scrollable {
-    max-height: calc(100vh - 200px);
-    overflow-y: auto;
-}
-
-.quick-question-btn {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: 8px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    padding: 8px 12px;
-    text-align: left;
     transition: all 0.2s ease;
 }
 
-.quick-question-btn:hover {
-    background: var(--bg-primary);
+.document-chip:hover {
+    background: rgba(99, 102, 241, 0.2);
     border-color: var(--batch-primary);
-    color: var(--text-primary);
 }
 
+.quick-question-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 13px;
+    padding: 12px 16px;
+    text-align: left;
+    transition: all 0.3s ease;
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+.quick-question-btn:hover {
+    background: rgba(99, 102, 241, 0.1);
+    border-color: var(--batch-primary);
+    color: white;
+    transform: translateX(4px);
+}
+
+/* Welcome Message Styling */
+.welcome-message {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1));
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    text-align: center;
+}
+
+.welcome-message h4 {
+    color: white;
+    margin-bottom: 12px;
+    font-weight: 600;
+}
+
+.welcome-message p {
+    color: rgba(255, 255, 255, 0.7);
+    margin-bottom: 16px;
+    line-height: 1.6;
+}
+
+/* Loading Animation */
+.typing-indicator {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 16px;
+}
+
+.typing-dot {
+    width: 8px;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 50%;
+    animation: typing 1.4s infinite ease-in-out;
+}
+
+.typing-dot:nth-child(1) { animation-delay: 0s; }
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typing {
+    0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.4;
+    }
+    30% {
+        transform: translateY(-10px);
+        opacity: 1;
+    }
+}
+
+/* Mobile Responsive */
 @media (max-width: 768px) {
     .sidebar {
         display: none;
     }
-    .chat-main {
-        width: 100%;
+    .chat-header {
+        padding: 1rem;
+    }
+    .chat-messages {
+        padding: 1rem;
+        gap: 1rem;
+    }
+    .chat-input-container {
+        padding: 1rem;
+    }
+    .message-bubble {
+        max-width: 90%;
     }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<!-- Modern Full-Screen Chat Interface -->
+<!-- Ultra-Modern Professional Chat Interface -->
 <div class="container-fluid p-0 chat-container">
     <div class="row g-0 h-100">
         
-        <!-- Left Sidebar -->
-        <div class="col-md-3 sidebar border-end" style="background: var(--bg-secondary); border-color: var(--border-color) !important;">
+        <!-- Enhanced Left Sidebar -->
+        <div class="col-md-3 sidebar">
             
-            <!-- Header -->
-            <div class="p-4 border-bottom" style="border-color: var(--border-color) !important;">
+            <!-- Professional Header -->
+            <div class="p-4" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="mb-0" style="color: var(--text-primary); font-weight: 600;">
-                        <i class="fas fa-layer-group me-2" style="color: var(--batch-primary);"></i>
-                        Batch Analysis
-                    </h5>
-                    <a href="{{ url_for('dashboard') }}" class="btn btn-sm btn-outline-secondary" style="border-radius: 20px;">
+                    <div>
+                        <h5 class="mb-1" style="color: white; font-weight: 600; font-size: 18px;">
+                            <i class="fas fa-layer-group me-2" style="color: var(--batch-primary);"></i>
+                            Batch Analysis
+                        </h5>
+                        <small style="color: rgba(255, 255, 255, 0.6);">AI Financial Intelligence</small>
+                    </div>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-sm" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: white; border-radius: 12px; padding: 6px 12px;">
                         <i class="fas fa-times"></i>
                     </a>
                 </div>
@@ -185,75 +438,123 @@
             </div>
         </div>
         
-        <!-- Main Chat Area -->
-        <div class="col-md-9 d-flex flex-column chat-main" style="background: var(--bg-primary);">
+        <!-- Ultra-Modern Main Chat Area -->
+        <div class="col-md-9 d-flex flex-column" style="height: 100vh;">
             
-            <!-- Chat Header -->
-            <div class="p-3 border-bottom" style="border-color: var(--border-color) !important; background: var(--bg-secondary);">
+            <!-- Professional Chat Header -->
+            <div class="chat-header">
                 <div class="d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                        <div class="me-3">
-                            <div style="width: 40px; height: 40px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                                <i class="fas fa-robot text-white"></i>
-                            </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="ai-avatar">
+                            <i class="fas fa-brain"></i>
                         </div>
                         <div>
-                            <h6 class="mb-0" style="color: var(--text-primary); font-weight: 600;">AI Assistant</h6>
-                            <small style="color: var(--text-muted);">Analyzing {{ batch_info.total_documents }} documents together</small>
+                            <h4 class="mb-1" style="color: white; font-weight: 600; font-size: 20px;">
+                                AI Financial Assistant
+                            </h4>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="status-indicator"></span>
+                                <small style="color: rgba(255, 255, 255, 0.7);">
+                                    Analyzing {{ batch_info.total_documents }} documents together
+                                </small>
+                            </div>
                         </div>
                     </div>
-                    <div class="badge px-3 py-2" style="background: rgba(16, 185, 129, 0.1); color: var(--success); border-radius: 20px; font-size: 11px;">
-                        <i class="fas fa-circle me-1" style="font-size: 8px;"></i>Online
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm" style="background: rgba(255, 255, 255, 0.1); border: none; color: white; border-radius: 10px; padding: 8px 12px;" 
+                                onclick="clearChat()">
+                            <i class="fas fa-broom me-1"></i>Clear
+                        </button>
+                        <button class="btn btn-sm" style="background: rgba(255, 255, 255, 0.1); border: none; color: white; border-radius: 10px; padding: 8px 12px;"
+                                onclick="exportChat()">
+                            <i class="fas fa-download me-1"></i>Export
+                        </button>
                     </div>
                 </div>
             </div>
             
-            <!-- Chat Messages -->
-            <div class="chat-messages" id="chatMessages">
-                <!-- Welcome Message -->
-                <div class="d-flex ai-message">
-                    <div class="me-3">
-                        <div style="width: 32px; height: 32px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                            <i class="fas fa-robot text-white" style="font-size: 14px;"></i>
+            <!-- Enhanced Chat Messages -->
+            <div class="chat-messages flex-grow-1" id="chatMessages">
+                <!-- Professional AI Welcome Message -->
+                <div class="welcome-message">
+                    <div class="d-flex align-items-center justify-content-center mb-3">
+                        <div class="ai-avatar me-3">
+                            <i class="fas fa-brain"></i>
+                        </div>
+                        <div>
+                            <h4>Welcome to AI Financial Analysis</h4>
+                            <div class="d-flex align-items-center gap-2 justify-content-center">
+                                <span class="status-indicator"></span>
+                                <small style="color: var(--batch-success);">System Ready</small>
+                            </div>
                         </div>
                     </div>
-                    <div class="flex-grow-1">
-                        <div class="message-content">
-                            <div class="mb-2" style="font-weight: 500; font-size: 14px;">
-                                Hello! I'm ready to analyze your document batch 🎯
-                            </div>
-                            <div style="font-size: 14px; line-height: 1.5; color: var(--text-secondary);">
-                                I have access to all {{ batch_info.total_documents }} documents and can help you find patterns, inconsistencies, key information, and insights across your entire document set.
-                                <br><br>
-                                <strong style="color: var(--text-primary);">What would you like to know?</strong>
-                            </div>
+                    <p>
+                        I'm your AI financial intelligence assistant, ready to analyze your batch of 
+                        <strong>{{ batch_info.total_documents }} documents</strong>. I can help you discover patterns, 
+                        identify inconsistencies, extract key financial data, detect cash advance stacking, 
+                        and provide comprehensive underwriting insights.
+                    </p>
+                    <div class="row g-2 mt-3">
+                        <div class="col-6 col-md-3">
+                            <button class="quick-question-btn w-100" onclick="askQuickQuestion('What is the total revenue across all documents?')">
+                                💰 Total Revenue
+                            </button>
                         </div>
-                        <small class="text-muted mt-1 d-block" style="font-size: 11px; margin-left: 4px;">Just now</small>
+                        <div class="col-6 col-md-3">
+                            <button class="quick-question-btn w-100" onclick="askQuickQuestion('Are there any cash advances detected?')">
+                                🏦 Cash Advances
+                            </button>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <button class="quick-question-btn w-100" onclick="askQuickQuestion('What are the main risk factors?')">
+                                ⚠️ Risk Analysis
+                            </button>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <button class="quick-question-btn w-100" onclick="askQuickQuestion('Provide underwriting recommendation')">
+                                📋 Underwriting
+                            </button>
+                        </div>
                     </div>
                 </div>
+                
+                <!-- Messages will be dynamically added here -->
             </div>
             
-            <!-- Chat Input -->
+            <!-- Ultra-Modern Chat Input -->
             <div class="chat-input-container">
-                <div class="d-flex align-items-end gap-3">
-                    <div class="flex-grow-1">
-                        <textarea 
-                            id="chatInput" 
-                            class="form-control" 
-                            placeholder="Ask me anything about your documents..."
-                            rows="2"
-                            style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 16px; resize: none; font-size: 14px;"
-                            onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"
-                        ></textarea>
-                        <small class="text-muted mt-1 d-block" style="font-size: 11px;">
-                            <i class="fas fa-info-circle me-1"></i>Press Enter to send, Shift+Enter for new line
-                        </small>
-                    </div>
-                    <button id="sendBtn" class="btn btn-primary" 
-                            onclick="sendMessage()" 
-                            style="border-radius: 12px; width: 48px; height: 48px; background: linear-gradient(135deg, #667eea, #764ba2); border: none; display: flex; align-items: center; justify-content: center;">
-                        <i class="fas fa-paper-plane" style="font-size: 16px;"></i>
+                <div class="input-group-modern">
+                    <textarea 
+                        id="chatInput"
+                        class="modern-input" 
+                        placeholder="Ask me anything about your financial documents..."
+                        rows="1"
+                        onkeydown="handleKeyPress(event)"
+                        oninput="autoResize(this)"></textarea>
+                    <button class="send-btn-modern" 
+                            id="sendBtn"
+                            type="button" 
+                            onclick="sendMessage()"
+                            disabled>
+                        <i class="fas fa-arrow-up"></i>
                     </button>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    <small style="color: rgba(255, 255, 255, 0.5);">
+                        Press <kbd style="background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px;">Enter</kbd> to send, 
+                        <kbd style="background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px;">Shift + Enter</kbd> for new line
+                    </small>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: rgba(255,255,255,0.7); border-radius: 8px; padding: 4px 8px; font-size: 11px;"
+                                onclick="insertSuggestion('Summarize key findings')">
+                            <i class="fas fa-lightbulb me-1"></i>Summarize
+                        </button>
+                        <button class="btn btn-sm" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: rgba(255,255,255,0.7); border-radius: 8px; padding: 4px 8px; font-size: 11px;"
+                                onclick="insertSuggestion('Compare revenue between documents')">
+                            <i class="fas fa-chart-line me-1"></i>Compare
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -264,15 +565,89 @@
 const batchId = '{{ batch_info.batch_id }}';
 const sessionId = {{ session_id }};
 
+// Enhanced Functions for Modern UI
+function handleKeyPress(event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+    }
+}
+
+function autoResize(textarea) {
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+    
+    // Enable/disable send button based on content
+    const sendBtn = document.getElementById('sendBtn');
+    const hasContent = textarea.value.trim().length > 0;
+    sendBtn.disabled = !hasContent;
+    
+    if (hasContent) {
+        sendBtn.style.opacity = '1';
+        sendBtn.style.transform = 'scale(1)';
+    } else {
+        sendBtn.style.opacity = '0.5';
+        sendBtn.style.transform = 'scale(0.95)';
+    }
+}
+
+function insertSuggestion(text) {
+    const input = document.getElementById('chatInput');
+    input.value = text;
+    autoResize(input);
+    input.focus();
+}
+
+function askQuickQuestion(question) {
+    const input = document.getElementById('chatInput');
+    input.value = question;
+    autoResize(input);
+    sendMessage();
+}
+
+function clearChat() {
+    const chatMessages = document.getElementById('chatMessages');
+    // Keep only the welcome message
+    const welcomeMessage = chatMessages.querySelector('.welcome-message');
+    chatMessages.innerHTML = '';
+    if (welcomeMessage) {
+        chatMessages.appendChild(welcomeMessage);
+    }
+}
+
+function exportChat() {
+    const chatMessages = document.getElementById('chatMessages');
+    const messages = chatMessages.querySelectorAll('.message-bubble');
+    let chatText = 'Chat Export - Financial Analysis\n';
+    chatText += '=' + '='.repeat(50) + '\n\n';
+    
+    messages.forEach((msg, index) => {
+        const isUser = msg.classList.contains('user-message');
+        const content = msg.querySelector('.message-content').textContent.trim();
+        chatText += `${isUser ? 'You' : 'AI Assistant'}: ${content}\n\n`;
+    });
+    
+    const blob = new Blob([chatText], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `financial-chat-${batchId}.txt`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
 async function sendMessage() {
     const input = document.getElementById('chatInput');
     const question = input.value.trim();
     
     if (!question) return;
     
-    // Add user message to chat
-    addMessage('user', question);
+    // Add user message to chat with enhanced styling
+    addMessageToChat(question, true);
+    
+    // Clear input and reset UI
     input.value = '';
+    autoResize(input);
     
     // Show typing indicator
     const typingId = addMessage('ai', '<i class="fas fa-spinner fa-spin me-2"></i>Analyzing documents...', true);
