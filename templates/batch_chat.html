@@ -671,6 +671,12 @@ async function sendMessage() {
     }
 }
 
+function askQuickQuestion(question) {
+    const input = document.getElementById('chatInput');
+    input.value = question;
+    sendMessage();
+}
+
 function formatAIContent(content) {
     if (!content) return '';
     
