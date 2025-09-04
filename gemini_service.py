@@ -84,8 +84,8 @@ class GeminiDocumentProcessor:
             from pdf2image import convert_from_path
             import tempfile
             
-            # Convert PDF to images
-            images = convert_from_path(pdf_path, dpi=300, first_page=1, last_page=5)
+            # Convert PDF to images - process ALL pages
+            images = convert_from_path(pdf_path, dpi=300)
             
             all_extracted_text = []
             total_chars = 0
