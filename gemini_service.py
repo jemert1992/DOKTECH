@@ -28,23 +28,18 @@ class GeminiDocumentProcessor:
                 image_bytes = f.read()
                 
             prompt = """
-            You are a financial document analysis expert. Extract ALL financial information from this document with extreme precision.
+            You are an OCR expert. Extract ALL text from this document exactly as it appears, preserving the original formatting, layout, and structure.
 
             CRITICAL REQUIREMENTS:
-            1. Extract EVERY transaction, deposit, withdrawal, and balance
-            2. Preserve exact amounts, dates, and descriptions
-            3. Identify document type (bank statement, financial report, etc.)
-            4. Extract account information and business details
-            5. Return readable text that captures ALL financial data
+            1. Preserve the exact text layout and formatting
+            2. Maintain original paragraph breaks and spacing  
+            3. Keep the text in the same order as it appears in the document
+            4. Do NOT reorganize, categorize, or structure the content
+            5. Do NOT add headers, bullet points, or formatting that isn't in the original
+            6. Extract text line by line as a human would read it
+            7. Preserve any original formatting like indentation and spacing
 
-            For bank statements specifically:
-            - Extract opening/closing balances
-            - List ALL transactions with dates, amounts, descriptions
-            - Identify recurring deposits (potential revenue)
-            - Note any fees, transfers, or non-revenue items
-            - Extract account holder information
-
-            Return the complete extracted text that a human would read, preserving all financial details.
+            Return the complete text exactly as it appears in the document, maintaining the original document structure and flow.
             """
             
             response = self.client.models.generate_content(
@@ -57,7 +52,7 @@ class GeminiDocumentProcessor:
                     prompt
                 ],
                 config=types.GenerateContentConfig(
-                    temperature=0.1,  # Low temperature for precision
+                    temperature=0.0,  # Zero temperature for exact reproduction
                     max_output_tokens=8000
                 )
             )
