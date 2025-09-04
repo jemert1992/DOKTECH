@@ -25,6 +25,11 @@
                     <button class="btn btn-primary" onclick="showExtractDialog()">
                         <i class="fas fa-search me-1"></i>Extract Section
                     </button>
+                    {% if document.extracted_text %}
+                    <a href="{{ url_for('download_text_pdf', document_id=document.id) }}" class="btn btn-info" title="Download extracted text as PDF">
+                        <i class="fas fa-download me-1"></i>Download PDF
+                    </a>
+                    {% endif %}
                 </div>
             </div>
             <div class="card-body">
