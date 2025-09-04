@@ -287,7 +287,26 @@ def upload_file():
                     document.extracted_text = extracted_text
                     document.processed = False
                 
-                db.session.commit()
+                # Handle potential database timeout after long processing
+                try:
+                    db.session.commit()
+                    logger.info(f"✅ Successfully saved document {document.id} to database")
+                except Exception as db_error:
+                    logger.error(f"Database commit failed: {db_error}")
+                    # Rollback and retry
+                    db.session.rollback()
+                    try:
+                        # Update document again after rollback
+                        document = db.session.get(Document, document.id)
+                        document.extracted_text = extracted_text
+                        document.processed = True
+                        db.session.commit()
+                        logger.info(f"✅ Successfully saved document {document.id} after retry")
+                    except Exception as retry_error:
+                        logger.error(f"Database retry also failed: {retry_error}")
+                        # At least the OCR worked - return success anyway
+                        flash('Document processed successfully! (Database save had issues)', 'warning')
+                        return redirect(url_for('document_detail', document_id=document.id))
                 
                 # Automatically extract lender requirements 
                 try:

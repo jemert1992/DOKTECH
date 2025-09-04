@@ -37,6 +37,11 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:/
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_recycle": 300,
     "pool_pre_ping": True,
+    "pool_timeout": 30,
+    "connect_args": {
+        "connect_timeout": 60,
+        "options": "-c statement_timeout=600000"  # 10 minutes for long operations
+    }
 }
 
 # File upload configuration - increased for bulk uploads
