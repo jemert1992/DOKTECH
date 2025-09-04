@@ -79,42 +79,89 @@ class GeminiDocumentProcessor:
     def extract_financial_data_from_pdf(self, pdf_path: str) -> Dict[str, Any]:
         """
         Process PDF documents by converting to images and using Gemini vision
+        Smart batching for large documents to prevent memory issues
         """
         try:
             from pdf2image import convert_from_path
             import tempfile
+            import gc
             
-            # Convert PDF to images - process ALL pages
-            images = convert_from_path(pdf_path, dpi=300)
+            # For large documents, use lower DPI and batch processing
+            logger.info(f"Starting PDF processing for: {pdf_path}")
             
-            all_extracted_text = []
-            total_chars = 0
-            
-            for i, image in enumerate(images):
-                # Save image temporarily
-                with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as temp_file:
-                    image.save(temp_file.name, 'JPEG', quality=95)
+            # Convert PDF to images with memory-efficient settings
+            try:
+                # First, check document size
+                import PyPDF2
+                with open(pdf_path, 'rb') as f:
+                    reader = PyPDF2.PdfReader(f)
+                    total_pages = len(reader.pages)
+                    logger.info(f"Document has {total_pages} pages")
+                
+                # Use lower DPI for large documents to save memory
+                dpi = 200 if total_pages > 20 else 300
+                logger.info(f"Using DPI: {dpi} for {total_pages} pages")
+                
+                # Process in batches to prevent memory issues
+                batch_size = 5 if total_pages > 20 else total_pages
+                all_extracted_text = []
+                total_chars = 0
+                
+                for batch_start in range(0, total_pages, batch_size):
+                    batch_end = min(batch_start + batch_size, total_pages)
+                    logger.info(f"Processing batch: pages {batch_start + 1} to {batch_end}")
                     
-                    # Process with Gemini
-                    result = self.extract_financial_data_from_image(temp_file.name)
+                    # Convert batch of pages
+                    images = convert_from_path(
+                        pdf_path, 
+                        dpi=dpi,
+                        first_page=batch_start + 1,
+                        last_page=batch_end
+                    )
                     
-                    if result["success"]:
-                        page_text = f"=== PAGE {i+1} ===\n{result['extracted_text']}\n\n"
-                        all_extracted_text.append(page_text)
-                        total_chars += result["character_count"]
+                    # Process each page in the batch
+                    for i, image in enumerate(images):
+                        page_num = batch_start + i + 1
+                        logger.info(f"Processing page {page_num}/{total_pages}")
+                        
+                        # Save image temporarily
+                        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as temp_file:
+                            image.save(temp_file.name, 'JPEG', quality=85)  # Lower quality for memory
+                            
+                            # Process with Gemini
+                            result = self.extract_financial_data_from_image(temp_file.name)
+                            
+                            if result["success"]:
+                                page_text = f"=== PAGE {page_num} ===\n{result['extracted_text']}\n\n"
+                                all_extracted_text.append(page_text)
+                                total_chars += result["character_count"]
+                            else:
+                                # Add placeholder for failed pages
+                                page_text = f"=== PAGE {page_num} ===\n[Processing failed for this page]\n\n"
+                                all_extracted_text.append(page_text)
+                            
+                            # Cleanup immediately
+                            os.unlink(temp_file.name)
                     
-                    # Cleanup
-                    os.unlink(temp_file.name)
-            
-            combined_text = "".join(all_extracted_text)
-            
-            return {
-                "success": True,
-                "extracted_text": combined_text,
-                "character_count": total_chars,
-                "pages_processed": len(images),
-                "processing_method": "gemini_pdf_vision"
-            }
+                    # Force garbage collection after each batch
+                    del images
+                    gc.collect()
+                    logger.info(f"Completed batch {batch_start + 1}-{batch_end}")
+                
+                combined_text = "".join(all_extracted_text)
+                
+                return {
+                    "success": True,
+                    "extracted_text": combined_text,
+                    "character_count": total_chars,
+                    "pages_processed": total_pages,
+                    "processing_method": "gemini_pdf_batched"
+                }
+                
+            except Exception as pdf_error:
+                logger.error(f"PDF batch processing failed: {pdf_error}")
+                # Fallback to simple processing for smaller docs
+                return self._fallback_simple_processing(pdf_path)
             
         except Exception as e:
             logger.error(f"Gemini PDF processing failed: {str(e)}")
@@ -124,6 +171,52 @@ class GeminiDocumentProcessor:
                 "extracted_text": "",
                 "character_count": 0,
                 "processing_method": "gemini_pdf_failed"
+            }
+    
+    def _fallback_simple_processing(self, pdf_path: str) -> Dict[str, Any]:
+        """Fallback processing for when batch processing fails"""
+        try:
+            from pdf2image import convert_from_path
+            import tempfile
+            
+            # Convert only first 10 pages as fallback
+            images = convert_from_path(pdf_path, dpi=150, last_page=10)
+            
+            all_extracted_text = []
+            total_chars = 0
+            
+            for i, image in enumerate(images):
+                with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as temp_file:
+                    image.save(temp_file.name, 'JPEG', quality=75)
+                    
+                    result = self.extract_financial_data_from_image(temp_file.name)
+                    
+                    if result["success"]:
+                        page_text = f"=== PAGE {i+1} ===\n{result['extracted_text']}\n\n"
+                        all_extracted_text.append(page_text)
+                        total_chars += result["character_count"]
+                    
+                    os.unlink(temp_file.name)
+            
+            combined_text = "".join(all_extracted_text)
+            combined_text += "\n\n[Note: Only first 10 pages processed due to memory constraints]"
+            
+            return {
+                "success": True,
+                "extracted_text": combined_text,
+                "character_count": total_chars,
+                "pages_processed": len(images),
+                "processing_method": "gemini_pdf_fallback"
+            }
+            
+        except Exception as e:
+            logger.error(f"Fallback processing failed: {str(e)}")
+            return {
+                "success": False,
+                "error": str(e),
+                "extracted_text": "",
+                "character_count": 0,
+                "processing_method": "gemini_fallback_failed"
             }
     
     def analyze_financial_document_structure(self, text: str) -> Dict[str, Any]:
