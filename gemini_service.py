@@ -90,17 +90,28 @@ class GeminiDocumentProcessor:
             # Convert PDF to images - ALL pages at once
             logger.info(f"📄 Converting entire document...")
             
-            # Use HIGH QUALITY settings for proper OCR - no more blank pages!
+            # Use MAXIMUM QUALITY settings for proper OCR - no more blank pages!
+            logger.info(f"🔧 Converting PDF with MAXIMUM quality settings...")
             images = convert_from_path(
                 pdf_path, 
                 dpi=300,  # High quality for OCR - essential!
                 fmt='JPEG',  # Proper format
-                thread_count=2,
-                grayscale=False  # Keep color - sometimes helps with OCR
+                thread_count=4,  # More threads for speed
+                grayscale=False,  # Keep color - sometimes helps with OCR
+                strict=False,  # Don't fail on minor PDF issues
+                transparent=False,  # Ensure solid background
+                single_file=False,  # Process all pages
+                poppler_path=None  # Use system poppler
             )
             
             actual_pages = len(images)
-            logger.info(f"✅ Converted {actual_pages} pages successfully!")
+            logger.info(f"✅ PDF CONVERSION SUCCESS: {actual_pages} pages converted!")
+            
+            # CRITICAL: Verify we got all the pages
+            if actual_pages == 0:
+                raise Exception("PDF conversion failed - no pages extracted!")
+            elif actual_pages < 10:
+                logger.warning(f"⚠️  Only {actual_pages} pages extracted - PDF might be corrupted or protected")
             
             # For ANY size document, process in 10-page chunks max
             # This is simple and reliable
@@ -108,12 +119,33 @@ class GeminiDocumentProcessor:
             
         except Exception as e:
             logger.error(f"❌ PDF processing failed: {str(e)}")
+            
+            # Try emergency fallback with different settings
+            try:
+                logger.info(f"🚨 Attempting emergency fallback conversion...")
+                emergency_images = convert_from_path(
+                    pdf_path, 
+                    dpi=200,  # Lower DPI for compatibility
+                    fmt='PNG',  # Different format
+                    thread_count=1,  # Single thread
+                    grayscale=True,  # Grayscale for compatibility
+                    strict=False
+                )
+                emergency_pages = len(emergency_images)
+                logger.info(f"🆘 Emergency conversion got {emergency_pages} pages")
+                
+                if emergency_pages > 0:
+                    return self._process_simple_chunks(emergency_images, emergency_pages)
+                    
+            except Exception as emergency_error:
+                logger.error(f"💥 Emergency fallback also failed: {emergency_error}")
+            
             return {
                 "success": False,
-                "error": str(e),
+                "error": f"All conversion methods failed: {str(e)}",
                 "extracted_text": "",
                 "character_count": 0,
-                "processing_method": "pdf_processing_failed"
+                "processing_method": "all_methods_failed"
             }
     
     def _process_all_pages_instantly(self, images: List, total_pages: int) -> Dict[str, Any]:
@@ -130,7 +162,7 @@ class GeminiDocumentProcessor:
             # Create all images
             for i, image in enumerate(images):
                 temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
-                image.save(temp_file.name, 'JPEG', quality=85)
+                image.save(temp_file.name, 'JPEG', quality=95, optimize=True)
                 temp_files.append(temp_file.name)
                 
                 # Add each page as a separate part
@@ -322,7 +354,7 @@ Extract complete text from all pages."""
                 
                 for i, image in enumerate(chunk_images):
                     temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
-                    image.save(temp_file.name, 'JPEG', quality=80)
+                    image.save(temp_file.name, 'JPEG', quality=95, optimize=True)
                     temp_files.append(temp_file.name)
                     
                     with open(temp_file.name, "rb") as f:
@@ -403,7 +435,7 @@ Extract complete text from all pages."""
                 
                 for j, image in enumerate(chunk):
                     temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
-                    image.save(temp_file.name, 'JPEG', quality=75)
+                    image.save(temp_file.name, 'JPEG', quality=95, optimize=True)
                     temp_files.append(temp_file.name)
                     
                     with open(temp_file.name, "rb") as f:
