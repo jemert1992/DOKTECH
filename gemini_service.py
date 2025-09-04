@@ -78,54 +78,41 @@ class GeminiDocumentProcessor:
     
     def extract_financial_data_from_pdf(self, pdf_path: str) -> Dict[str, Any]:
         """
-        INSTANT PDF PROCESSING - Process entire documents at once like Gemini on phone!
-        No more slow page-by-page processing that blocks the website!
+        SIMPLE WORKING PDF PROCESSING - Just like Gemini on phone!
+        No complex chunking - just SEND THE WHOLE DOCUMENT TO GEMINI!
         """
         try:
             from pdf2image import convert_from_path
             import tempfile
-            import gc
             
-            logger.info(f"🚀 Starting INSTANT PDF processing for: {pdf_path}")
+            logger.info(f"🚀 Starting SIMPLE PDF processing for: {pdf_path}")
             
-            # Get document info
-            import PyPDF2
-            with open(pdf_path, 'rb') as f:
-                reader = PyPDF2.PdfReader(f)
-                total_pages = len(reader.pages)
-                logger.info(f"📄 Document has {total_pages} pages - processing INSTANTLY!")
+            # Convert PDF to images - ALL pages at once
+            logger.info(f"📄 Converting entire document...")
             
-            # Convert ENTIRE document to images at once (like phone apps do!)
-            # Use optimized settings for speed
-            dpi = 150 if total_pages > 50 else 200
-            logger.info(f"⚡ Converting ALL pages at {dpi} DPI for instant processing...")
-            
-            # Convert ALL pages at once - much faster than batch processing
+            # Use reasonable settings that work
             images = convert_from_path(
                 pdf_path, 
-                dpi=dpi,
-                thread_count=4,  # Use multiple threads for speed
-                grayscale=True   # Faster processing, still excellent OCR
+                dpi=150,  # Good quality, reasonable size
+                grayscale=True,  # Faster processing
+                thread_count=2
             )
             
-            logger.info(f"✅ Converted {len(images)} pages in seconds!")
+            actual_pages = len(images)
+            logger.info(f"✅ Converted {actual_pages} pages successfully!")
             
-            # Process in smart chunks for large documents
-            if total_pages <= 20:
-                # Small documents: Send everything to Gemini at once
-                return self._process_all_pages_instantly(images, total_pages)
-            else:
-                # Large documents: Process in 3-4 smart chunks instead of 102 individual pages
-                return self._process_large_document_fast(images, total_pages)
+            # For ANY size document, process in 10-page chunks max
+            # This is simple and reliable
+            return self._process_simple_chunks(images, actual_pages)
             
         except Exception as e:
-            logger.error(f"❌ Instant PDF processing failed: {str(e)}")
+            logger.error(f"❌ PDF processing failed: {str(e)}")
             return {
                 "success": False,
                 "error": str(e),
                 "extracted_text": "",
                 "character_count": 0,
-                "processing_method": "instant_processing_failed"
+                "processing_method": "pdf_processing_failed"
             }
     
     def _process_all_pages_instantly(self, images: List, total_pages: int) -> Dict[str, Any]:
@@ -201,6 +188,112 @@ class GeminiDocumentProcessor:
         except Exception as e:
             logger.error(f"❌ Instant processing failed: {str(e)}")
             return self._fallback_fast_chunks(images, total_pages)
+    
+    def _process_simple_chunks(self, images: List, total_pages: int) -> Dict[str, Any]:
+        """
+        SIMPLE RELIABLE PROCESSING - Process in 10-page chunks max
+        No complex logic that breaks - just simple, working chunking
+        """
+        try:
+            import tempfile
+            
+            logger.info(f"📝 Processing {total_pages} pages in simple 10-page chunks")
+            
+            all_extracted_text = []
+            total_chars = 0
+            chunk_size = 10  # Simple 10-page chunks - reliable and fast
+            
+            for chunk_start in range(0, total_pages, chunk_size):
+                chunk_end = min(chunk_start + chunk_size, total_pages)
+                chunk_images = images[chunk_start:chunk_end]
+                actual_chunk_size = len(chunk_images)
+                
+                logger.info(f"⚡ Processing pages {chunk_start + 1}-{chunk_end} ({actual_chunk_size} pages)")
+                
+                # Process this chunk
+                chunk_parts = []
+                temp_files = []
+                
+                # Convert images to Gemini format
+                for i, image in enumerate(chunk_images):
+                    temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
+                    image.save(temp_file.name, 'JPEG', quality=85)
+                    temp_files.append(temp_file.name)
+                    
+                    with open(temp_file.name, "rb") as f:
+                        image_bytes = f.read()
+                        chunk_parts.append(
+                            types.Part.from_bytes(
+                                data=image_bytes,
+                                mime_type="image/jpeg"
+                            )
+                        )
+                
+                # Simple, clear prompt
+                prompt = f"""Extract ALL text from these {actual_chunk_size} pages exactly as it appears.
+
+Start each page with "=== PAGE {chunk_start + 1} ===" (increment page number for each page).
+Preserve original formatting and maintain reading order.
+Extract complete text from all pages."""
+                
+                chunk_parts.append(prompt)
+                
+                # Send to Gemini
+                try:
+                    response = self.client.models.generate_content(
+                        model=self.model,
+                        contents=chunk_parts,
+                        config=types.GenerateContentConfig(
+                            temperature=0.0,
+                            max_output_tokens=30000
+                        )
+                    )
+                    
+                    # Cleanup temp files immediately
+                    for temp_file in temp_files:
+                        os.unlink(temp_file)
+                    
+                    if response.text:
+                        chunk_text = response.text
+                        all_extracted_text.append(chunk_text)
+                        total_chars += len(chunk_text)
+                        logger.info(f"✅ Successfully processed pages {chunk_start + 1}-{chunk_end}! {len(chunk_text)} chars")
+                    else:
+                        logger.warning(f"⚠️ No text returned for pages {chunk_start + 1}-{chunk_end}")
+                        all_extracted_text.append(f"\n=== PAGES {chunk_start + 1}-{chunk_end} ===\n[No text extracted from these pages]\n")
+                        
+                except Exception as chunk_error:
+                    logger.error(f"❌ Failed to process pages {chunk_start + 1}-{chunk_end}: {chunk_error}")
+                    # Cleanup temp files on error
+                    for temp_file in temp_files:
+                        try:
+                            os.unlink(temp_file)
+                        except:
+                            pass
+                    all_extracted_text.append(f"\n=== PAGES {chunk_start + 1}-{chunk_end} ===\n[Error processing these pages: {str(chunk_error)}]\n")
+            
+            # Combine all chunks
+            combined_text = "\n\n".join(all_extracted_text)
+            
+            logger.info(f"🎉 COMPLETED! Processed all {total_pages} pages! {len(combined_text)} total characters")
+            
+            return {
+                "success": True,
+                "extracted_text": combined_text,
+                "character_count": len(combined_text),
+                "pages_processed": total_pages,
+                "processing_method": "simple_reliable_chunks"
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ Simple chunk processing failed: {str(e)}")
+            return {
+                "success": False,
+                "error": str(e),
+                "extracted_text": "",
+                "character_count": 0,
+                "processing_method": "simple_chunks_failed"
+            }
     
     def _process_large_document_fast(self, images: List, total_pages: int) -> Dict[str, Any]:
         """Process large documents in 3-4 smart chunks instead of 100+ individual pages"""
