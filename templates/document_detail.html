@@ -572,9 +572,16 @@
                         <h6 style="color: var(--text-primary); font-weight: 600;">
                             <i class="fas fa-file-alt me-2" style="color: var(--accent-primary);"></i>Extracted Text
                         </h6>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="copyToClipboard()">
-                            <i class="fas fa-copy me-1"></i>Copy Text
-                        </button>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="copyToClipboard()">
+                                <i class="fas fa-copy me-1"></i>Copy Text
+                            </button>
+                            {% if document.extracted_text %}
+                            <a href="{{ url_for('download_text_pdf', document_id=document.id) }}" class="btn btn-sm btn-primary" title="Download as searchable PDF">
+                                <i class="fas fa-download me-1"></i>Download PDF
+                            </a>
+                            {% endif %}
+                        </div>
                     </div>
                     <div class="glass-card p-4">
                         <div id="extractedText" style="max-height: 600px; overflow-y: auto; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; color: var(--text-secondary);">

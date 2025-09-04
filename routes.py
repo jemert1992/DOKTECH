@@ -25,6 +25,12 @@ from pdf_service import create_requirements_pdf, extract_pages_from_pdf, save_pd
 from requirement_extraction_service import extract_comprehensive_requirements
 from financial_analysis_service import FinancialAnalysisService
 from report_generator import generate_financial_analysis_pdf
+# PDF text generation imports
+from reportlab.lib.pagesizes import letter, A4
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+from io import BytesIO
 # Import auth blueprint is handled in auth.py
 from flask_login import current_user, login_required
 
@@ -791,6 +797,99 @@ def document_detail(document_id):
     sections = DocumentSection.query.filter_by(document_id=document_id).all()
     
     return render_template('document.html', document=document, sections=sections)
+
+@app.route('/document/<int:document_id>/download-text-pdf')
+@login_required
+def download_text_pdf(document_id):
+    """Generate and download a PDF with the extracted text for easy copy/paste."""
+    try:
+        document = Document.query.get_or_404(document_id)
+        
+        # Verify user owns the document
+        if document.user_id != current_user.id:
+            return jsonify({'error': 'Access denied'}), 403
+        
+        if not document.extracted_text:
+            return jsonify({'error': 'No text available for download'}), 400
+        
+        # Create PDF in memory
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=letter, 
+                              rightMargin=72, leftMargin=72, 
+                              topMargin=72, bottomMargin=18)
+        
+        # Get styles
+        styles = getSampleStyleSheet()
+        title_style = ParagraphStyle(
+            'CustomTitle',
+            parent=styles['Heading1'],
+            fontSize=16,
+            spaceAfter=30,
+            alignment=1  # Center alignment
+        )
+        
+        body_style = ParagraphStyle(
+            'CustomBody',
+            parent=styles['Normal'],
+            fontSize=10,
+            leading=14,
+            spaceAfter=12,
+            leftIndent=0,
+            rightIndent=0
+        )
+        
+        # Build content
+        content = []
+        
+        # Title
+        title = f"Extracted Text - {document.original_filename or document.filename}"
+        content.append(Paragraph(title, title_style))
+        content.append(Spacer(1, 12))
+        
+        # Document info
+        info_text = f"<b>Document:</b> {document.original_filename or document.filename}<br/>"
+        info_text += f"<b>Uploaded:</b> {document.upload_date.strftime('%B %d, %Y')}<br/>"
+        info_text += f"<b>Type:</b> {document.document_type or 'Unknown'}<br/>"
+        info_text += f"<b>Pages:</b> {document.page_count or 'Unknown'}"
+        
+        content.append(Paragraph(info_text, styles['Normal']))
+        content.append(Spacer(1, 20))
+        
+        # Add separator line
+        content.append(Paragraph("_" * 80, styles['Normal']))
+        content.append(Spacer(1, 20))
+        
+        # Process and add the extracted text
+        text_lines = document.extracted_text.split('\n')
+        for line in text_lines:
+            # Clean up the line and handle special characters
+            line = line.strip()
+            if line:
+                # Escape special characters for ReportLab
+                line = line.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                content.append(Paragraph(line, body_style))
+            else:
+                content.append(Spacer(1, 6))  # Add small space for empty lines
+        
+        # Build PDF
+        doc.build(content)
+        
+        # Prepare response
+        buffer.seek(0)
+        filename = f"extracted_text_{document.original_filename or document.filename}"
+        if not filename.endswith('.pdf'):
+            filename = filename.rsplit('.', 1)[0] + '_text.pdf'
+        
+        return send_file(
+            buffer,
+            as_attachment=True,
+            download_name=filename,
+            mimetype='application/pdf'
+        )
+        
+    except Exception as e:
+        logger.error(f"Error generating text PDF for document {document_id}: {e}")
+        return jsonify({'error': 'Failed to generate PDF'}), 500
 
 @app.route('/chat/<int:document_id>')
 @login_required
