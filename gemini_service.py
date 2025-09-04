@@ -10,8 +10,8 @@ logger = logging.getLogger(__name__)
 
 class GeminiDocumentProcessor:
     """
-    Ultra-fast document processing using Google's Gemini 2.5 Flash model
-    Designed for instant financial document analysis and OCR
+    LIGHTNING-FAST document processing using Google's Gemini 2.5 Flash model
+    Processes entire documents instantly like Gemini on phone - NO MORE SLOW PAGE-BY-PAGE!
     """
     
     def __init__(self):
@@ -78,145 +78,288 @@ class GeminiDocumentProcessor:
     
     def extract_financial_data_from_pdf(self, pdf_path: str) -> Dict[str, Any]:
         """
-        Process PDF documents by converting to images and using Gemini vision
-        Smart batching for large documents to prevent memory issues
+        INSTANT PDF PROCESSING - Process entire documents at once like Gemini on phone!
+        No more slow page-by-page processing that blocks the website!
         """
         try:
             from pdf2image import convert_from_path
             import tempfile
             import gc
             
-            # For large documents, use lower DPI and batch processing
-            logger.info(f"Starting PDF processing for: {pdf_path}")
+            logger.info(f"🚀 Starting INSTANT PDF processing for: {pdf_path}")
             
-            # Convert PDF to images with memory-efficient settings
-            try:
-                # First, check document size
-                import PyPDF2
-                with open(pdf_path, 'rb') as f:
-                    reader = PyPDF2.PdfReader(f)
-                    total_pages = len(reader.pages)
-                    logger.info(f"Document has {total_pages} pages")
-                
-                # Use lower DPI for large documents to save memory
-                dpi = 200 if total_pages > 20 else 300
-                logger.info(f"Using DPI: {dpi} for {total_pages} pages")
-                
-                # Process in batches to prevent memory issues
-                batch_size = 5 if total_pages > 20 else total_pages
-                all_extracted_text = []
-                total_chars = 0
-                
-                for batch_start in range(0, total_pages, batch_size):
-                    batch_end = min(batch_start + batch_size, total_pages)
-                    logger.info(f"Processing batch: pages {batch_start + 1} to {batch_end}")
-                    
-                    # Convert batch of pages
-                    images = convert_from_path(
-                        pdf_path, 
-                        dpi=dpi,
-                        first_page=batch_start + 1,
-                        last_page=batch_end
-                    )
-                    
-                    # Process each page in the batch
-                    for i, image in enumerate(images):
-                        page_num = batch_start + i + 1
-                        logger.info(f"Processing page {page_num}/{total_pages}")
-                        
-                        # Save image temporarily
-                        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as temp_file:
-                            image.save(temp_file.name, 'JPEG', quality=85)  # Lower quality for memory
-                            
-                            # Process with Gemini
-                            result = self.extract_financial_data_from_image(temp_file.name)
-                            
-                            if result["success"]:
-                                page_text = f"=== PAGE {page_num} ===\n{result['extracted_text']}\n\n"
-                                all_extracted_text.append(page_text)
-                                total_chars += result["character_count"]
-                            else:
-                                # Add placeholder for failed pages
-                                page_text = f"=== PAGE {page_num} ===\n[Processing failed for this page]\n\n"
-                                all_extracted_text.append(page_text)
-                            
-                            # Cleanup immediately
-                            os.unlink(temp_file.name)
-                    
-                    # Force garbage collection after each batch
-                    del images
-                    gc.collect()
-                    logger.info(f"Completed batch {batch_start + 1}-{batch_end}")
-                
-                combined_text = "".join(all_extracted_text)
-                
-                return {
-                    "success": True,
-                    "extracted_text": combined_text,
-                    "character_count": total_chars,
-                    "pages_processed": total_pages,
-                    "processing_method": "gemini_pdf_batched"
-                }
-                
-            except Exception as pdf_error:
-                logger.error(f"PDF batch processing failed: {pdf_error}")
-                # Fallback to simple processing for smaller docs
-                return self._fallback_simple_processing(pdf_path)
+            # Get document info
+            import PyPDF2
+            with open(pdf_path, 'rb') as f:
+                reader = PyPDF2.PdfReader(f)
+                total_pages = len(reader.pages)
+                logger.info(f"📄 Document has {total_pages} pages - processing INSTANTLY!")
+            
+            # Convert ENTIRE document to images at once (like phone apps do!)
+            # Use optimized settings for speed
+            dpi = 150 if total_pages > 50 else 200
+            logger.info(f"⚡ Converting ALL pages at {dpi} DPI for instant processing...")
+            
+            # Convert ALL pages at once - much faster than batch processing
+            images = convert_from_path(
+                pdf_path, 
+                dpi=dpi,
+                thread_count=4,  # Use multiple threads for speed
+                grayscale=True   # Faster processing, still excellent OCR
+            )
+            
+            logger.info(f"✅ Converted {len(images)} pages in seconds!")
+            
+            # Process in smart chunks for large documents
+            if total_pages <= 20:
+                # Small documents: Send everything to Gemini at once
+                return self._process_all_pages_instantly(images, total_pages)
+            else:
+                # Large documents: Process in 3-4 smart chunks instead of 102 individual pages
+                return self._process_large_document_fast(images, total_pages)
             
         except Exception as e:
-            logger.error(f"Gemini PDF processing failed: {str(e)}")
+            logger.error(f"❌ Instant PDF processing failed: {str(e)}")
             return {
                 "success": False,
                 "error": str(e),
                 "extracted_text": "",
                 "character_count": 0,
-                "processing_method": "gemini_pdf_failed"
+                "processing_method": "instant_processing_failed"
             }
     
-    def _fallback_simple_processing(self, pdf_path: str) -> Dict[str, Any]:
-        """Fallback processing for when batch processing fails"""
+    def _process_all_pages_instantly(self, images: List, total_pages: int) -> Dict[str, Any]:
+        """Process small documents instantly by sending all pages to Gemini at once"""
         try:
-            from pdf2image import convert_from_path
             import tempfile
             
-            # Convert only first 10 pages as fallback
-            images = convert_from_path(pdf_path, dpi=150, last_page=10)
+            logger.info(f"🚀 Processing ALL {total_pages} pages instantly!")
+            
+            # Combine all pages and send to Gemini in ONE request
+            all_page_parts = []
+            temp_files = []
+            
+            # Create all images
+            for i, image in enumerate(images):
+                temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
+                image.save(temp_file.name, 'JPEG', quality=85)
+                temp_files.append(temp_file.name)
+                
+                # Add each page as a separate part
+                with open(temp_file.name, "rb") as f:
+                    image_bytes = f.read()
+                    all_page_parts.append(
+                        types.Part.from_bytes(
+                            data=image_bytes,
+                            mime_type="image/jpeg"
+                        )
+                    )
+            
+            # Single prompt for ALL pages
+            prompt = f"""
+            You are an OCR expert processing a {total_pages}-page document. Extract ALL text from ALL pages exactly as it appears.
+
+            CRITICAL REQUIREMENTS:
+            1. Process ALL {total_pages} pages in order
+            2. For each page, start with "=== PAGE [number] ===" 
+            3. Extract complete text preserving original formatting
+            4. Maintain original paragraph breaks and spacing
+            5. Do NOT reorganize or structure the content
+            6. Keep text in reading order as it appears
+
+            Extract complete text from all pages in this document.
+            """
+            
+            # Send ALL pages to Gemini in ONE request - INSTANT!
+            all_page_parts.append(prompt)
+            
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=all_page_parts,
+                config=types.GenerateContentConfig(
+                    temperature=0.0,
+                    max_output_tokens=100000  # Large output for complete document
+                )
+            )
+            
+            # Cleanup temp files
+            for temp_file in temp_files:
+                os.unlink(temp_file)
+            
+            extracted_text = response.text if response.text else ""
+            
+            logger.info(f"✅ Processed {total_pages} pages INSTANTLY! Extracted {len(extracted_text)} characters")
+            
+            return {
+                "success": True,
+                "extracted_text": extracted_text,
+                "character_count": len(extracted_text),
+                "pages_processed": total_pages,
+                "processing_method": "gemini_instant_all_pages"
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ Instant processing failed: {str(e)}")
+            return self._fallback_fast_chunks(images, total_pages)
+    
+    def _process_large_document_fast(self, images: List, total_pages: int) -> Dict[str, Any]:
+        """Process large documents in 3-4 smart chunks instead of 100+ individual pages"""
+        try:
+            import tempfile
+            
+            # Process in 3-4 large chunks instead of tiny batches
+            chunk_size = max(20, total_pages // 3)  # 3-4 chunks max
+            logger.info(f"⚡ Processing {total_pages} pages in {chunk_size}-page chunks for speed!")
             
             all_extracted_text = []
             total_chars = 0
             
-            for i, image in enumerate(images):
-                with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as temp_file:
-                    image.save(temp_file.name, 'JPEG', quality=75)
+            for chunk_start in range(0, total_pages, chunk_size):
+                chunk_end = min(chunk_start + chunk_size, total_pages)
+                chunk_images = images[chunk_start:chunk_end]
+                actual_chunk_size = len(chunk_images)
+                
+                logger.info(f"🔥 Processing pages {chunk_start + 1}-{chunk_end} ({actual_chunk_size} pages) in ONE request...")
+                
+                # Process entire chunk at once
+                chunk_parts = []
+                temp_files = []
+                
+                for i, image in enumerate(chunk_images):
+                    temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
+                    image.save(temp_file.name, 'JPEG', quality=80)
+                    temp_files.append(temp_file.name)
                     
-                    result = self.extract_financial_data_from_image(temp_file.name)
-                    
-                    if result["success"]:
-                        page_text = f"=== PAGE {i+1} ===\n{result['extracted_text']}\n\n"
-                        all_extracted_text.append(page_text)
-                        total_chars += result["character_count"]
-                    
-                    os.unlink(temp_file.name)
+                    with open(temp_file.name, "rb") as f:
+                        image_bytes = f.read()
+                        chunk_parts.append(
+                            types.Part.from_bytes(
+                                data=image_bytes,
+                                mime_type="image/jpeg"
+                            )
+                        )
+                
+                # Process entire chunk in ONE Gemini request
+                prompt = f"""
+                Extract ALL text from these {actual_chunk_size} consecutive pages (pages {chunk_start + 1}-{chunk_end}).
+                
+                For each page, start with "=== PAGE [number] ===" then extract all text exactly as it appears.
+                Preserve original formatting and maintain reading order.
+                """
+                
+                chunk_parts.append(prompt)
+                
+                response = self.client.models.generate_content(
+                    model=self.model,
+                    contents=chunk_parts,
+                    config=types.GenerateContentConfig(
+                        temperature=0.0,
+                        max_output_tokens=50000
+                    )
+                )
+                
+                # Cleanup temp files immediately
+                for temp_file in temp_files:
+                    os.unlink(temp_file)
+                
+                if response.text:
+                    chunk_text = response.text
+                    all_extracted_text.append(chunk_text)
+                    total_chars += len(chunk_text)
+                    logger.info(f"✅ Processed pages {chunk_start + 1}-{chunk_end} INSTANTLY!")
+                else:
+                    logger.warning(f"⚠️ No text returned for pages {chunk_start + 1}-{chunk_end}")
             
-            combined_text = "".join(all_extracted_text)
-            combined_text += "\n\n[Note: Only first 10 pages processed due to memory constraints]"
+            combined_text = "\n\n".join(all_extracted_text)
+            
+            logger.info(f"🎉 COMPLETED! Processed {total_pages} pages in large chunks! {len(combined_text)} characters extracted")
             
             return {
                 "success": True,
                 "extracted_text": combined_text,
-                "character_count": total_chars,
-                "pages_processed": len(images),
-                "processing_method": "gemini_pdf_fallback"
+                "character_count": len(combined_text),
+                "pages_processed": total_pages,
+                "processing_method": "gemini_fast_chunks"
             }
             
         except Exception as e:
-            logger.error(f"Fallback processing failed: {str(e)}")
+            logger.error(f"❌ Fast chunk processing failed: {str(e)}")
+            return self._fallback_fast_chunks(images, total_pages)
+    
+    def _fallback_fast_chunks(self, images: List, total_pages: int) -> Dict[str, Any]:
+        """Fallback: Process first 25 pages quickly if other methods fail"""
+        try:
+            import tempfile
+            
+            logger.info("🔄 Using fallback: processing first 25 pages quickly")
+            
+            # Process first 25 pages only
+            limited_images = images[:25]
+            all_extracted_text = []
+            total_chars = 0
+            
+            # Process in 5-page chunks for fallback
+            for i in range(0, len(limited_images), 5):
+                chunk = limited_images[i:i+5]
+                logger.info(f"Processing fallback pages {i+1}-{min(i+5, len(limited_images))}")
+                
+                chunk_parts = []
+                temp_files = []
+                
+                for j, image in enumerate(chunk):
+                    temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
+                    image.save(temp_file.name, 'JPEG', quality=75)
+                    temp_files.append(temp_file.name)
+                    
+                    with open(temp_file.name, "rb") as f:
+                        image_bytes = f.read()
+                        chunk_parts.append(
+                            types.Part.from_bytes(
+                                data=image_bytes,
+                                mime_type="image/jpeg"
+                            )
+                        )
+                
+                prompt = f"Extract all text from these {len(chunk)} pages, starting each page with '=== PAGE {i+1} ===':"
+                chunk_parts.append(prompt)
+                
+                response = self.client.models.generate_content(
+                    model=self.model,
+                    contents=chunk_parts,
+                    config=types.GenerateContentConfig(
+                        temperature=0.0,
+                        max_output_tokens=20000
+                    )
+                )
+                
+                # Cleanup
+                for temp_file in temp_files:
+                    os.unlink(temp_file)
+                
+                if response.text:
+                    all_extracted_text.append(response.text)
+                    total_chars += len(response.text)
+            
+            combined_text = "\n\n".join(all_extracted_text)
+            if total_pages > 25:
+                combined_text += f"\n\n[Note: Only first 25 pages of {total_pages} processed in fallback mode]"
+            
+            return {
+                "success": True,
+                "extracted_text": combined_text,
+                "character_count": len(combined_text),
+                "pages_processed": min(25, total_pages),
+                "processing_method": "gemini_fallback_25_pages"
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ Even fallback failed: {str(e)}")
             return {
                 "success": False,
                 "error": str(e),
                 "extracted_text": "",
                 "character_count": 0,
-                "processing_method": "gemini_fallback_failed"
+                "processing_method": "all_processing_failed"
             }
     
     def analyze_financial_document_structure(self, text: str) -> Dict[str, Any]:
