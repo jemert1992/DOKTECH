@@ -284,6 +284,7 @@ def upload_file():
                 db.session.commit()
                 
                 # Automatically extract lender requirements (skip in batch mode for speed)
+                batch_mode = request.form.get('batch_mode', '').lower() == 'true'
                 if not batch_mode:
                     try:
                         logger.info(f"Automatically extracting lender requirements for document {document.id}")
