@@ -289,74 +289,72 @@ def upload_file():
                 
                 db.session.commit()
                 
-                # Automatically extract lender requirements (skip in batch mode for speed)
-                batch_mode = request.form.get('batch_mode', '').lower() == 'true'
-                if not batch_mode:
-                    try:
-                        logger.info(f"Automatically extracting lender requirements for document {document.id}")
-                        requirements_result = extract_comprehensive_requirements(extracted_text)
+                # Automatically extract lender requirements 
+                try:
+                    logger.info(f"Automatically extracting lender requirements for document {document.id}")
+                    requirements_result = extract_comprehensive_requirements(extracted_text)
+                    
+                    if requirements_result and requirements_result.get('found_requirements'):
+                        requirements_list = requirements_result.get('requirements', [])
+                        logger.info(f"Successfully extracted {len(requirements_list)} requirements")
                         
-                        if requirements_result and requirements_result.get('found_requirements'):
-                            requirements_list = requirements_result.get('requirements', [])
-                            logger.info(f"Successfully extracted {len(requirements_list)} requirements")
+                        # Determine package recommendation based on analysis
+                        total_pages = document.page_count or 1
+                        detected_pages = set()
+                        
+                        # Store detected requirements with enhanced metadata
+                        for i, req in enumerate(requirements_list):
+                            requirement = LenderRequirement()
+                            requirement.document_id = document.id
+                            requirement.requirement_type = req.get('type', 'general')
+                            requirement.requirement_title = f"Requirement {i+1}"
+                            requirement.requirement_text = req.get('text', str(req))
+                            requirement.page_numbers = req.get('page_numbers', '1-5')
+                            requirement.priority = req.get('priority', 'medium')
+                            # Convert confidence to numeric value
+                            confidence_val = req.get('confidence', 0.5)
+                            if isinstance(confidence_val, str):
+                                confidence_map = {'high': 0.9, 'medium': 0.7, 'low': 0.3}
+                                confidence_val = confidence_map.get(confidence_val.lower(), 0.5)
+                            requirement.confidence_score = float(confidence_val)
+                            db.session.add(requirement)
                             
-                            # Determine package recommendation based on analysis
-                            total_pages = document.page_count or 1
-                            detected_pages = set()
-                            
-                            # Store detected requirements with enhanced metadata
-                            for i, req in enumerate(requirements_list):
-                                requirement = LenderRequirement()
-                                requirement.document_id = document.id
-                                requirement.requirement_type = req.get('type', 'general')
-                                requirement.requirement_title = f"Requirement {i+1}"
-                                requirement.requirement_text = req.get('text', str(req))
-                                requirement.page_numbers = req.get('page_numbers', '1-5')
-                                requirement.priority = req.get('priority', 'medium')
-                                # Convert confidence to numeric value
-                                confidence_val = req.get('confidence', 0.5)
-                                if isinstance(confidence_val, str):
-                                    confidence_map = {'high': 0.9, 'medium': 0.7, 'low': 0.3}
-                                    confidence_val = confidence_map.get(confidence_val.lower(), 0.5)
-                                requirement.confidence_score = float(confidence_val)
-                                db.session.add(requirement)
-                                
-                                # Track which pages have requirements
-                                if req.get('page_numbers'):
-                                    try:
-                                        page_nums = [int(p) for p in str(req.get('page_numbers', '')).split(',') if p.strip().isdigit()]
-                                        detected_pages.update(page_nums)
-                                    except (ValueError, AttributeError) as e:
-                                        logger.debug(f"Could not parse page numbers: {e}")
-                            
-                            # Smart package recommendation
-                            if len(detected_pages) >= total_pages * 0.8:  # 80% or more pages have requirements
-                                document.package_recommendation = 'whole_document'
-                                document.confidence_score = 0.9
-                            elif len(detected_pages) > 0:
-                                document.package_recommendation = 'sections'
-                                document.confidence_score = 0.7
-                            else:
-                                document.package_recommendation = 'manual'
-                                document.confidence_score = 0.3
-                            
-                            # Store comprehensive analysis as JSON
-                            document.requirements_analysis = json.dumps({
-                                'detected_requirements': len(requirements_list),
-                                'affected_pages': list(detected_pages),
-                                'total_pages': total_pages,
-                                'extraction_method': requirements_result.get('analysis_method', 'comprehensive'),
-                                'timestamp': datetime.now().isoformat()
-                            })
-                            
-                            logger.info(f"Package recommendation: {document.package_recommendation} (confidence: {document.confidence_score})")
-                            
+                            # Track which pages have requirements
+                            if req.get('page_numbers'):
+                                try:
+                                    page_nums = [int(p) for p in str(req.get('page_numbers', '')).split(',') if p.strip().isdigit()]
+                                    detected_pages.update(page_nums)
+                                except (ValueError, AttributeError) as e:
+                                    logger.debug(f"Could not parse page numbers: {e}")
+                        
+                        # Smart package recommendation
+                        if len(detected_pages) >= total_pages * 0.8:  # 80% or more pages have requirements
+                            document.package_recommendation = 'whole_document'
+                            document.confidence_score = 0.9
+                        elif len(detected_pages) > 0:
+                            document.package_recommendation = 'sections'
+                            document.confidence_score = 0.7
                         else:
-                            logger.warning(f"No requirements found in document {document.id}")
                             document.package_recommendation = 'manual'
-                            document.confidence_score = 0.1
+                            document.confidence_score = 0.3
+                        
+                        # Store comprehensive analysis as JSON
+                        document.requirements_analysis = json.dumps({
+                            'detected_requirements': len(requirements_list),
+                            'affected_pages': list(detected_pages),
+                            'total_pages': total_pages,
+                            'extraction_method': requirements_result.get('analysis_method', 'comprehensive'),
+                            'timestamp': datetime.now().isoformat()
+                        })
+                        
+                        logger.info(f"Package recommendation: {document.package_recommendation} (confidence: {document.confidence_score})")
+                        
+                    else:
+                        logger.warning(f"No requirements found in document {document.id}")
+                        document.package_recommendation = 'manual'
+                        document.confidence_score = 0.1
                             
-                    except Exception as req_error:
+                except Exception as req_error:
                         logger.error(f"Requirement extraction failed for document {document.id}: {req_error}")
                         document.package_recommendation = 'manual'
                         document.confidence_score = 0.0

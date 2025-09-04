@@ -90,12 +90,13 @@ class GeminiDocumentProcessor:
             # Convert PDF to images - ALL pages at once
             logger.info(f"📄 Converting entire document...")
             
-            # Use reasonable settings that work
+            # Use HIGH QUALITY settings for proper OCR - no more blank pages!
             images = convert_from_path(
                 pdf_path, 
-                dpi=150,  # Good quality, reasonable size
-                grayscale=True,  # Faster processing
-                thread_count=2
+                dpi=300,  # High quality for OCR - essential!
+                fmt='JPEG',  # Proper format
+                thread_count=2,
+                grayscale=False  # Keep color - sometimes helps with OCR
             )
             
             actual_pages = len(images)
@@ -214,10 +215,11 @@ class GeminiDocumentProcessor:
                 chunk_parts = []
                 temp_files = []
                 
-                # Convert images to Gemini format
+                # Convert images to Gemini format with HIGH QUALITY
                 for i, image in enumerate(chunk_images):
                     temp_file = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
-                    image.save(temp_file.name, 'JPEG', quality=85)
+                    # HIGH QUALITY settings - no more blank pages!
+                    image.save(temp_file.name, 'JPEG', quality=95, optimize=True)
                     temp_files.append(temp_file.name)
                     
                     with open(temp_file.name, "rb") as f:
