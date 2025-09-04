@@ -517,6 +517,13 @@ def bulk_upload():
                     except:
                         logger.error("❌ Failed to create even minimal document record")
                 
+                # Ensure document exists before checking success
+                if not 'document' in locals():
+                    document = Document()
+                    document.id = 0
+                    document.processed = False
+                    document.document_type = 'unknown'
+                
                 if success:
                     successful_uploads.append({
                         'document_id': document.id,
